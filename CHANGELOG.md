@@ -1,0 +1,71 @@
+## v0.5.0
+
+- Primer ejecutable independiente PredatorRGB con editor Win32 y modo silencioso `--restore`.
+- Preferencias RGB exclusivas, agrupación de máscaras y prevalidación de capacidades.
+- Tarea autónoma al inicio de sesión opcional y disparador de reanudación experimental.
+- Se conservan las 26 bibliotecas, diagnóstico y respaldo de monitorización.
+- 11 suites portables; MSVC y hardware pendientes.
+
+# v0.4.4 — Respaldo de monitorización
+
+- Código anterior CPU/RAM/GPU preservado en `backup/monitorizacion/v0.4.2/`, con cabeceras, diagnóstico y CMake originales.
+- Parser y pruebas históricas WDDM trasladados a un proyecto independiente, fuera de la compilación principal.
+- Scripts originales conservados sin cambios. Las 26 bibliotecas activas permanecen intactas.
+
+# v0.4.3 — Recorte de monitorización
+
+- Eliminados PDH, consultas WDDM, DXGI y monitorización CPU/RAM/GPU del binario.
+- telemetry conserva únicamente referencias estáticas; graphics verifica NVIDIA solo al seleccionar MUX exclusivo.
+- Parser WDDM histórico trasladado a pruebas, sin enlazarlo en producción.
+- Se conservan 26 bibliotecas, referencias HWiNFO, temperaturas y RPM, OSD y demás controles.
+- Objetivo 2 MiB de RAM privada residente, todavía no medido.
+
+# v0.4.2 — Consolidación de investigación
+
+- 26 bibliotecas sin módulos adicionales. Política de perfiles compartida para selección y ciclo; CA cinco, batería/PD Eco y Equilibrado; comprobaciones de fuente y márgenes conservadores explícitos.
+- Catálogo de 33 recursos adicionales originales (19 SVG + 14 logotipos), sin redistribuir archivos Acer.
+- Preferencias de hardware tipadas y versionadas, validación de parámetros, sin escrituras de restauración automáticas.
+- Runtime reconecta suscripciones y listener HID al reanudar; evento de cambio de alimentación; errores de fuentes aislados.
+- Selector auxiliar 0301 optativo y no clasificado. Referencias de HWiNFO conservadas.
+- Matriz de 26 bibliotecas, índice de evidencia y novena suite portable. Compilación Windows y validación física pendientes.
+
+# v0.4.1
+
+- Portado de efectos RGB A4 y validación de capacidades por dispositivo.
+- Decodificadores Raw Input Predator/Caps/Num/mic y APGeEvent touchpad.
+- Setters recuperados de batería, USB y Overdrive; firma BatteryControl corregida.
+- Runtime de eventos modular, listener HID cancelable, diagnóstico físico de OSD y activación.
+- 26 bibliotecas conservadas. Ver `docs/PORTADO_041.md` para límites y pruebas.
+
+# Changelog
+
+## 0.4.0
+- 26 bibliotecas; events, audio, touchpad, resources, config, session, activation y controller.
+- Despacho de 13 OSD, cambio de endpoint, estado confirmado de teclado/touchpad, IPC local y notificaciones de sesión.
+- Inventario SMBIOS RAM, salud de batería y vista GPU por LUID de solo lectura.
+- Firmas candidatas de escritura de batería/USB/Overdrive conservadas, deshabilitadas por defecto al no recuperar evidencia literal.
+- 7/7 suites portables; MSVC/PHN16-73 pendientes.
+
+## 0.3.2
+- Ciclo V5 completo en CA convencional, incluso Turbo -> Eco. Política separada de set_profile; fuera de CA validada no cambia el perfil.
+- Escucha COL06 persistente y descarte de reportes no coincidentes sin reiniciar el plazo.
+- Despacho independiente de notificación de perfil/OSD y solicitud de apertura Predator; mecanismo físico Predator pendiente de recuperar.
+- Diagnóstico de una pulsación real y simulación explícita del callback Predator.
+- Sexta suite de pruebas portables; compilación MSVC y ensayo físico pendientes.
+
+## v0.3.1
+- Referencias HWiNFO CPU/RAM y NVIDIA V3/V4 de solo lectura, sin dependencias.
+- OSD: 13 mapeos de estado, posición superior central proporcional y 1000 ms como referencia histórica aún sin evidencia original recuperada; protección contra temporizadores antiguos.
+- Quinta suite de pruebas portables; sin cambio de protocolos de escritura.
+
+
+## 0.3.0
+- Añadidas bibliotecas power y osd; 18 targets estáticos.
+- GetACStatus HID + Win32; clasificación CA/PD/no reconocido.
+- Renderer WIC/Win32 con 13 estados y selección de 7 escalas; importación local de recursos originales.
+- Core Audio callback de mute, consulta Caps/Num y registro touchpad solo como referencia.
+- Matriz de funcionalidades, arquitectura, decisiones, validación y documentación OSD.
+- Pruebas portables de power y OSD. Compilación Windows y ensayos físicos pendientes.
+
+## 0.2.0
+- 16 bibliotecas, portado de ventiladores manuales, MUX, batería, USB, LCD y teclado. Véase docs/portado_v020.md.

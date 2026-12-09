@@ -1,0 +1,6 @@
+build/
+out/
+.vs/
+*.user
+*.suo
+local_assets/

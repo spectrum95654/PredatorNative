@@ -1,1 +1,131 @@
-# PredatorNative
+# PredatorNative v0.5.0
+
+Bibliotecas C++17 / Win32 para Acer Predator Helios Neo 16 PHN16-73 (BIOS V1.28), AMD64 exclusivamente. Primera aplicación Win32 PredatorRGB; las demás aplicaciones siguen pendientes. Sin servicio propio, drivers adicionales ni dependencia del software de usuario Acer. Restauración autónoma mediante tarea opcional. PowerShell solo para compilación/diagnóstico, no es dependencia de las bibliotecas.
+
+## Compilar en GitHub
+
+Subir todo el contenido de este directorio, incluyendo `.github/workflows/build.yml`, a la raíz del repositorio. Actions > Build native x64. El workflow ejecuta MSVC Release x64, CTest y empaqueta `PredatorNative-v0.5.0-x64` (bibliotecas, cabeceras, diagnóstico, PredatorRGB y SHA256SUMS). No instala nada ni realiza pruebas de hardware en CI.
+
+Compilación local equivalente (Visual Studio 2022, CMake):
+
+```powershell
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake --build build --config Release --parallel
+ctest --test-dir build -C Release --output-on-failure
+```
+
+Las once suites portables se pueden ejecutar también sin Windows con `-DPREDATOR_PROTOCOL_TESTS_ONLY=ON`. Esas suites no validan el transporte Windows.
+
+## PredatorRGB (primera aplicación)
+
+`PredatorRGB.exe` abre el editor Win32 de seis zonas; `PredatorRGB.exe --restore` aplica preferencias guardadas y finaliza. Artefacto individual `PredatorRGB-v0.5.0-x64`. Ver [manual, condiciones y pruebas](docs/PREDATOR_RGB.md). Inicio de sesión mediante tarea opcional; suspensión experimental deshabilitada por defecto. No depende de Hotkeys, Cooling ni Settings.
+
+## Bibliotecas estáticas
+
+| Módulo | Función |
+|---|---|
+| protocol | Tramas, codificación, decodificación y validación, sin hardware |
+| platform | Validación de modelo/BIOS, alimentación, aislamiento y mutex |
+| hid | Transporte HID Acer |
+| wmi | Transporte COM/WMI y protocolo BatteryControl |
+| profiles | Cinco perfiles |
+| buttons | COL06, ciclo según alimentación, despacho de OSD y callback Predator |
+| fans | AUTO, MAX, manual CPU/GPU/ambos |
+| sensors | Temperaturas y RPM |
+| telemetry | Referencias históricas DDR5, sin consultas |
+| graphics | Comprobación puntual de NVIDIA exclusivamente para MUX |
+| lighting | ENEK5130, RGB estático y dinámico, cuatro zonas + botón + tapa |
+| mux | Optimus, NVIDIA, automático |
+| battery | Límite 80/100% |
+| usb | Carga USB apagado y umbral |
+| display | Overdrive LCD |
+| keyboard | Estado, brillo reportado y temporizador 0/30 s |
+| power | Identificación CA/batería/PD |
+| osd | Indicadores originales, selección por estado y renderizado |
+| events | Eventos tipados, despacho síncrono |
+| audio | Core Audio: mute y cambio de endpoint |
+| touchpad | APGeEvent ON/OFF, registro solo referencia |
+| resources | 91 OSD por estado/DPI y catálogo de 33 iconos/logos |
+| config | Preferencias OSD y hardware, archivos versionados separados |
+| session | Notificaciones WTS, alimentación y suspensión/reanudación |
+| activation | IPC de instancia única, restauración de ventana |
+| controller | Enrutamiento de los 13 OSD y activación/sesión |
+
+Información experimental sin acceso al hardware: `predator_diag profile-info`, `predator_diag memory-info`. Ver `docs/ENERGY_REFERENCE.md`.
+
+`predator_settings` se retira y se sustituye por cinco módulos especializados. Consultar `docs/portado_v020.md` para evidencia y limitaciones.
+
+## Diagnóstico
+
+Primero probar lecturas (PowerShell x64, administrador, carpeta del exe):
+
+```powershell
+.\predator_diag.exe model
+.\predator_diag.exe profile
+.\predator_diag.exe fans
+.\predator_diag.exe sensors
+.\predator_diag.exe mux
+.\predator_diag.exe battery
+.\predator_diag.exe usb
+.\predator_diag.exe overdrive
+.\predator_diag.exe keyboard
+```
+
+`sensors --gpu` y la comprobación previa a MUX NVIDIA pueden afectar el estado energético de la GPU. `led-info` requiere aislamiento porque selecciona el destino ENE por Feature Report; `button` escucha durante un máximo de 30 segundos.
+
+Las escrituras requieren confirmación explícita, modelo/BIOS esperado, servicios/procesos Acer y OpenRGB detenidos o ausentes, CA y batería >=50% para los módulos que lo requieren; perfiles según política compartida. La herramienta no detiene ni desinstala servicios ni reinicia el equipo. Mantener el aislamiento durante cada operación. No ejecutar pruebas manuales de ventiladores bajo carga; empezar en Equilibrado/AUTO, con el equipo en reposo. Restaurar AUTO al finalizar cada ensayo. La biblioteca no mantiene un supervisor térmico residente. Verificar el estado real si hay un error; el código no garantiza rollback de todos los ajustes.
+
+Comandos de escritura disponibles, **solo después de validar las lecturas** (ejemplos, no ejecutar todos automáticamente):
+
+```powershell
+.\predator_diag.exe mux-set 3 --confirm
+.\predator_diag.exe keyboard-timeout 30 --confirm
+.\predator_diag.exe fans-manual both 60 75 --confirm
+.\predator_diag.exe fans-set auto --confirm
+```
+
+MUX: 1 Optimus, 2 NVIDIA, 3 automático. No reinicio automático; la lectura confirma la configuración solicitada, no la ruta de pantalla física. Manual CPU/GPU: los valores del canal no seleccionado se ignoran; el canal seleccionado admite 50–100%. El puerto nativo exige empezar en AUTO antes de aplicar otra configuración manual.
+
+RGB: `led-static keyboard 1 50 255 0 0 --confirm` controla máscara 1; máscaras 1,2,4,8 identifican zonas lógicas, 15 todas. `button` y `lid` usan máscara 1. El orden físico de las máscaras debe corroborarse en la implementación nativa; no se afirma relectura de color.
+
+## Estado actual (v0.4.4)
+
+Ver [recortes v0.4.3](docs/PORTADO_043.md), [consolidación](docs/PORTADO_042.md), [trazabilidad completa de las 26 bibliotecas](docs/TRAZABILIDAD.md), [referencias experimentales](docs/ENERGY_REFERENCE.md) y [evidencias disponibles](docs/EVIDENCIAS.md). Los documentos PORTADO_040/041 y portado_v020 son históricos, no listas actuales de faltantes.
+
+- CA convencional: cinco perfiles. Batería y PD reconocida: Eco y Equilibrado; las otras tres opciones se excluyen del ciclo. Lecturas HID/Win32 incoherentes o desconocidas bloquean escrituras. Los márgenes conservadores de ensayo para Turbo y Eco sin CA convencional se distinguen de la disponibilidad OEM. No hay cambios automáticos al desconectar el cargador.
+- `predator_profiles`: `profile_available`, `profile_write_allowed`, `next_available_profile`, `cycle_profile` son las mismas reglas para selección y botón. `cycle_profile_on_ac` conserva la envolvente histórica V5, no es la ruta normal.
+- `predator_lighting`: nueve efectos de firmware, incluido estático según capacidades, seis zonas. Se conserva el modo Direct en documentación como pendiente de recuperar su trama, no se equipara con Static. No se ha recuperado la correspondencia izquierda/derecha de máscaras del registro bruto; no se invalida la prueba física anterior del usuario.
+- `predator_config`: `HardwarePreferences` opcionales guardadas explícitamente, sin aplicar nada al arrancar ni afirmar que representan el estado de hardware.
+- `Runtime`: reabre HID, Raw Input, Core Audio y APGeEvent después de suspensión, y emite evento de cambio de alimentación para la futura interfaz. Sin temporizador de monitorización permanente.
+- `predator_resources`: catálogo de 19 iconos SVG y 14 logotipos, además de los 91 OSD originales. Se importan localmente, sin redistribuir gráficos de Acer.
+
+## Diagnóstico modular
+
+```powershell
+.\predator_diag.exe profile-available
+.\predator_diag.exe button
+.\predator_diag.exe button-predator-test
+.\predator_diag.exe button-cycle --confirm
+.\predator_diag.exe event-monitor local_assets/01_OSD/OSD_13_principales
+.\predator_diag.exe event-monitor local_assets/01_OSD/OSD_13_principales --confirm
+.\predator_diag.exe assets-check local_assets/01_OSD/OSD_13_principales
+.\predator_diag.exe graphics-assets-check local_assets
+.\predator_diag.exe battery-health
+.\predator_diag.exe sensors --aux
+```
+
+`button` no escribe. `button-cycle` y `event-monitor --confirm` habilitan cambios reales con comprobaciones de alimentación, modelo, aislamiento y relectura; mantener el equipo en reposo y ventiladores AUTO. `button-predator-test` solo simula el callback. `sensors --aux` consulta el selector histórico 0301 sin asignarle nombre físico. `event-monitor` no es la aplicación definitiva.
+
+Ejemplos de RGB, después de comprobar capacidades:
+
+```powershell
+.\predator_diag.exe led-effect button 1 4 50 3 0 255 0 0 --confirm
+.\predator_diag.exe led-effect lid 1 5 50 3 1 0 0 255 --confirm
+.\predator_diag.exe led-effect keyboard 15 7 50 5 0 255 0 0 --confirm
+```
+
+**Validación:** 10 suites portables; falta compilación MSVC y prueba física de esta versión. No se promete frecuencia efectiva CPU, D3cold, lectura de efecto RGB actual ni validación NVIDIA bajo carga. Las pruebas históricas y las nuevas se distinguen en la matriz. No se modifica BIOS/EC, tablas térmicas, ni se añaden drivers/servicios. Sin interfaz definitiva.
+
+## Respaldo de monitorización
+
+El código CPU/RAM/GPU retirado, sus cabeceras, diagnóstico y configuración original se conservan en [`backup/monitorizacion/`](backup/monitorizacion/README.md), junto con scripts de investigación y pruebas WDDM independientes. No se compilan en el proyecto principal ni se empaquetan con el binario.

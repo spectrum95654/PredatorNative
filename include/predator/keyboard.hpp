@@ -1,0 +1,33 @@
+#pragma once
+#include "predator/config_protocol.hpp"
+namespace predator {KeyboardState read_keyboard();void set_keyboard_timeout(unsigned seconds);}
+
+#include "predator/events.hpp"
+#include "predator/input_protocol.hpp"
+#include <optional>
+namespace predator {
+struct LockKeys {bool caps,num;};
+LockKeys lock_keys_for_current_thread();
+class LockKeyState {
+ std::optional<LockKeys> last_;
+public:
+ void invalidate() noexcept{last_.reset();}
+ // Input must be state confirmed by keyboard message queue, not guessed from a toggle.
+ void confirm(LockKeys now,const EventSink& sink){auto old=last_;last_=now;if(!old||!sink)return;if(old->caps!=now.caps)sink(CapsChanged{now.caps});if(old->num!=now.num)sink(NumChanged{now.num});}
+};
+}
+#ifdef _WIN32
+#include <windows.h>
+namespace predator {
+enum class LockKey { Caps, Num };
+// Explicit host opt-in. One raw keyboard registration per process; does not suppress keys.
+// Receives key-release notification, NOT a confirmed global toggle state.
+class RawLockKeyMonitor {
+public:
+ explicit RawLockKeyMonitor(HWND receiver);~RawLockKeyMonitor();
+ RawLockKeyMonitor(const RawLockKeyMonitor&)=delete;RawLockKeyMonitor& operator=(const RawLockKeyMonitor&)=delete;
+ static std::optional<LockKey> released(LPARAM raw_input);
+ static std::optional<SpecialKey> special_released(LPARAM raw_input);
+};
+}
+#endif

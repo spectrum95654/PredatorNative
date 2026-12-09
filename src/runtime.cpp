@@ -1,0 +1,53 @@
+#include "predator/runtime.hpp"
+#include "predator/keyboard.hpp"
+#include "predator/buttons.hpp"
+#include "predator/audio.hpp"
+#include "predator/touchpad.hpp"
+#include "predator/session.hpp"
+#include "predator/profiles.hpp"
+#include "predator/platform.hpp"
+#include "predator/wmi.hpp"
+#include <thread>
+#include <stdexcept>
+#include <utility>
+namespace predator {
+struct Runtime::Impl {
+ HWND hwnd;UINT base;Controller controller;std::function<void(const char*)> error;LockKeyState locks;TouchpadState touch;
+ std::unique_ptr<RawLockKeyMonitor> raw;std::unique_ptr<MicDeviceMonitor> device;std::unique_ptr<MicMuteMonitor> mic;std::unique_ptr<TouchpadMonitor> pad;std::unique_ptr<SessionMonitor> session;
+ HANDLE stop=nullptr;std::thread worker;RuntimeOptions options{};bool suspended=false;
+ Impl(HWND h,UINT b,ControllerCallbacks cb,Preferences p,std::function<void(const char*)> err):hwnd(h),base(b),controller(p,std::move(cb)),error(std::move(err)){}
+ ~Impl(){stop_sources();}
+ void stop_sources(){if(stop)SetEvent(stop);if(worker.joinable())worker.join();if(stop){CloseHandle(stop);stop=nullptr;}pad.reset();mic.reset();device.reset();raw.reset();MSG msg{};while(PeekMessageW(&msg,hwnd,base,base+5,PM_REMOVE)){};}
+ void report(const char* s){if(error)error(s);}
+ void emit(const Event& e){controller.handle(e);}
+ void start_sources(){
+  auto o=options;
+  if(o.raw_keyboard)try{raw=std::make_unique<RawLockKeyMonitor>(hwnd);locks.confirm(lock_keys_for_current_thread(),{});}catch(...){report("Raw Input registration failed");}
+  if(o.microphone){try{device=std::make_unique<MicDeviceMonitor>(hwnd,base+1);}catch(...){report("Microphone device subscription failed");}try{mic=std::make_unique<MicMuteMonitor>(hwnd,base);}catch(...){report("Microphone endpoint unavailable");}}
+  if(o.touchpad)try{pad=std::make_unique<TouchpadMonitor>(hwnd,base+2);}catch(...){report("Touchpad WMI subscription failed");}
+  if(o.profile_button){try{require_isolated();stop=CreateEventW(nullptr,TRUE,FALSE,nullptr);if(!stop)throw std::runtime_error("Profile stop event failed");worker=std::thread([this]{try{ComSession com;ProfileButtonListener listen;while(listen.wait(INFINITE,stop)){if(WaitForSingleObject(stop,0)==WAIT_OBJECT_0)break;try{auto t=cycle_profile();if(t)PostMessageW(hwnd,base+3,static_cast<WPARAM>(t->after),0);else PostMessageW(hwnd,base+4,1,0);}catch(...){PostMessageW(hwnd,base+4,2,0);}}}catch(...){PostMessageW(hwnd,base+4,3,0);}});}catch(...){if(stop){CloseHandle(stop);stop=nullptr;}report("Profile HID registration failed");}}
+ }
+ void start(RuntimeOptions o){options=o;if(o.session)session=std::make_unique<SessionMonitor>(hwnd);start_sources();}
+ void session_changed(SessionChange change){
+  if(change==SessionChange::Suspend&&!suspended){suspended=true;stop_sources();locks.invalidate();touch.invalidate();}
+  else if(change==SessionChange::Resume){if(!suspended)stop_sources();suspended=false;locks.invalidate();touch.invalidate();start_sources();}
+  else if(change==SessionChange::Unlock){locks.invalidate();if(raw)locks.confirm(lock_keys_for_current_thread(),{});}
+ }
+ bool process(UINT m,WPARAM w,LPARAM l){
+  auto sink=[this](const Event& e){emit(e);};
+  if(m==WM_INPUT&&raw){auto k=RawLockKeyMonitor::special_released(l);if(k){switch(*k){case SpecialKey::Predator:emit(PredatorRequested{});break;case SpecialKey::Caps:case SpecialKey::Num:PostMessageW(hwnd,base+5,0,0);break;case SpecialKey::Microphone:break;}}return false;} // host still calls DefWindowProc
+  if(m==base){if(mic&&w<=1)emit(MicChanged{w!=0});return true;}
+  if(m==base+1){if(device){mic.reset();try{mic=std::make_unique<MicMuteMonitor>(hwnd,base);}catch(...){report("Microphone rebind failed");}}return true;}
+  if(m==base+2){if(pad&&w<=1)touch.confirm(w!=0,sink);return true;}
+  if(m==base+3){if(w<=4)emit(ProfileChanged{static_cast<Profile>(w)});return true;}
+  if(m==base+5){if(raw)locks.confirm(lock_keys_for_current_thread(),sink);return true;}
+  if(m==base+4){report(w==1?"Profile blocked by power policy":w==2?"Profile transaction failed":"Profile HID listener stopped");return true;}
+  if(session){return session->process(m,w,l,[&](const Event& e){if(auto s=std::get_if<SessionChanged>(&e))session_changed(s->change);emit(e);});}
+  return false;
+ }
+};
+Runtime::Runtime(HWND h,UINT b,ControllerCallbacks cb,Preferences p,RuntimeOptions o,std::function<void(const char*)> err){if(!IsWindow(h)||b<WM_APP||b>0xbffa)throw std::invalid_argument("Invalid runtime window or message range");require_supported_machine();impl_=std::make_unique<Impl>(h,b,std::move(cb),p,std::move(err));impl_->start(o);}
+Runtime::~Runtime()=default;
+bool Runtime::process(UINT m,WPARAM w,LPARAM l){return impl_->process(m,w,l);}
+void Runtime::preferences(Preferences p){impl_->controller.preferences(p);}
+}

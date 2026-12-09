@@ -1,0 +1,30 @@
+#pragma once
+#include "predator/events.hpp"
+#include <optional>
+#include "predator/input_protocol.hpp"
+namespace predator {
+// Historical registry value did not follow actual touchpad toggles. Reference only.
+std::optional<bool> touchpad_registry_reference();
+// Accepts only an independently confirmed physical state, never toggles on a guess.
+class TouchpadState {
+ std::optional<bool> state_;
+public:
+ void invalidate() noexcept {state_.reset();}
+ std::optional<bool> state() const noexcept{return state_;}
+ bool confirm(bool enabled,const EventSink& sink){auto before=state_;state_=enabled;if((before&&*before==enabled)||!sink)return false;sink(TouchpadChanged{enabled});return true;}
+};
+}
+
+#ifdef _WIN32
+#include <windows.h>
+#include <memory>
+namespace predator {
+// Asynchronous WMI subscription; sends confirmed ON/OFF as wParam, no polling.
+class TouchpadMonitor {
+ struct Impl;std::unique_ptr<Impl> impl_;
+public:
+ TouchpadMonitor(HWND receiver,UINT message);~TouchpadMonitor();
+ TouchpadMonitor(const TouchpadMonitor&)=delete;TouchpadMonitor& operator=(const TouchpadMonitor&)=delete;
+};
+}
+#endif
