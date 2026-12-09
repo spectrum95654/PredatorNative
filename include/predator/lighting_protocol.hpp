@@ -14,5 +14,7 @@ enum class LedEffect : std::uint8_t { Static=2, Breathing=4, Neon=5, OperatingMo
 struct LedSettings { LedTarget target; unsigned mask; LedEffect effect; unsigned brightness,speed,direction; LedColor color; };
 bool led_supports(const LedCaps&,LedEffect) noexcept;
 LedReport led_effect(const LedSettings&);
+// Encode actual hardware transmission, preserving saved static color when brightness is zero.
+LedReport led_wire_effect(const LedSettings&, const LedCaps&);
 LedReport led_static(LedTarget,unsigned mask,unsigned brightness,LedColor);
 }

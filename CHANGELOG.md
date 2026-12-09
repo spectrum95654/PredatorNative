@@ -1,3 +1,12 @@
+# v0.5.4 — Temporizador y editor RGB
+- Orden visual, separación de teclado, iluminación adicional y temporizador, Segoe UI y encabezado con créditos.
+- Color editable solo en Static; campos de color ocultos para efectos dinámicos, valores anteriores conservados al cargar; nuevos efectos reciben color fijo 00AEC7 (referencia visual Acer, no modo automático probado).
+- Temporizador 0/30 s mediante interruptor GDI/Win32, lectura inicial y escritura puntual en hilo temporal; estado sin verificar si falla; registro `last_timer.log`.
+- Espera de respuesta escalonada 20/60/120 ms en consultas de temporizador; verificación posterior aunque falle la respuesta de escritura, sin repetir escrituras. El fallo físico previo aún no está confirmado resuelto.
+- Botón 65 en estático a brillo 0: A4 modo 01 si el bit de capacidad 0 se anuncia, RGB negro en caso contrario. No se usa modo 01 en teclado (puede ignorar máscaras). Preferencia de color original conservada. Pendiente validación física PHN16-73.
+- Operating Mode 06 se conserva, etiquetado experimental: significado físico no confirmado en este modelo. No se coordina con Hotkeys.
+- Actions publica solo PredatorRGB.exe. Sin archivos eliminados ni bibliotecas nuevas.
+
 # v0.5.3 — Interfaz nativa y selector de color
 - Cabecera `PredatorRGB Version PHN16-73` y `By Abel Elias Ledo Amachi`.
 - Selector Win32 ChooseColorW para zonas estáticas, color global, botón y tapa; edición hexadecimal conservada.

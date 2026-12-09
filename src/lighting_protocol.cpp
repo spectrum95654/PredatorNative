@@ -17,5 +17,16 @@ LedReport led_effect(const LedSettings& s){
  else if(s.speed<1||s.speed>(s.target==LedTarget::Keyboard?9u:5u))throw std::invalid_argument("Invalid effect speed");
  return {0xa4,static_cast<uint8_t>(s.target),static_cast<uint8_t>(n),static_cast<uint8_t>(s.brightness),static_cast<uint8_t>(s.speed),static_cast<uint8_t>(s.direction),s.color.r,s.color.g,s.color.b,static_cast<uint8_t>(s.mask),static_cast<uint8_t>(s.mask>>8)};
 }
+LedReport led_wire_effect(const LedSettings& s,const LedCaps& caps){
+ auto r=led_effect(s);
+ if(caps.target!=s.target||caps.zones!=(s.target==LedTarget::Keyboard?4u:1u)||!led_supports(caps,s.effect))throw std::runtime_error("Effect not advertised by firmware");
+ if(s.effect==LedEffect::Static&&s.brightness==0){
+  // The mode key may ignore zero brightness in static mode. Explicit off is
+  // advertised by bit 0; do NOT use it on keyboard masks (off can ignore masks).
+  r[6]=r[7]=r[8]=0;
+  if(s.target==LedTarget::Button&&(caps.modes&1u))r[2]=1;
+ }
+ return r;
+}
 LedReport led_static(LedTarget t,unsigned mask,unsigned brightness,LedColor c){return led_effect({t,mask,LedEffect::Static,brightness,0,0,c});}
 }

@@ -31,7 +31,7 @@ void set_lights(const std::vector<LedSettings>& settings){
  std::vector<LedReport> reports;unsigned masks[3]{};
  for(const auto& s:settings){reports.push_back(led_effect(s));unsigned i=s.target==LedTarget::Keyboard?0:s.target==LedTarget::Button?1:2;if(masks[i]&s.mask)throw std::invalid_argument("Overlapping LED zones");masks[i]|=s.mask;}
  require_supported_machine();OperationLock lock;require_ac50();Ene e;validate_led_targets(e.get(0xa1));
- for(auto t:{LedTarget::Keyboard,LedTarget::Button,LedTarget::Lid}){bool used=false;for(const auto& s:settings)if(s.target==t)used=true;if(!used)continue;auto c=e.caps(t);for(const auto& s:settings)if(s.target==t&&!led_supports(c,s.effect))throw std::runtime_error("Effect not advertised by firmware");}
+ for(auto t:{LedTarget::Keyboard,LedTarget::Button,LedTarget::Lid}){bool used=false;for(const auto& s:settings)if(s.target==t)used=true;if(!used)continue;auto c=e.caps(t);for(size_t i=0;i<settings.size();++i)if(settings[i].target==t)reports[i]=led_wire_effect(settings[i],c);}
  // A4 addresses its target explicitly. Select it again before each group for compatibility.
  for(size_t i=0;i<reports.size();++i){require_ac50();e.send(led_select(settings[i].target));e.send(reports[i]);}
 }

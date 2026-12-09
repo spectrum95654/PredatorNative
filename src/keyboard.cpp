@@ -2,13 +2,33 @@
 #include "predator/hid.hpp"
 #include "predator/platform.hpp"
 #include <stdexcept>
+#include <string>
 namespace predator {namespace {
-// Match the original timer experiment: version query, then indexed status.
-void init_keyboard(HidCollection& h){for(unsigned attempt=0;;++attempt){try{validate_keyboard_init(h.exchange(keyboard_init()));Sleep(20);return;}catch(const std::runtime_error&){if(attempt==2)throw;Sleep(50);}}}
-KeyboardState read_timer(HidCollection& h){for(unsigned attempt=0;;++attempt){try{return decode_keyboard(h.exchange(keyboard_read()));}catch(const std::runtime_error&){if(attempt==2)throw;Sleep(50);}}}
+constexpr DWORD delays[]={20,60,120};
+// Retrying a read is safe; never send the setting twice. Distinguish stale
+// version/status headers and allow a longer response window on later reads.
+void init_keyboard(HidCollection& h){
+ for(unsigned i=0;i<3;++i){try{validate_keyboard_init(h.exchange(keyboard_init(),delays[i]));return;}catch(const std::runtime_error& e){if(i==2)throw std::runtime_error(std::string("Timer init: ")+e.what());}}
 }
-KeyboardState read_keyboard(){OperationLock l;require_supported_machine();HidCollection h;init_keyboard(h);return read_timer(h);}
-void set_keyboard_timeout(unsigned t){if(t!=0&&t!=30)throw std::invalid_argument("Timeout 0 or 30");OperationLock l;require_supported_machine();require_ac50();HidCollection h;init_keyboard(h);auto old=read_timer(h);if(old.state!=1||old.brightness>100||(old.timeout!=0&&old.timeout!=30))throw std::runtime_error("Unexpected keyboard state; no write");if(old.timeout==t)return;require_ac50();decode_keyboard(h.exchange(keyboard_write(old.brightness,t)));Sleep(20);auto now=read_timer(h);if(now.state!=1||now.brightness!=old.brightness||now.timeout!=t)throw std::runtime_error("Keyboard readback mismatch");}}
+KeyboardState read_timer(HidCollection& h){
+ for(unsigned i=0;i<3;++i){try{return decode_keyboard(h.exchange(keyboard_read(),delays[i]));}catch(const std::runtime_error& e){if(i==2)throw std::runtime_error(std::string("Timer read: ")+e.what());}}
+ throw std::runtime_error("Timer read failed");
+}
+void validate_timer_state(const KeyboardState& s){if(s.state!=1||s.brightness>100||(s.timeout!=0&&s.timeout!=30))throw std::runtime_error("Unexpected timer state; state="+std::to_string(s.state)+", brightness="+std::to_string(s.brightness)+", timeout="+std::to_string(s.timeout));}
+}
+KeyboardState read_keyboard(){OperationLock l;require_supported_machine();HidCollection h;init_keyboard(h);auto s=read_timer(h);validate_timer_state(s);return s;}
+void set_keyboard_timeout(unsigned t){
+ if(t!=0&&t!=30)throw std::invalid_argument("Timeout 0 or 30");
+ OperationLock l;require_supported_machine();require_ac50();HidCollection h;init_keyboard(h);
+ auto old=read_timer(h);validate_timer_state(old);if(old.timeout==t)return;
+ require_ac50();std::string ack;
+ // An invalid write reply is not proof that the EC rejected the command.
+ // Always verify the new state, but do not repeat the write.
+ try{(void)decode_keyboard(h.exchange(keyboard_write(old.brightness,t),60));}catch(const std::runtime_error& e){ack=e.what();}
+ try{auto now=read_timer(h);validate_timer_state(now);if(now.brightness!=old.brightness||now.timeout!=t)throw std::runtime_error("Readback mismatch: brightness="+std::to_string(now.brightness)+", timeout="+std::to_string(now.timeout));}
+ catch(const std::runtime_error& e){throw std::runtime_error(std::string("Timer verification: ")+e.what()+(ack.empty()?"":"; write reply: "+ack));}
+}
+}
 
 namespace predator {LockKeys lock_keys_for_current_thread(){return {(GetKeyState(VK_CAPITAL)&1)!=0,(GetKeyState(VK_NUMLOCK)&1)!=0};}}
 namespace predator {
