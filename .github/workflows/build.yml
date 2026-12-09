@@ -1,0 +1,45 @@
+name: Build native x64
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v6
+      - name: Configure x64
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+      - name: Compile
+        run: cmake --build build --config Release --parallel
+      - name: Offline unit tests
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/lib | Out-Null
+          Copy-Item build/Release/predator_diag.exe dist/
+          Copy-Item build/Release/PredatorRGB.exe dist/
+          Copy-Item tools/Install-PredatorRGBTask.ps1 dist/
+          Copy-Item tools/Remove-PredatorRGBTask.ps1 dist/
+          Copy-Item build/Release/predator_*.lib dist/lib/
+          Copy-Item include dist/include -Recurse
+          Copy-Item docs dist/docs -Recurse
+          Copy-Item README.md dist/
+          Copy-Item CHANGELOG.md dist/
+          Get-ChildItem dist -File -Recurse | Where-Object Name -ne SHA256SUMS.txt | ForEach-Object { $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash; "$hash  $($_.FullName.Substring((Resolve-Path dist).Path.Length+1))" } | Set-Content dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: PredatorNative-v0.5.0-x64
+          path: dist/
+          if-no-files-found: error
+      - name: Package standalone RGB
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force rgb-dist | Out-Null
+          Copy-Item build/Release/PredatorRGB.exe rgb-dist/
+          Copy-Item tools/Install-PredatorRGBTask.ps1,tools/Remove-PredatorRGBTask.ps1,docs/PREDATOR_RGB.md rgb-dist/
+      - uses: actions/upload-artifact@v6
+        with:
+          name: PredatorRGB-v0.5.0-x64
+          path: rgb-dist/
+          if-no-files-found: error

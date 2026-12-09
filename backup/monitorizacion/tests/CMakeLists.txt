@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.21)
+project(PredatorHistoricalWddm LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+enable_testing()
+add_executable(historical_wddm_tests wddm_tests.cpp historical_wddm.cpp)
+add_test(NAME historical_wddm COMMAND historical_wddm_tests)
