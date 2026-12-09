@@ -11,6 +11,8 @@ uint64_t overdrive_command(bool);
 bool decode_overdrive(uint64_t);
 uint64_t usb_command(UsbCharge);
 UsbCharge decode_usb(uint64_t);
+Report keyboard_init();
+void validate_keyboard_init(const Report&);
 Report keyboard_read();
 Report keyboard_write(unsigned brightness,unsigned timeout);
 KeyboardState decode_keyboard(const Report&);

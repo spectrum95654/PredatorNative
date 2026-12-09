@@ -1,3 +1,19 @@
+# v0.5.3 — Interfaz nativa y selector de color
+- Cabecera `PredatorRGB Version PHN16-73` y `By Abel Elias Ledo Amachi`.
+- Selector Win32 ChooseColorW para zonas estáticas, color global, botón y tapa; edición hexadecimal conservada.
+- Dirección solo para Onda; normalización a 0 para otros efectos en edición y restauración. Etiquetas izquierda/derecha pendientes de comprobar físicamente.
+- Estilos Common Controls v6 y esquinas de ventana DWM Windows 11; sin frameworks.
+- Sin leyenda de casillas ni barra de mensajes ni cuadros modales de éxito/error de guardado. Diagnóstico manual en `last_apply.log` y botones Reintentar en caso de error.
+- Preferencias, temporizador independiente, protecciones de hardware, bibliotecas y backup conservados. Actions publica solo PredatorRGB.exe.
+
+# v0.5.2 — Lógica RGB y preferencias
+
+- Teclado con un único selector de efecto y brillo global; colores por máscara 01/02/04/08 solo en Static. Efectos dinámicos emiten un único A4 con máscara 0F. Botón y tapa independientes.
+- Carga automática de preferencias al abrir, sin botón Recargar. No se inventa lectura actual del hardware. Preferencias anteriores incompatibles se presentan para revisión y no se restauran automáticamente como efectos parciales.
+- Aplicar y guardar RGB independiente del temporizador. Temporizador se aplica y verifica explícitamente, conservando colores guardados. Restauración silenciosa informa ambos resultados independientemente.
+- Recuperada consulta inicial de versión COL01 del script original, lecturas de estado con reintentos acotados y cabecera hexadecimal en errores. Sin reintento de escrituras.
+- Actions publica solo PredatorRGB.exe, AMD64. Sin comprobación de servicios Acer.
+
 # v0.5.1 — PredatorRGB ejecutable independiente
 
 - Actions compila solo el objetivo PredatorRGB en Release AMD64 y publica solo PredatorRGB.exe; verifica la cabecera PE y calcula SHA-256 en el registro de CI.

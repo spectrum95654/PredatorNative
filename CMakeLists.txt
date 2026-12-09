@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(PredatorNative VERSION 0.5.1 LANGUAGES CXX)
+project(PredatorNative VERSION 0.5.3 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -108,4 +108,4 @@ add_executable(predator_diag tools/diag.cpp)
 target_link_libraries(predator_diag PRIVATE predator_profiles predator_buttons predator_fans predator_sensors predator_telemetry predator_graphics predator_mux predator_battery predator_usb predator_display predator_keyboard predator_lighting predator_power predator_osd predator_audio predator_touchpad predator_session predator_activation predator_controller predator_resources predator_config predator_events)
 
 add_executable(PredatorRGB WIN32 apps/PredatorRGB/main.cpp apps/PredatorRGB/rgb_preferences.cpp)
-target_link_libraries(PredatorRGB PRIVATE predator_lighting predator_keyboard predator_config predator_platform predator_wmi user32 gdi32 shell32)
+target_link_libraries(PredatorRGB PRIVATE predator_lighting predator_keyboard predator_config predator_platform predator_wmi user32 gdi32 shell32 comdlg32 comctl32 dwmapi)
