@@ -1,3 +1,10 @@
+# v0.5.5 — Editor compacto y diagnóstico del temporizador
+- Cabecera `PredatorRGB V0.5.5 PHN16-73`, créditos conservados. Segoe UI 12 px, cabecera 16 px, cliente 630×398 a 96 DPI; fondo uniforme y controles compactos. Esquinas DWM conservadas.
+- Zona 01–04 (máscaras internas 01/02/04/08 intactas).
+- Botón de perfiles 65 sin edición de brillo; byte fijo 100 excepto OPMODE 0. Estático transmite RGB exacto, incluido negro. Preferencias antiguas de brillo 0 ya no significan apagado; seleccionar negro. Observación física del usuario: Operating Mode apaga el LED del botón; propósito no confirmado, sigue experimental.
+- Temporizador conserva tramas originales de 65 bytes y añade trazas completas de TX/RX, estado SetFeature y errores Win32. Reintenta GetFeature sin repetir SetFeature; pausa tras init/escritura. No se declara corregido físicamente; comprobar logs.
+- Actions solo PredatorRGB.exe. Sin archivos nuevos/eliminados, 26 bibliotecas y backup intactos.
+
 # v0.5.4 — Temporizador y editor RGB
 - Orden visual, separación de teclado, iluminación adicional y temporizador, Segoe UI y encabezado con créditos.
 - Color editable solo en Static; campos de color ocultos para efectos dinámicos, valores anteriores conservados al cargar; nuevos efectos reciben color fijo 00AEC7 (referencia visual Acer, no modo automático probado).

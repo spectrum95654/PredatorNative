@@ -1,10 +1,10 @@
-# PredatorNative v0.5.4
+# PredatorNative v0.5.5
 
 Bibliotecas C++17 / Win32 para Acer Predator Helios Neo 16 PHN16-73 (BIOS V1.28), AMD64 exclusivamente. Primera aplicación Win32 PredatorRGB; las demás aplicaciones siguen pendientes. Sin servicio propio, drivers adicionales ni dependencia del software de usuario Acer. Restauración autónoma mediante tarea opcional. PowerShell se utiliza para compilación/diagnóstico y registro opcional de tareas, no es dependencia de las bibliotecas. Desde v0.5.1 no existe detección de servicios ni procesos Acer en producción. Los registros históricos conservan las condiciones originales de ensayo.
 
 ## Compilar en GitHub
 
-Subir todo el contenido de este directorio, incluyendo `.github/workflows/build.yml`, a la raíz del repositorio. Actions > Build PredatorRGB x64. El workflow compila únicamente el objetivo PredatorRGB y sus dependencias, verifica AMD64 PE32+ y publica únicamente `PredatorRGB.exe` en el artefacto `PredatorRGB-v0.5.4-x64`. Las demás bibliotecas y el diagnóstico se conservan en el código fuente. No instala nada ni realiza pruebas de hardware en CI.
+Subir todo el contenido de este directorio, incluyendo `.github/workflows/build.yml`, a la raíz del repositorio. Actions > Build PredatorRGB x64. El workflow compila únicamente el objetivo PredatorRGB y sus dependencias, verifica AMD64 PE32+ y publica únicamente `PredatorRGB.exe` en el artefacto `PredatorRGB-v0.5.5-x64`. Las demás bibliotecas y el diagnóstico se conservan en el código fuente. No instala nada ni realiza pruebas de hardware en CI.
 
 Compilación local equivalente (Visual Studio 2022, CMake):
 
@@ -17,7 +17,7 @@ Las once suites portables se pueden ejecutar también sin Windows con `-DPREDATO
 
 ## PredatorRGB (primera aplicación)
 
-`PredatorRGB.exe` abre el editor Win32 con teclado estático por zonas o efecto dinámico global, botón y tapa; `PredatorRGB.exe --restore` aplica preferencias guardadas y finaliza. Artefacto individual `PredatorRGB-v0.5.4-x64`. Carga automática de preferencias al abrir; selector de color nativo, dirección exclusiva de Onda, cabecera con créditos y ventana con esquinas nativas de Windows 11. Color editable exclusivamente en Estático para los seis elementos. Temporizador independiente, interruptor de 0/30 s con lectura inicial y operación asíncrona; sin cuadros de confirmación/error de aplicación, diagnóstico en `last_apply.log`. Ver [manual, condiciones y pruebas](docs/PREDATOR_RGB.md). Inicio de sesión mediante tarea opcional; suspensión experimental deshabilitada por defecto. No depende de Hotkeys, Cooling ni Settings.
+`PredatorRGB.exe` abre el editor Win32 con teclado estático por zonas o efecto dinámico global, botón y tapa; `PredatorRGB.exe --restore` aplica preferencias guardadas y finaliza. Artefacto individual `PredatorRGB-v0.5.5-x64`. Carga automática de preferencias al abrir; selector de color nativo, dirección exclusiva de Onda, cabecera con créditos y ventana con esquinas nativas de Windows 11. Color editable exclusivamente en Estático para los seis elementos. Botón de perfiles sin control de brillo; negro 000000 para apagarlo en Estático. Zonas numeradas 01–04, máscaras sin cambios. Interfaz compacta Segoe UI 12/16 px. Operating Mode experimental. Temporizador independiente, interruptor de 0/30 s con lectura inicial y operación asíncrona; sin cuadros de confirmación/error de aplicación, diagnóstico en `last_apply.log` y trazas TX/RX del temporizador en `last_timer.log` / `last_timer_read.log`. Ver [manual, condiciones y pruebas](docs/PREDATOR_RGB.md). Inicio de sesión mediante tarea opcional; suspensión experimental deshabilitada por defecto. No depende de Hotkeys, Cooling ni Settings.
 
 ## Bibliotecas estáticas
 

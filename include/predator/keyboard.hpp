@@ -1,6 +1,7 @@
 #pragma once
 #include "predator/config_protocol.hpp"
-namespace predator {KeyboardState read_keyboard();void set_keyboard_timeout(unsigned seconds);}
+#include <iosfwd>
+namespace predator {KeyboardState read_keyboard(std::ostream* trace=nullptr);void set_keyboard_timeout(unsigned seconds,std::ostream* trace=nullptr);}
 
 #include "predator/events.hpp"
 #include "predator/input_protocol.hpp"

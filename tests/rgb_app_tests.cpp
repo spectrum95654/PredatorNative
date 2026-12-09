@@ -28,4 +28,10 @@ int main(){auto z=empty_zones();check(collect(z,{}).lights.empty());for(auto& a:
  auto restored=decode_hardware_preferences(encode_hardware_preferences(stat));check(canonical_rgb(restored).keyboard_timeout==30);
  auto init=keyboard_init();check(init[0]==0xa0&&init[2]==0xa0&&init[3]==0);init[2]=0xe0;validate_keyboard_init(init);init[3]=1;try{validate_keyboard_init(init);return 1;}catch(const std::runtime_error&){}
  auto malformed=keyboard_read();try{decode_keyboard(malformed);return 1;}catch(const std::runtime_error& e){check(std::string(e.what()).find("A0 00 A0 0A")!=std::string::npos);}
+ // Button has no independent brightness UI; normalize old preferences, preserve exact RGB.
+ for(unsigned b:{0u,10u,50u,100u}){HardwarePreferences old;old.lights.push_back({LedTarget::Button,1,LedEffect::Static,b,0,0,{4,4,4}});auto normalized=canonical_rgb(old);check(normalized.lights[0].brightness==100);check(led_wire_effect(normalized.lights[0],{LedTarget::Button,1,0x3b})==LedReport{0xa4,0x65,2,100,0,0,4,4,4,1,0});check(expand(old)[4].light.brightness==100);}
+ HardwarePreferences black;black.lights.push_back({LedTarget::Button,1,LedEffect::Static,100,0,0,{0,0,0}});check(led_wire_effect(canonical_rgb(black).lights[0],{LedTarget::Button,1,0x3b})==LedReport{0xa4,0x65,2,100,0,0,0,0,0,1,0});
+ check(button_brightness(LedEffect::OperatingMode)==0&&button_brightness(LedEffect::Neon)==100);
+ check(keyboard_write(50,30)==Report{0xa0,0,0xa0,0x0a,0,1,2,1,0,50,0,30,0});
+ check(keyboard_write(50,0)==Report{0xa0,0,0xa0,0x0a,0,1,2,1,0,50,0,0,0});
  std::cout<<"RGB preferences: independent zones, merge, round-trip, scope validation\n";}
