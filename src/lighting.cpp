@@ -25,15 +25,15 @@ public:
  LedCaps caps(LedTarget t){send(led_select(t));return parse_led_caps(get(0xa3),t);}
 };
 }
-std::array<LedCaps,3> lighting_capabilities(){require_supported_machine();OperationLock lock;require_isolated();Ene e;validate_led_targets(e.get(0xa1));return {e.caps(LedTarget::Keyboard),e.caps(LedTarget::Button),e.caps(LedTarget::Lid)};}
+std::array<LedCaps,3> lighting_capabilities(){require_supported_machine();OperationLock lock;Ene e;validate_led_targets(e.get(0xa1));return {e.caps(LedTarget::Keyboard),e.caps(LedTarget::Button),e.caps(LedTarget::Lid)};}
 void set_lights(const std::vector<LedSettings>& settings){
  if(settings.empty())return;
  std::vector<LedReport> reports;unsigned masks[3]{};
  for(const auto& s:settings){reports.push_back(led_effect(s));unsigned i=s.target==LedTarget::Keyboard?0:s.target==LedTarget::Button?1:2;if(masks[i]&s.mask)throw std::invalid_argument("Overlapping LED zones");masks[i]|=s.mask;}
- require_supported_machine();OperationLock lock;require_isolated();require_ac50();Ene e;validate_led_targets(e.get(0xa1));
+ require_supported_machine();OperationLock lock;require_ac50();Ene e;validate_led_targets(e.get(0xa1));
  for(auto t:{LedTarget::Keyboard,LedTarget::Button,LedTarget::Lid}){bool used=false;for(const auto& s:settings)if(s.target==t)used=true;if(!used)continue;auto c=e.caps(t);for(const auto& s:settings)if(s.target==t&&!led_supports(c,s.effect))throw std::runtime_error("Effect not advertised by firmware");}
  // A4 addresses its target explicitly. Select it again before each group for compatibility.
- for(size_t i=0;i<reports.size();++i){require_isolated();require_ac50();e.send(led_select(settings[i].target));e.send(reports[i]);}
+ for(size_t i=0;i<reports.size();++i){require_ac50();e.send(led_select(settings[i].target));e.send(reports[i]);}
 }
 void set_light(const LedSettings& settings){set_lights({settings});}
 void set_static_light(LedTarget t,unsigned mask,unsigned brightness,LedColor color){set_light({t,mask,LedEffect::Static,brightness,0,0,color});}

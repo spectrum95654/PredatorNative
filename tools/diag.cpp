@@ -23,7 +23,7 @@
 #include <stdexcept>
 using namespace predator;
 template<class T>void print(const wchar_t* label,const std::optional<T>& v){std::wcout<<label<<L": ";if(v)std::wcout<<*v;else std::wcout<<L"N/D";std::wcout<<L'\n';}
-void help(){std::wcout<<L"PredatorNative 0.4.3 - diagnostic only\n  model | profile | profile-available | profile-info | memory-info | fans | sensors [--gpu|--aux] | mux | battery | usb | overdrive | keyboard | button | button-cycle --confirm [asset folder] | button-predator-test | power | osd-state | osd <0..12> <asset folder>\n  profile-set <0..4> --confirm | fans-set <auto|max|cpu-max|gpu-max> --confirm\n  led-info | led-static <keyboard|button|lid> <mask decimal> <brightness> <R> <G> <B> --confirm\n  mux-set <1|2|3> --confirm | battery-set <80|100> --confirm\n  usb-set <0|1> <10|20|30> --confirm | overdrive-set <0|1> --confirm\n  keyboard-timeout <0|30> --confirm | fans-manual <cpu|gpu|both> <CPU%> <GPU%> --confirm\n  battery-health | assets-check <folder> | graphics-assets-check <imported root> | event-test | activation-test\nNo services are stopped. All writes require Acer isolation and explicit confirmation.\n  led-effect <keyboard|button|lid> <mask> <firmware mode> <brightness> <speed> <direction> <R> <G> <B> --confirm\n  event-monitor <asset folder> [--confirm] (optional profile writes; close window to exit).\n";}
+void help(){std::wcout<<L"PredatorNative 0.5.1 - diagnostic only\n  model | profile | profile-available | profile-info | memory-info | fans | sensors [--gpu|--aux] | mux | battery | usb | overdrive | keyboard | button | button-cycle --confirm [asset folder] | button-predator-test | power | osd-state | osd <0..12> <asset folder>\n  profile-set <0..4> --confirm | fans-set <auto|max|cpu-max|gpu-max> --confirm\n  led-info | led-static <keyboard|button|lid> <mask decimal> <brightness> <R> <G> <B> --confirm\n  mux-set <1|2|3> --confirm | battery-set <80|100> --confirm\n  usb-set <0|1> <10|20|30> --confirm | overdrive-set <0|1> --confirm\n  keyboard-timeout <0|30> --confirm | fans-manual <cpu|gpu|both> <CPU%> <GPU%> --confirm\n  battery-health | assets-check <folder> | graphics-assets-check <imported root> | event-test | activation-test\nDiagnostic writes require explicit confirmation.\n  led-effect <keyboard|button|lid> <mask> <firmware mode> <brightness> <speed> <direction> <R> <G> <B> --confirm\n  event-monitor <asset folder> [--confirm] (optional profile writes; close window to exit).\n";}
 unsigned number(const wchar_t* arg,unsigned max){std::wstring s(arg);if(s.empty()||s.size()>3||s.find_first_not_of(L"0123456789")!=std::wstring::npos)throw std::invalid_argument("Decimal number required");auto n=std::stoul(s);if(n>max)throw std::invalid_argument("Number out of range");return static_cast<unsigned>(n);}
 namespace {
 LRESULT CALLBACK diag_event_proc(HWND h,UINT m,WPARAM w,LPARAM l){
@@ -33,7 +33,7 @@ LRESULT CALLBACK diag_event_proc(HWND h,UINT m,WPARAM w,LPARAM l){
  return DefWindowProcW(h,m,w,l);
 }
 void monitor_events(const std::filesystem::path& assets,bool profiles){
- require_supported_machine();require_isolated();if(!missing_osd_assets(assets).empty())throw std::runtime_error("Original OSD assets missing; run assets-check");
+ require_supported_machine();if(!missing_osd_assets(assets).empty())throw std::runtime_error("Original OSD assets missing; run assets-check");
  WNDCLASSW cls{};cls.lpfnWndProc=diag_event_proc;cls.hInstance=GetModuleHandleW(nullptr);cls.lpszClassName=L"PredatorNativeDiagnosticEvents";cls.hCursor=LoadCursorW(nullptr,IDC_ARROW);cls.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);
  if(!RegisterClassW(&cls)&&GetLastError()!=ERROR_CLASS_ALREADY_EXISTS)throw std::runtime_error("Diagnostic window class failed");
  HWND h=CreateWindowExW(0,cls.lpszClassName,L"PredatorNative diagnostic - press keys; close to exit",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,520,160,nullptr,nullptr,cls.hInstance,nullptr);
@@ -73,7 +73,7 @@ int wmain(int argc,wchar_t** argv){try{if(argc<2){help();return 0;}std::wstring 
  else if(cmd==L"fans-manual"&&argc==6&&std::wstring(argv[5])==L"--confirm"){std::wstring f=argv[2];ManualFan m;if(f==L"cpu")m=ManualFan::Cpu;else if(f==L"gpu")m=ManualFan::Gpu;else if(f==L"both")m=ManualFan::Both;else throw std::invalid_argument("Fan channel");set_manual_fans(m,number(argv[3],100),number(argv[4],100));std::wcout<<L"Readback OK; restore AUTO when done\n";}
  else if(cmd==L"button"&&argc==2){std::wcout<<L"Press profile button (30 seconds). This only listens.\n";std::wcout<<(wait_profile_button(30000)?L"04 85 FF received":L"No matching event")<<L'\n';}
  else if(cmd==L"button-cycle"&&(argc==3||argc==4)&&std::wstring(argv[2])==L"--confirm"){
-  require_supported_machine();require_isolated();auto p=read_power();
+  require_supported_machine();auto p=read_power();
   if(!profile_available(Profile::Balanced,p.raw,p.windows_ac))throw std::runtime_error("Unrecognized or inconsistent power source");
   Osd osd;ButtonCallbacks callbacks;
   callbacks.profile_changed=[&](ProfileTransition t,OsdState state){std::wcout<<profile_name(t.before)<<L" -> "<<profile_name(t.after)<<L" | verified | OSD "<<osd_filename(state)<<L'\n';if(argc==4)osd.show(state,argv[3]);};

@@ -1,31 +1,30 @@
-# PredatorNative v0.5.0
+# PredatorNative v0.5.1
 
-Bibliotecas C++17 / Win32 para Acer Predator Helios Neo 16 PHN16-73 (BIOS V1.28), AMD64 exclusivamente. Primera aplicación Win32 PredatorRGB; las demás aplicaciones siguen pendientes. Sin servicio propio, drivers adicionales ni dependencia del software de usuario Acer. Restauración autónoma mediante tarea opcional. PowerShell solo para compilación/diagnóstico, no es dependencia de las bibliotecas.
+Bibliotecas C++17 / Win32 para Acer Predator Helios Neo 16 PHN16-73 (BIOS V1.28), AMD64 exclusivamente. Primera aplicación Win32 PredatorRGB; las demás aplicaciones siguen pendientes. Sin servicio propio, drivers adicionales ni dependencia del software de usuario Acer. Restauración autónoma mediante tarea opcional. PowerShell se utiliza para compilación/diagnóstico y registro opcional de tareas, no es dependencia de las bibliotecas. Desde v0.5.1 no existe detección de servicios ni procesos Acer en producción. Los registros históricos conservan las condiciones originales de ensayo.
 
 ## Compilar en GitHub
 
-Subir todo el contenido de este directorio, incluyendo `.github/workflows/build.yml`, a la raíz del repositorio. Actions > Build native x64. El workflow ejecuta MSVC Release x64, CTest y empaqueta `PredatorNative-v0.5.0-x64` (bibliotecas, cabeceras, diagnóstico, PredatorRGB y SHA256SUMS). No instala nada ni realiza pruebas de hardware en CI.
+Subir todo el contenido de este directorio, incluyendo `.github/workflows/build.yml`, a la raíz del repositorio. Actions > Build PredatorRGB x64. El workflow compila únicamente el objetivo PredatorRGB y sus dependencias, verifica AMD64 PE32+ y publica únicamente `PredatorRGB.exe` en el artefacto `PredatorRGB-v0.5.1-x64`. Las demás bibliotecas y el diagnóstico se conservan en el código fuente. No instala nada ni realiza pruebas de hardware en CI.
 
 Compilación local equivalente (Visual Studio 2022, CMake):
 
 ```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release --parallel
-ctest --test-dir build -C Release --output-on-failure
+cmake --build build --config Release --target PredatorRGB --parallel
 ```
 
 Las once suites portables se pueden ejecutar también sin Windows con `-DPREDATOR_PROTOCOL_TESTS_ONLY=ON`. Esas suites no validan el transporte Windows.
 
 ## PredatorRGB (primera aplicación)
 
-`PredatorRGB.exe` abre el editor Win32 de seis zonas; `PredatorRGB.exe --restore` aplica preferencias guardadas y finaliza. Artefacto individual `PredatorRGB-v0.5.0-x64`. Ver [manual, condiciones y pruebas](docs/PREDATOR_RGB.md). Inicio de sesión mediante tarea opcional; suspensión experimental deshabilitada por defecto. No depende de Hotkeys, Cooling ni Settings.
+`PredatorRGB.exe` abre el editor Win32 de seis zonas; `PredatorRGB.exe --restore` aplica preferencias guardadas y finaliza. Artefacto individual `PredatorRGB-v0.5.1-x64`. Ver [manual, condiciones y pruebas](docs/PREDATOR_RGB.md). Inicio de sesión mediante tarea opcional; suspensión experimental deshabilitada por defecto. No depende de Hotkeys, Cooling ni Settings.
 
 ## Bibliotecas estáticas
 
 | Módulo | Función |
 |---|---|
 | protocol | Tramas, codificación, decodificación y validación, sin hardware |
-| platform | Validación de modelo/BIOS, alimentación, aislamiento y mutex |
+| platform | Validación de modelo/BIOS, alimentación y mutex |
 | hid | Transporte HID Acer |
 | wmi | Transporte COM/WMI y protocolo BatteryControl |
 | profiles | Cinco perfiles |
@@ -71,9 +70,9 @@ Primero probar lecturas (PowerShell x64, administrador, carpeta del exe):
 .\predator_diag.exe keyboard
 ```
 
-`sensors --gpu` y la comprobación previa a MUX NVIDIA pueden afectar el estado energético de la GPU. `led-info` requiere aislamiento porque selecciona el destino ENE por Feature Report; `button` escucha durante un máximo de 30 segundos.
+`sensors --gpu` y la comprobación previa a MUX NVIDIA pueden afectar el estado energético de la GPU. `led-info` selecciona el destino ENE por Feature Report; `button` escucha durante un máximo de 30 segundos.
 
-Las escrituras requieren confirmación explícita, modelo/BIOS esperado, servicios/procesos Acer y OpenRGB detenidos o ausentes, CA y batería >=50% para los módulos que lo requieren; perfiles según política compartida. La herramienta no detiene ni desinstala servicios ni reinicia el equipo. Mantener el aislamiento durante cada operación. No ejecutar pruebas manuales de ventiladores bajo carga; empezar en Equilibrado/AUTO, con el equipo en reposo. Restaurar AUTO al finalizar cada ensayo. La biblioteca no mantiene un supervisor térmico residente. Verificar el estado real si hay un error; el código no garantiza rollback de todos los ajustes.
+Las escrituras requieren confirmación explícita, modelo/BIOS esperado, CA y batería >=50% para los módulos que lo requieren; perfiles según política compartida. La herramienta no enumera, detiene ni desinstala servicios o procesos Acer y no reinicia el equipo. Está concebida para sustituir el software Acer, no para garantizar coordinación con otros escritores del mismo hardware. No ejecutar pruebas manuales de ventiladores bajo carga; empezar en Equilibrado/AUTO, con el equipo en reposo. Restaurar AUTO al finalizar cada ensayo. La biblioteca no mantiene un supervisor térmico residente. Verificar el estado real si hay un error; el código no garantiza rollback de todos los ajustes.
 
 Comandos de escritura disponibles, **solo después de validar las lecturas** (ejemplos, no ejecutar todos automáticamente):
 
@@ -88,7 +87,7 @@ MUX: 1 Optimus, 2 NVIDIA, 3 automático. No reinicio automático; la lectura con
 
 RGB: `led-static keyboard 1 50 255 0 0 --confirm` controla máscara 1; máscaras 1,2,4,8 identifican zonas lógicas, 15 todas. `button` y `lid` usan máscara 1. El orden físico de las máscaras debe corroborarse en la implementación nativa; no se afirma relectura de color.
 
-## Estado actual (v0.4.4)
+## Estado de las bibliotecas
 
 Ver [recortes v0.4.3](docs/PORTADO_043.md), [consolidación](docs/PORTADO_042.md), [trazabilidad completa de las 26 bibliotecas](docs/TRAZABILIDAD.md), [referencias experimentales](docs/ENERGY_REFERENCE.md) y [evidencias disponibles](docs/EVIDENCIAS.md). Los documentos PORTADO_040/041 y portado_v020 son históricos, no listas actuales de faltantes.
 
@@ -114,7 +113,7 @@ Ver [recortes v0.4.3](docs/PORTADO_043.md), [consolidación](docs/PORTADO_042.md
 .\predator_diag.exe sensors --aux
 ```
 
-`button` no escribe. `button-cycle` y `event-monitor --confirm` habilitan cambios reales con comprobaciones de alimentación, modelo, aislamiento y relectura; mantener el equipo en reposo y ventiladores AUTO. `button-predator-test` solo simula el callback. `sensors --aux` consulta el selector histórico 0301 sin asignarle nombre físico. `event-monitor` no es la aplicación definitiva.
+`button` no escribe. `button-cycle` y `event-monitor --confirm` habilitan cambios reales con comprobaciones de alimentación, modelo y relectura; mantener el equipo en reposo y ventiladores AUTO. `button-predator-test` solo simula el callback. `sensors --aux` consulta el selector histórico 0301 sin asignarle nombre físico. `event-monitor` no es la aplicación definitiva.
 
 Ejemplos de RGB, después de comprobar capacidades:
 
@@ -124,7 +123,7 @@ Ejemplos de RGB, después de comprobar capacidades:
 .\predator_diag.exe led-effect keyboard 15 7 50 5 0 255 0 0 --confirm
 ```
 
-**Validación:** 10 suites portables; falta compilación MSVC y prueba física de esta versión. No se promete frecuencia efectiva CPU, D3cold, lectura de efecto RGB actual ni validación NVIDIA bajo carga. Las pruebas históricas y las nuevas se distinguen en la matriz. No se modifica BIOS/EC, tablas térmicas, ni se añaden drivers/servicios. Sin interfaz definitiva.
+**Validación:** 11 suites portables; falta compilación MSVC y prueba física de esta versión. No se promete frecuencia efectiva CPU, D3cold, lectura de efecto RGB actual ni validación NVIDIA bajo carga. Las pruebas históricas y las nuevas se distinguen en la matriz. No se modifica BIOS/EC, tablas térmicas, ni se añaden drivers/servicios. PredatorRGB dispone de editor inicial; las demás aplicaciones definitivas siguen pendientes.
 
 ## Respaldo de monitorización
 

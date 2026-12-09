@@ -1,3 +1,11 @@
+# v0.5.1 — PredatorRGB ejecutable independiente
+
+- Actions compila solo el objetivo PredatorRGB en Release AMD64 y publica solo PredatorRGB.exe; verifica la cabecera PE y calcula SHA-256 en el registro de CI.
+- Eliminadas la función require_isolated, la enumeración de servicios/procesos y todas sus llamadas en el código activo. Se mantienen modelo/BIOS, validación HID/WMI, exclusión de transacciones y guardas de alimentación/temperatura existentes.
+- No se eliminan ni modifican servicios Acer en el equipo desde el programa. No se garantiza coexistencia con otros escritores del hardware.
+- Las 26 bibliotecas, herramientas, pruebas y backup permanecen en el repositorio. No se altera la evidencia histórica.
+- MSVC y hardware siguen pendientes de validación.
+
 ## v0.5.0
 
 - Primer ejecutable independiente PredatorRGB con editor Win32 y modo silencioso `--restore`.

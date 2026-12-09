@@ -3,7 +3,7 @@
 #include "predator/platform.hpp"
 #include <stdexcept>
 namespace predator {KeyboardState read_keyboard(){OperationLock l;require_supported_machine();HidCollection h;return decode_keyboard(h.exchange(keyboard_read()));}
-void set_keyboard_timeout(unsigned t){if(t!=0&&t!=30)throw std::invalid_argument("Timeout 0 or 30");OperationLock l;require_supported_machine();require_isolated();require_ac50();HidCollection h;auto old=decode_keyboard(h.exchange(keyboard_read()));if(old.state!=1||old.brightness>100||(old.timeout!=0&&old.timeout!=30))throw std::runtime_error("Unexpected keyboard state; no write");if(old.timeout==t)return;require_isolated();require_ac50();decode_keyboard(h.exchange(keyboard_write(old.brightness,t)));Sleep(20);auto now=decode_keyboard(h.exchange(keyboard_read()));if(now.state!=1||now.brightness!=old.brightness||now.timeout!=t)throw std::runtime_error("Keyboard readback mismatch");}}
+void set_keyboard_timeout(unsigned t){if(t!=0&&t!=30)throw std::invalid_argument("Timeout 0 or 30");OperationLock l;require_supported_machine();require_ac50();HidCollection h;auto old=decode_keyboard(h.exchange(keyboard_read()));if(old.state!=1||old.brightness>100||(old.timeout!=0&&old.timeout!=30))throw std::runtime_error("Unexpected keyboard state; no write");if(old.timeout==t)return;require_ac50();decode_keyboard(h.exchange(keyboard_write(old.brightness,t)));Sleep(20);auto now=decode_keyboard(h.exchange(keyboard_read()));if(now.state!=1||now.brightness!=old.brightness||now.timeout!=t)throw std::runtime_error("Keyboard readback mismatch");}}
 
 namespace predator {LockKeys lock_keys_for_current_thread(){return {(GetKeyState(VK_CAPITAL)&1)!=0,(GetKeyState(VK_NUMLOCK)&1)!=0};}}
 namespace predator {
