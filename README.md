@@ -1,23 +1,27 @@
-# PredatorNative v0.5.5
+# PredatorNative v0.5.14
 
-Bibliotecas C++17 / Win32 para Acer Predator Helios Neo 16 PHN16-73 (BIOS V1.28), AMD64 exclusivamente. Primera aplicación Win32 PredatorRGB; las demás aplicaciones siguen pendientes. Sin servicio propio, drivers adicionales ni dependencia del software de usuario Acer. Restauración autónoma mediante tarea opcional. PowerShell se utiliza para compilación/diagnóstico y registro opcional de tareas, no es dependencia de las bibliotecas. Desde v0.5.1 no existe detección de servicios ni procesos Acer en producción. Los registros históricos conservan las condiciones originales de ensayo.
+Bibliotecas C++17 / Win32 para Acer Predator Helios Neo 16 PHN16-73 (BIOS V1.28), AMD64 exclusivamente. Aplicación Win32 unificada PredatorSettings (RGB y configuración del equipo); PredatorCooling y PredatorHotkeys siguen pendientes. Sin servicio propio, drivers adicionales ni dependencia del software de usuario Acer. Restauración RGB autónoma mediante tarea opcional; los ajustes del equipo son exclusivamente manuales. PowerShell se utiliza para compilación/diagnóstico y registro opcional de tareas, no es dependencia de las bibliotecas. Desde v0.5.1 no existe detección de servicios ni procesos Acer en producción. Los registros históricos conservan las condiciones originales de ensayo.
 
 ## Compilar en GitHub
 
-Subir todo el contenido de este directorio, incluyendo `.github/workflows/build.yml`, a la raíz del repositorio. Actions > Build PredatorRGB x64. El workflow compila únicamente el objetivo PredatorRGB y sus dependencias, verifica AMD64 PE32+ y publica únicamente `PredatorRGB.exe` en el artefacto `PredatorRGB-v0.5.5-x64`. Las demás bibliotecas y el diagnóstico se conservan en el código fuente. No instala nada ni realiza pruebas de hardware en CI.
+Subir todo el contenido de este directorio, incluyendo `.github/workflows/build.yml`, a la raíz del repositorio. Actions > Build PredatorSettings x64. El workflow compila PredatorSettings y sus dependencias, verifica AMD64 PE32+ y publica un solo artefacto: `PredatorSettings-v0.5.14-x64` con PredatorSettings.exe. Las demás bibliotecas y el diagnóstico se conservan en el código fuente. No instala nada ni realiza pruebas de hardware en CI.
 
 Compilación local equivalente (Visual Studio 2022, CMake):
 
 ```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release --target PredatorRGB --parallel
+cmake --build build --config Release --target PredatorSettings --parallel
 ```
 
-Las once suites portables se pueden ejecutar también sin Windows con `-DPREDATOR_PROTOCOL_TESTS_ONLY=ON`. Esas suites no validan el transporte Windows.
+Actions ejecuta las doce suites portables antes de compilar los ejecutables. Las pruebas se pueden ejecutar también sin Windows con `-DPREDATOR_PROTOCOL_TESTS_ONLY=ON`. Esas suites no validan el transporte Windows.
 
-## PredatorRGB (primera aplicación)
+## PredatorSettings — iluminación RGB
 
-`PredatorRGB.exe` abre el editor Win32 con teclado estático por zonas o efecto dinámico global, botón y tapa; `PredatorRGB.exe --restore` aplica preferencias guardadas y finaliza. Artefacto individual `PredatorRGB-v0.5.5-x64`. Carga automática de preferencias al abrir; selector de color nativo, dirección exclusiva de Onda, cabecera con créditos y ventana con esquinas nativas de Windows 11. Color editable exclusivamente en Estático para los seis elementos. Botón de perfiles sin control de brillo; negro 000000 para apagarlo en Estático. Zonas numeradas 01–04, máscaras sin cambios. Interfaz compacta Segoe UI 12/16 px. Operating Mode experimental. Temporizador independiente, interruptor de 0/30 s con lectura inicial y operación asíncrona; sin cuadros de confirmación/error de aplicación, diagnóstico en `last_apply.log` y trazas TX/RX del temporizador en `last_timer.log` / `last_timer_read.log`. Ver [manual, condiciones y pruebas](docs/PREDATOR_RGB.md). Inicio de sesión mediante tarea opcional; suspensión experimental deshabilitada por defecto. No depende de Hotkeys, Cooling ni Settings.
+`PredatorSettings.exe` abre el editor Win32 con teclado estático por zonas o efecto dinámico global, botón y tapa; `PredatorSettings.exe --restore` aplica preferencias guardadas y finaliza.  Carga automática de preferencias al abrir; aplicación automática por dispositivo tras 300 ms sin cambios; preferencias RGB en RAM y guardado único al cierre si hay cambios efectivos, sin botón Aplicar; operaciones HID y temporizador serializadas en un hilo temporal, sin bloquear la GUI durante la comunicación; selector de color nativo, dirección exclusiva de Onda, cabecera con créditos y ventana con esquinas nativas de Windows 11. Color editable exclusivamente en Estático para los seis elementos. Brillo 0–100 mediante barra para los tres elementos (salvo Operating Mode), incluido el botón de perfiles tras la nueva observación del usuario con OpenRGB. Brillo y velocidad editables también por teclado (Enter o perder foco; fuera de rango se restaura el valor anterior). Velocidad por barra: teclado 1–9, botón y tapa 1–5. Color negro 000000 para apagar en Estático; la respuesta física al brillo del botón debe comprobarse en PredatorSettings. Zonas numeradas 01–04, máscaras sin cambios. Tres pestañas RGB nativas (Teclado, Botón de perfiles, Logotipo exterior) y botón Sistema en la esquina superior derecha; parámetros y colores en dos columnas, Segoe UI 12/16 px. Operating Mode experimental. Temporizador en Sistema, interruptor de 0/30 s con lectura inicial, operación asíncrona, reconocimiento de respuesta de escritura FF y relectura obligatoria; sin cuadros de confirmación/error de aplicación, diagnóstico en `last_apply.log` y trazas TX/RX del temporizador en `last_timer.log` / `last_timer_read.log`. Ver [manual, condiciones y pruebas](docs/PREDATOR_RGB.md). Inicio de sesión mediante tarea opcional; suspensión experimental deshabilitada por defecto. No depende de Hotkeys ni Cooling; el modo --restore no consulta ni modifica el apartado Sistema.
+
+## PredatorSettings — configuración del equipo
+
+El apartado Sistema, al abrirse por primera vez, consulta el modo MUX configurado (Optimus, NVIDIA, automático), límite de carga (80/100 %), carga USB con el equipo apagado (desactivada o corte al 10/20/30 %), Overdrive LCD y estimación de salud de batería. Los controles permanecen ocultos hasta leer su estado. Se aplica automáticamente cada selección confirmada o pulsación del interruptor, y se verifica mediante relectura. No hay botón Releer; si falla una consulta, reabrir la aplicación permite repetirla. El MUX no reinicia Windows automáticamente. Sin restauración automática de esos ajustes ni polling. RGB y Sistema comparten una sola ventana, no se ejecutan en paralelo. Ver [manual de Settings](docs/PREDATOR_SETTINGS.md).
 
 ## Bibliotecas estáticas
 
@@ -72,7 +76,7 @@ Primero probar lecturas (PowerShell x64, administrador, carpeta del exe):
 
 `sensors --gpu` y la comprobación previa a MUX NVIDIA pueden afectar el estado energético de la GPU. `led-info` selecciona el destino ENE por Feature Report; `button` escucha durante un máximo de 30 segundos.
 
-Las escrituras requieren confirmación explícita, modelo/BIOS esperado, CA y batería >=50% para los módulos que lo requieren; perfiles según política compartida. La herramienta no enumera, detiene ni desinstala servicios o procesos Acer y no reinicia el equipo. Está concebida para sustituir el software Acer, no para garantizar coordinación con otros escritores del mismo hardware. No ejecutar pruebas manuales de ventiladores bajo carga; empezar en Equilibrado/AUTO, con el equipo en reposo. Restaurar AUTO al finalizar cada ensayo. La biblioteca no mantiene un supervisor térmico residente. Verificar el estado real si hay un error; el código no garantiza rollback de todos los ajustes.
+Las escrituras de diagnóstico requieren confirmación explícita; el editor RGB aplica los cambios del usuario automáticamente. Se exige modelo/BIOS esperado, CA y batería >=50% para los módulos que lo requieren; perfiles según política compartida. La herramienta no enumera, detiene ni desinstala servicios o procesos Acer y no reinicia el equipo. Está concebida para sustituir el software Acer, no para garantizar coordinación con otros escritores del mismo hardware. No ejecutar pruebas manuales de ventiladores bajo carga; empezar en Equilibrado/AUTO, con el equipo en reposo. Restaurar AUTO al finalizar cada ensayo. La biblioteca no mantiene un supervisor térmico residente. Verificar el estado real si hay un error; el código no garantiza rollback de todos los ajustes.
 
 Comandos de escritura disponibles, **solo después de validar las lecturas** (ejemplos, no ejecutar todos automáticamente):
 
@@ -123,7 +127,7 @@ Ejemplos de RGB, después de comprobar capacidades:
 .\predator_diag.exe led-effect keyboard 15 7 50 5 0 255 0 0 --confirm
 ```
 
-**Validación:** 11 suites portables; falta compilación MSVC y prueba física de esta versión. No se promete frecuencia efectiva CPU, D3cold, lectura de efecto RGB actual ni validación NVIDIA bajo carga. Las pruebas históricas y las nuevas se distinguen en la matriz. No se modifica BIOS/EC, tablas térmicas, ni se añaden drivers/servicios. PredatorRGB dispone de editor inicial; las demás aplicaciones definitivas siguen pendientes.
+**Validación:** 12 suites portables; falta compilación MSVC y prueba física de esta versión. No se promete frecuencia efectiva CPU, D3cold, lectura de efecto RGB actual ni validación NVIDIA bajo carga. Las pruebas históricas y las nuevas se distinguen en la matriz. No se modifica BIOS/EC, tablas térmicas, ni se añaden drivers/servicios. PredatorSettings reúne iluminación y configuración del equipo; Cooling y Hotkeys siguen pendientes.
 
 ## Respaldo de monitorización
 

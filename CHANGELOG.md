@@ -1,3 +1,64 @@
+# v0.5.14 — Persistencia RGB al cerrar
+
+- Carga inicial del INI; aplicación automática al hardware y cambios exitosos en RAM. Guardado atómico único al cierre normal si existen diferencias RGB efectivas, sin respaldo permanente.
+- El temporizador se consulta y modifica exclusivamente en hardware; el modo --restore solo restaura RGB. El campo legado del temporizador se ignora y se retira al siguiente guardado efectivo.
+- El cierre espera los trabajos y cambios pendientes; si falla el guardado permite reintentar cerrando de nuevo. Sin modificaciones de interfaz ni protocolo.
+
+# v0.5.13 — Navegación y temporizador
+
+- Sistema pasa a un botón en la esquina superior derecha de la cabecera; alterna con la última pestaña RGB.
+- Temporizador de 30 s trasladado a Sistema; mantiene lectura inicial y verificación de cambios.
+- Eliminados los botones Releer. Si falla una consulta, se muestra Sin verificar; reabrir permite repetirla. Sin polling ni cambios de protocolo.
+
+# v0.5.12 — PredatorSettings unificado
+
+- Una sola ventana con pestañas Teclado, Botón de perfiles, Logotipo exterior y Sistema; cabecera PredatorSettings V0.5.12 PHN16-73. Se mantienen controles RGB, guardado automático, lectura real del temporizador y aplicación automática por ajuste WMI.
+- Sistema utiliza dos columnas, la misma tipografía e interruptores de RGB; batería y Overdrive con interruptores, MUX y USB con selectores. No hay botones Aplicar. Oculta controles hasta verificar el hardware y durante la escritura; Releer no escribe.
+- El panel WMI consulta al seleccionarlo por primera vez; comparte la espera de eventos del host. Un solo trabajador de hardware simultáneo, con cierre tras completar cambios pendientes y sin sondeo.
+- Único objetivo y artefacto PredatorSettings.exe. --restore mantiene la ruta de preferencias RGB y no toca ajustes del equipo. Se conserva el nombre de la tarea RGB para reemplazar la acción antigua al volver a ejecutar el instalador.
+- Retirado apps/PredatorRGB/main.cpp; el punto de entrada está ahora en apps/PredatorSettings/main.cpp. Las bibliotecas y protocolos no cambian.
+
+# v0.5.11 — Primera aplicación PredatorSettings y compilación dual
+
+- Nueva GUI Win32 compacta e independiente para MUX, límite de carga, carga USB apagado y Overdrive; salud de batería de solo lectura. Consulta inicial antes de habilitar controles, cambios explícitos por fila y relectura.
+- Operaciones WMI en un único hilo temporal por tarea, espera de eventos sin polling, cierre tras finalizar, sin tareas de arranque ni restauración de Settings. Se conservan validaciones existentes de modelo/BIOS, alimentación, firma WMI y MUX.
+- CMake y GitHub Actions generan PredatorRGB y PredatorSettings en Release AMD64 /MT; artefactos separados, verificación PE y SHA256. Cooling y Hotkeys no se compilan como ejecutables. RGB solo cambia su cabecera de versión.
+- Nueva suite portable settings_app: conversiones MUX/USB, límites, estados no verificados y bloqueo de cambios redundantes; 12/12 suites superadas en Linux. Compilación MSVC y prueba física pendientes.
+
+# v0.5.10 — Estado inicial real del temporizador
+
+- Inicia la consulta HID antes de mostrar la ventana; el interruptor permanece oculto hasta verificar 0 o 30 s. Nunca se deduce el estado desde disco.
+- Durante una lectura/escritura muestra un texto de progreso, sin interruptor provisional. Si falla la verificación, permite releer manualmente sin escribir. Sin sondeo ni reintentos automáticos nuevos.
+- Se conserva la restauración programada, preferencias RGB y protocolo HID.
+
+# v0.5.9 — Auditoría de eventos, operaciones y preferencias RGB
+
+- Un solo hilo temporal para operaciones RGB o temporizador; el hilo GUI espera mensajes o finalización del hilo mediante `MsgWaitForMultipleObjectsEx`, sin sondeo ni notificaciones de finalización que se puedan perder. Cierre espera las operaciones iniciadas y drena los cambios pendientes una vez; no reintenta indefinidamente.
+- Cola de cambios con plazo monotónico de 300 ms; un WM_TIMER antiguo no adelanta un cambio nuevo. Se descartan notificaciones redundantes de deslizadores y se evitan escrituras al cargar o cambiar pestañas.
+- Los campos RGB solo aceptan seis dígitos hexadecimales válidos; las entradas parciales no producen tramas. Al salir se recupera el último color válido. Los deslizadores no sobrescriben la edición numérica del otro parámetro.
+- Las transiciones de modo conservan parámetros del editor en memoria; solo la trama neutraliza los inactivos. Desmarcar todas las zonas estáticas retira preferencias sin apagar ni escribir esas zonas. Se eliminan cuatro controles ocultos sin función.
+- La comprobación WMI de modelo/BIOS se almacena solo tras éxito por proceso; se conserva la comprobación de alimentación por operación. Sin cambios de protocolo, dependencias o servicios. Registro de errores por lote; si el temporizador se aplicó pero no pudo guardarse, se distingue de una lectura no verificada.
+- CI ejecuta pruebas portables antes de compilar y publicar únicamente PredatorRGB.exe. No se han realizado pruebas físicas ni compilación MSVC local.
+
+# v0.5.8 — Pestañas y valores numéricos editables
+
+- Tres pestañas Win32 nativas, cliente compacto de 520×406 px lógicos, controles de cada dispositivo independientes.
+- Brillo 0–100 y velocidad 1–9 / 1–5 mediante barra o campo numérico editable; Enter o pérdida de foco confirma, valores inválidos restauran el anterior sin escribir. Cierre confirma campo activo.
+- Se mantiene guardado automático, colores estáticos, dirección solo Onda y temporizador independiente. Sin cambios de protocolo ni archivos eliminados.
+
+# v0.5.7 — Aplicación y guardado RGB automáticos
+
+- Retirado el botón Aplicar y guardar RGB; agrupa cambios durante 300 ms y aplica solo el dispositivo editado.
+- La apertura y selección de dispositivo no escriben RGB. El cierre procesa cambios pendientes.
+- Preserva preferencias de otros dispositivos y del temporizador; evita escrituras equivalentes y conserva el último guardado si falla.
+- Sin diálogos de confirmación; error discreto en el título y diagnóstico en last_apply.log.
+
+# v0.5.6 — Panel de dispositivos, barras y respuesta del temporizador
+- Diseño inspirado en la organización de OpenRGB: lista de teclado, botón de perfiles y tapa; parámetros del seleccionado al centro y colores estáticos con muestras RGB a la derecha. Win32 nativo, Segoe UI 12/16, sin Qt, sin cambio de arquitectura.
+- Barras de velocidad enteras 1–9 (teclado) y 1–5 (botón y tapa); brillo 0–100 en todos los dispositivos salvo OPMODE. El brillo del botón vuelve a editarse y se preserva en preferencias. Se mantienen colores editables solo en estático, dirección solo en Onda y OPMODE experimental. La eficacia física del brillo del botón debe comprobarse.
+- Evidencia v0.5.5: timer WRITE retorna A0 00 E0 0A 00 + FF; relectura posterior verificó 30 s, conservando brillo 100. Nuevo validador específico reconoce esa respuesta sin reintentos innecesarios; exige relectura del estado real antes de informar éxito. No se repite ninguna escritura. Si falla guardado de preferencias, no se informa éxito.
+- Actions continúa publicando exclusivamente PredatorRGB.exe. Sin archivos nuevos o eliminados. Bibliotecas y backup intactos.
+
 # v0.5.5 — Editor compacto y diagnóstico del temporizador
 - Cabecera `PredatorRGB V0.5.5 PHN16-73`, créditos conservados. Segoe UI 12 px, cabecera 16 px, cliente 630×398 a 96 DPI; fondo uniforme y controles compactos. Esquinas DWM conservadas.
 - Zona 01–04 (máscaras internas 01/02/04/08 intactas).

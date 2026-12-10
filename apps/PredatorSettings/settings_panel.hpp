@@ -1,0 +1,15 @@
+#pragma once
+#include <windows.h>
+namespace settings_panel {
+inline constexpr UINT work_started_message=WM_APP+1;
+inline constexpr int timer_switch_id=400;
+HWND create(HWND parent,HFONT font,int dpi);
+void show(bool active);
+void set_available(bool available);
+bool busy() noexcept;
+HANDLE worker_handle() noexcept;
+void finish();
+void begin_close();
+void cancel_close();
+void join();
+}

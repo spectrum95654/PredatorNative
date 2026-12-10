@@ -1,29 +1,41 @@
-name: Build PredatorRGB x64
+name: Build PredatorSettings x64
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
+  portable-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Configure and compile portable tests
+        run: |
+          cmake -S . -B portable -DPREDATOR_PROTOCOL_TESTS_ONLY=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build portable --parallel
+      - name: Run portable tests
+        run: ctest --test-dir portable --output-on-failure
   build:
+    needs: portable-tests
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v6
       - name: Configure x64
         run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-      - name: Compile PredatorRGB only
-        run: cmake --build build --config Release --target PredatorRGB --parallel
-      - name: Verify executable
+      - name: Compile PredatorSettings
+        run: cmake --build build --config Release --target PredatorSettings --parallel
+      - name: Verify AMD64 executables
         shell: pwsh
         run: |
-          $exe = Get-Item -LiteralPath build/Release/PredatorRGB.exe -ErrorAction Stop
-          if ($exe.Length -eq 0) { throw 'Empty executable' }
-          $bytes = [IO.File]::ReadAllBytes($exe.FullName)
-          if ($bytes.Length -lt 64 -or [BitConverter]::ToUInt16($bytes,0) -ne 0x5A4D) { throw 'Invalid DOS header' }
-          $pe = [BitConverter]::ToInt32($bytes,60)
-          if ($pe -lt 0 -or $pe -gt ($bytes.Length-26)) { throw 'Invalid PE offset' }
-          if ([BitConverter]::ToUInt32($bytes,$pe) -ne 0x4550 -or [BitConverter]::ToUInt16($bytes,($pe+4)) -ne 0x8664 -or [BitConverter]::ToUInt16($bytes,($pe+24)) -ne 0x20B) { throw 'Expected AMD64 PE32+' }
-          Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256
+          foreach ($name in @('PredatorSettings')) {
+            $exe = Get-Item -LiteralPath "build/Release/$name.exe" -ErrorAction Stop
+            $bytes = [IO.File]::ReadAllBytes($exe.FullName)
+            if ($bytes.Length -lt 64 -or [BitConverter]::ToUInt16($bytes,0) -ne 0x5A4D) { throw "Invalid DOS header: $name" }
+            $pe = [BitConverter]::ToInt32($bytes,60)
+            if ($pe -lt 0 -or $pe -gt ($bytes.Length-26)) { throw "Invalid PE offset: $name" }
+            if ([BitConverter]::ToUInt32($bytes,$pe) -ne 0x4550 -or [BitConverter]::ToUInt16($bytes,($pe+4)) -ne 0x8664 -or [BitConverter]::ToUInt16($bytes,($pe+24)) -ne 0x20B) { throw "Expected AMD64 PE32+: $name" }
+            Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256
+          }
       - uses: actions/upload-artifact@v6
         with:
-          name: PredatorRGB-v0.5.5-x64
-          path: build/Release/PredatorRGB.exe
+          name: PredatorSettings-v0.5.14-x64
+          path: build/Release/PredatorSettings.exe
           if-no-files-found: error

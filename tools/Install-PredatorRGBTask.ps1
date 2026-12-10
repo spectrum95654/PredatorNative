@@ -1,9 +1,9 @@
 # Run as the intended Windows user (elevated if needed). No service or resident helper.
 [CmdletBinding()]
-param([string]$Exe = (Join-Path $PSScriptRoot 'PredatorRGB.exe'), [switch]$EnableResume)
+param([string]$Exe = (Join-Path $PSScriptRoot 'PredatorSettings.exe'), [switch]$EnableResume)
 $ErrorActionPreference = 'Stop'
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
-if ([IO.Path]::GetFileName($Exe) -ne 'PredatorRGB.exe') { throw 'Select PredatorRGB.exe.' }
+if ([IO.Path]::GetFileName($Exe) -ne 'PredatorSettings.exe') { throw 'Select PredatorSettings.exe.' }
 $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $name = "PredatorRGB-Restore-$sid"
 $escaped = [Security.SecurityElement]::Escape($Exe)

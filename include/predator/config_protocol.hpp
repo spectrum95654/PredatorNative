@@ -16,6 +16,7 @@ void validate_keyboard_init(const Report&);
 Report keyboard_read();
 Report keyboard_write(unsigned brightness,unsigned timeout);
 KeyboardState decode_keyboard(const Report&);
+void validate_keyboard_write_ack(const Report&);
 uint64_t fan_speed_command(ManualFan,unsigned);
 uint64_t fan_manual_command(ManualFan);
 unsigned fan_manual_expected(ManualFan);

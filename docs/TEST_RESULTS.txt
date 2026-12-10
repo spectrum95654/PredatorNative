@@ -1,30 +1,32 @@
-Internal ctest changing into directory: /tmp/p055-build
-Test project /tmp/p055-build
+PredatorNative v0.5.14 — Release, Linux host; no Win32 GUI, WMI/HID, MSVC or hardware tests.
+RGB app tests include close-only persistence, no-op and reverted edits, legacy timer ignored, atomic replacement and failure preserving previous INI.
+Internal ctest changing into directory: /tmp/build514
+Test project /tmp/build514
       Start  1: protocols
- 1/11 Test  #1: protocols ........................   Passed    0.00 sec
+ 1/12 Test  #1: protocols ........................   Passed    0.00 sec
       Start  2: lighting
- 2/11 Test  #2: lighting .........................   Passed    0.00 sec
+ 2/12 Test  #2: lighting .........................   Passed    0.00 sec
       Start  3: config
- 3/11 Test  #3: config ...........................   Passed    0.00 sec
+ 3/12 Test  #3: config ...........................   Passed    0.00 sec
       Start  4: power_osd
- 4/11 Test  #4: power_osd ........................   Passed    0.00 sec
+ 4/12 Test  #4: power_osd ........................   Passed    0.00 sec
       Start  5: reference
- 5/11 Test  #5: reference ........................   Passed    0.00 sec
+ 5/12 Test  #5: reference ........................   Passed    0.00 sec
       Start  6: buttons
- 6/11 Test  #6: buttons ..........................   Passed    0.00 sec
+ 6/12 Test  #6: buttons ..........................   Passed    0.00 sec
       Start  7: modular
- 7/11 Test  #7: modular ..........................   Passed    0.00 sec
+ 7/12 Test  #7: modular ..........................   Passed    0.00 sec
       Start  8: recovered
- 8/11 Test  #8: recovered ........................   Passed    0.00 sec
+ 8/12 Test  #8: recovered ........................   Passed    0.00 sec
       Start  9: consolidation
- 9/11 Test  #9: consolidation ....................   Passed    0.00 sec
+ 9/12 Test  #9: consolidation ....................   Passed    0.00 sec
       Start 10: lean_reference
-10/11 Test #10: lean_reference ...................   Passed    0.00 sec
+10/12 Test #10: lean_reference ...................   Passed    0.00 sec
       Start 11: rgb_app
-11/11 Test #11: rgb_app ..........................   Passed    0.00 sec
+11/12 Test #11: rgb_app ..........................   Passed    0.00 sec
+      Start 12: settings_app
+12/12 Test #12: settings_app .....................   Passed    0.00 sec
 
-100% tests passed, 0 tests failed out of 11
+100% tests passed, 0 tests failed out of 12
 
-Total Test time (real) =   0.02 sec
-
-Pruebas adicionales: normalización de brillo del botón, RGB negro y tenue intactos, OPMODE con brillo 0, tramas exactas 0/30 s del script original. Sin pruebas Win32/MSVC ni hardware.
+Total Test time (real) =   0.03 sec
