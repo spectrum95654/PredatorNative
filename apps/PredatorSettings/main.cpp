@@ -48,6 +48,7 @@ struct Ui {
  HWND rgb_divider{},effect_label{},timer{},direction_label{},devices{},aux_color_label{},brightness_label{},speed_label{};
  std::vector<HWND> rgb_controls; std::array<HWND,4> modules{}; hotkeys_panel::Panel hotkeys; bool hardware_page=false,cooling_page=false,hotkeys_page=false,collect_rgb_controls=false;
  cooling_panel::Panel cooling; std::optional<cooling::Request> cooling_pending; bool cooling_initial=true; std::atomic<bool> cooling_sample{false}; SensorChannel next_channel=SensorChannel::CpuTemperature; Sensors cooling_readings{}; ULONGLONG cooling_due=0;
+ int system_scroll=0, system_content=0, system_viewport=0; bool fitting=false;
  int page=0; bool ready=false,updating=false,close_pending=false;
  rgb::EditQueue edits; unsigned failed_rgb=0, applied_rgb=0;
  enum class Work {Idle,RGB,TimerRead,TimerWrite,CoolingRead,CoolingWrite,SaveRgb}; Work work=Work::Idle;
@@ -86,30 +87,60 @@ void row_values(Row& r){UiUpdate update;r.last_brightness=slider_pos(r.brightnes
 void sync_row(Row& r){UiUpdate update;const bool dyn=rgb::has_speed(r.mode),colored=rgb::color_count(row_target(r),r.mode)!=0;EnableWindow(r.speed,dyn);EnableWindow(r.speed_value,dyn);if(r.direction)EnableWindow(r.direction,rgb::has_direction(r.mode));if(r.color)EnableWindow(r.color,colored);if(r.picker)EnableWindow(r.picker,colored);row_values(r);}
 void sync_keyboard(){UiUpdate update;auto& r=ui.keyboard;sync_row(r);const auto n=rgb::color_count(LedTarget::Keyboard,r.mode);for(size_t i=0;i<4;++i){EnableWindow(ui.zone_color[i],i<n);EnableWindow(ui.zone_picker[i],i<n);}}
 void timer_display();
-void fit_window(HWND h){
- const auto effect=current_row().mode;
- const int height=px(ui.hotkeys_page?settings::layout::panel_top+ui.hotkeys.height()+7:ui.cooling_page?settings::layout::panel_top+ui.cooling.height():settings::layout::client_height(ui.hardware_page,rgb::color_count(target_for_page(ui.page),effect)!=0,rgb::has_direction(effect),settings_panel::battery_expanded())+(ui.hardware_page?settings_panel::cpu_extra_height():0));
- RECT client{},window{};if(!GetClientRect(h,&client)||!GetWindowRect(h,&window))return;
- if(client.bottom-client.top==height)return;
- const int outer_height=height+(window.bottom-window.top)-(client.bottom-client.top);
- int top=window.top;MONITORINFO monitor{sizeof(MONITORINFO)};
- if(GetMonitorInfoW(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST),&monitor)){
-  // Keep the window on the current work area where the content fits.
-  const int last=monitor.rcWork.bottom-outer_height;
-  if(top>last)top=last;if(top<monitor.rcWork.top)top=monitor.rcWork.top;
+// System is a child panel: keep the common header fixed and scroll only it.
+void scroll_system(HWND h,int pos){
+ if(!ui.hardware_page)return;
+ ui.system_scroll=settings::layout::clamp_scroll(pos,ui.system_content,ui.system_viewport);
+ if(auto panel=settings_panel::window())SetWindowPos(panel,nullptr,0,px(settings::layout::panel_top)-ui.system_scroll,0,0,SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE);
+ SCROLLINFO info{sizeof(info),SIF_POS};info.nPos=ui.system_scroll;SetScrollInfo(h,SB_VERT,&info,TRUE);
+ // Prevent the panel from painting over the fixed module navigation (child clipping).
+ if(auto panel=settings_panel::window()){
+  if(!ui.system_scroll)SetWindowRgn(panel,nullptr,TRUE);
+  else {RECT r{};GetClientRect(panel,&r);auto region=CreateRectRgn(0,ui.system_scroll,r.right,r.bottom);
+   if(region&&!SetWindowRgn(panel,region,TRUE))DeleteObject(region); }
  }
- SetWindowPos(h,nullptr,window.left,top,window.right-window.left,outer_height,SWP_NOZORDER|SWP_NOACTIVATE);
+ InvalidateRect(h,nullptr,TRUE);
+}
+void fit_window(HWND h){
+ if(ui.fitting||IsIconic(h))return;
+ struct Guard{bool& b;Guard(bool& v):b(v){b=true;}~Guard(){b=false;}} guard(ui.fitting);
+ const auto effect=current_row().mode;
+ const auto rgb_layout=settings::layout::rgb_layout(rgb::has_speed(effect),rgb::has_direction(effect),rgb::color_count(target_for_page(ui.page),effect)!=0);
+ const int desired=px(ui.hotkeys_page?settings::layout::panel_top+ui.hotkeys.height()+7:ui.cooling_page?settings::layout::panel_top+ui.cooling.height():ui.hardware_page?settings::layout::system_height(settings_panel::battery_expanded(),settings_panel::cpu_extra_height()):rgb_layout.height);
+ RECT client{},window{};if(!GetClientRect(h,&client)||!GetWindowRect(h,&window))return;
+ const int nonclient=window.bottom-window.top-(client.bottom-client.top);
+ int height=desired,top=window.top;MONITORINFO monitor{sizeof(MONITORINFO)};
+ if(GetMonitorInfoW(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST),&monitor)){
+  if(ui.hardware_page)height=settings::layout::viewport_height(desired,(std::max)(px(settings::layout::panel_top+80),monitor.rcWork.bottom-monitor.rcWork.top-nonclient));
+  top=(std::max)(monitor.rcWork.top,(std::min)(top,monitor.rcWork.bottom-height-nonclient));
+ }
+ const bool scroll=ui.hardware_page&&desired>height;
+ ui.system_content=ui.hardware_page?desired-px(settings::layout::panel_top):0;
+ ui.system_viewport=ui.hardware_page?height-px(settings::layout::panel_top):0;
+ ShowScrollBar(h,SB_VERT,scroll);
+ if(!scroll)ui.system_scroll=0;
+ SCROLLINFO info{sizeof(info),SIF_RANGE|SIF_PAGE|SIF_POS};info.nMin=0;info.nMax=(std::max)(0,ui.system_content-1);info.nPage=static_cast<UINT>((std::max)(0,ui.system_viewport));info.nPos=settings::layout::clamp_scroll(ui.system_scroll,ui.system_content,ui.system_viewport);if(scroll)SetScrollInfo(h,SB_VERT,&info,TRUE);
+ GetClientRect(h,&client);GetWindowRect(h,&window);
+ const int width=px(settings::layout::width)+(window.right-window.left)-(client.right-client.left);
+ if(client.bottom!=height||client.right!=px(settings::layout::width)||window.top!=top)SetWindowPos(h,nullptr,window.left,top,width,height+nonclient,SWP_NOZORDER|SWP_NOACTIVATE);
+ if(ui.hardware_page)scroll_system(h,info.nPos);
 }
 void page_display(){
  auto show_row=[](Row& r,bool show){for(auto h:{r.effect,r.brightness,r.brightness_value})visible(h,show);visible(r.speed,show&&rgb::has_speed(r.mode));visible(r.speed_value,show&&rgb::has_speed(r.mode));visible(r.direction,show&&rgb::has_direction(r.mode));const bool colored=rgb::color_count(row_target(r),r.mode)!=0;visible(r.color,show&&colored);visible(r.picker,show&&colored);};
  show_row(ui.keyboard,ui.page==0);for(int i=0;i<2;++i)show_row(ui.aux[i],ui.page==i+1);
  auto& r=current_row();const auto n=rgb::color_count(target_for_page(ui.page),r.mode);const bool wave=rgb::has_direction(r.mode);
  visible(ui.direction_label,wave);visible(ui.speed_label,rgb::has_speed(r.mode));visible(ui.aux_color_label,ui.page!=0&&n);visible(ui.rgb_divider,n!=0);
- auto move=[&](HWND c,int x,int y,int w,int ht){if(c)SetWindowPos(c,nullptr,px(x),px(y+settings::layout::rgb_offset),px(w),px(ht),SWP_NOZORDER|SWP_NOACTIVATE);};
- const int width=488;move(r.effect,16,129,width,250);move(r.speed,16,181,width-58,28);move(r.speed_value,16+width-48,181,48,25);move(r.brightness,16,231,width-58,28);move(r.brightness_value,16+width-48,231,48,25);move(r.direction,16,307,width,110);
+ const auto l=settings::layout::rgb_layout(rgb::has_speed(r.mode),wave,n!=0);
+ auto move=[&](HWND c,int x,int y,int w,int ht){if(c)SetWindowPos(c,nullptr,px(x),px(y),px(w),px(ht),SWP_NOZORDER|SWP_NOACTIVATE);};
+ const int width=488;move(ui.effect_label,16,l.effect_label,244,18);move(r.effect,16,l.effect,width,250);
+ move(ui.speed_label,16,l.speed_label,244,18);move(r.speed,16,l.speed,width-58,28);move(r.speed_value,16+width-48,l.speed,48,25);
+ move(ui.brightness_label,16,l.brightness_label,244,18);move(r.brightness,16,l.brightness,width-58,28);move(r.brightness_value,16+width-48,l.brightness,48,25);
+ move(ui.direction_label,16,l.direction_label,244,18);move(r.direction,16,l.direction,width,110);
+ move(ui.rgb_divider,16,l.divider,488,2);move(ui.aux_color_label,16,l.color_label,244,20);
+ move(r.picker,16,l.picker,118,32);move(r.color,16,l.color,118,25);
  SetWindowTextW(ui.speed_label,ui.page==0?L"Velocidad (1–9)":L"Velocidad (1–5)");
  SetWindowTextW(ui.zone_names[0],n==4?L"Zona 01":L"Color global");
- for(size_t i=0;i<4;++i){const bool show=ui.page==0&&i<n;visible(ui.zone_names[i],show);visible(ui.zone_color[i],show);visible(ui.zone_picker[i],show);}
+ for(size_t i=0;i<4;++i){const int x=16+static_cast<int>(i)*123;move(ui.zone_names[i],x,l.color_label,118,20);move(ui.zone_picker[i],x,l.picker,118,32);move(ui.zone_color[i],x,l.color,118,25);const bool show=ui.page==0&&i<n;visible(ui.zone_names[i],show);visible(ui.zone_color[i],show);visible(ui.zone_picker[i],show);}
  fit_window(GetParent(ui.devices));InvalidateRect(GetParent(ui.devices),nullptr,TRUE);
 }
 void populate_mode(int page,const rgb::Mode& m){UiUpdate update;auto& r=row_for_page(page);r.mode=m.effect;select(r.effect,static_cast<int>(rgb::mode_index(m.effect)));slider_set(r.brightness,m.brightness);slider_set(r.speed,m.speed?m.speed:1);if(r.direction)select(r.direction,static_cast<int>(m.direction));if(page==0){for(size_t i=0;i<4;++i){ui.committed_colors[i]=m.colors[i];set_color(ui.zone_color[i],m.colors[i]);InvalidateRect(ui.zone_picker[i],nullptr,TRUE);}sync_keyboard();}else{ui.committed_colors[page+3]=m.colors[0];set_color(r.color,m.colors[0]);InvalidateRect(r.picker,nullptr,TRUE);sync_row(r);}}
@@ -361,6 +392,7 @@ void sync_battery_events(HWND h){
 void show_page(HWND h,int module,int page){
  commit_number(h,GetFocus());commit_color(h,GetFocus(),true);queue_cooling(h,ui.cooling.request_speed(GetFocus(),true,true));
  const bool entering_cooling=module==1&&!ui.cooling_page;
+ if(module!=2&&ui.hardware_page){scroll_system(h,0);ui.system_scroll=0;}
  if(module!=1)stop_cooling(h);
  {UiUpdate update;ui.hardware_page=module==2;ui.cooling_page=module==1;ui.hotkeys_page=module==3;
   ui.hotkeys.show(ui.hotkeys_page);
@@ -371,6 +403,7 @@ void show_page(HWND h,int module,int page){
  }
  sync_battery_events(h);timer_display();sync_settings();
  if(entering_cooling){ui.cooling_initial=true;ui.cooling.observe({});ui.cooling_readings={};ui.cooling.readings(ui.cooling_readings);cooling_enable(true);arm_cooling(h,1);}else if(!ui.cooling_page)stop_cooling(h);
+ fit_window(h);
 }
 LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{switch(msg){
  case WM_CTLCOLORSTATIC:case WM_CTLCOLOREDIT:case WM_CTLCOLORLISTBOX:case WM_CTLCOLORBTN:return dark_ui::colors(msg,w,l);
@@ -378,7 +411,10 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{switch(msg){
  case WM_PAINT:if(ui.hotkeys_page){PAINTSTRUCT ps{};auto dc=BeginPaint(h,&ps);ui.hotkeys.paint(dc);EndPaint(h,&ps);return 0;}break;
  case hotkeys_host::state_message:ui.hotkeys.state_changed();return 0;
  case hotkeys_host::profile_message:if(!ui.close_pending)ui.hotkeys.refresh();return 0;
- case WM_SIZE:if(ui.ready){if(w==SIZE_MINIMIZED){ui.hotkeys.visible(false);stop_cooling(h);if(ui.hardware_page)settings_panel::show(false);stop_battery_events(h);}else{if(ui.hotkeys_page)ui.hotkeys.visible(true);if(ui.hardware_page){settings_panel::show(true);sync_battery_events(h);sync_settings();}if(ui.cooling_page&&IsIconic(h)==FALSE&&ui.cooling_initial){arm_cooling(h);}}}break;
+ case WM_VSCROLL:if(!l&&ui.hardware_page){SCROLLINFO si{sizeof(si),SIF_TRACKPOS};GetScrollInfo(h,SB_VERT,&si);int pos=ui.system_scroll;switch(LOWORD(w)){case SB_LINEUP:pos-=px(24);break;case SB_LINEDOWN:pos+=px(24);break;case SB_PAGEUP:pos-=ui.system_viewport;break;case SB_PAGEDOWN:pos+=ui.system_viewport;break;case SB_THUMBTRACK:case SB_THUMBPOSITION:pos=si.nTrackPos;break;case SB_TOP:pos=0;break;case SB_BOTTOM:pos=ui.system_content;break;default:return 0;}scroll_system(h,pos);return 0;}break;
+ case WM_MOUSEWHEEL:if(ui.hardware_page&&ui.system_content>ui.system_viewport){scroll_system(h,ui.system_scroll-MulDiv(GET_WHEEL_DELTA_WPARAM(w),px(72),WHEEL_DELTA));return 0;}break;
+ case WM_EXITSIZEMOVE:case WM_DISPLAYCHANGE:if(ui.ready)fit_window(h);break;
+ case WM_SIZE:if(ui.ready&&!ui.fitting){if(w==SIZE_MINIMIZED){ui.hotkeys.visible(false);stop_cooling(h);if(ui.hardware_page)settings_panel::show(false);stop_battery_events(h);}else{if(ui.hotkeys_page)ui.hotkeys.visible(true);if(ui.hardware_page){settings_panel::show(true);sync_battery_events(h);sync_settings();}if(ui.cooling_page&&IsIconic(h)==FALSE&&ui.cooling_initial){arm_cooling(h);}}}break;
  case WM_SHOWWINDOW:if(ui.ready){ui.hotkeys.visible(w!=0);if(!w)stop_cooling(h);else if(ui.cooling_page)arm_cooling(h);}break;
  case WM_POWERBROADCAST:{
   bool refresh=w==PBT_APMPOWERSTATUSCHANGE||w==PBT_APMRESUMEAUTOMATIC||w==PBT_APMRESUMESUSPEND;
@@ -391,7 +427,7 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{switch(msg){
   }
   return TRUE;
  }
- case settings_panel::layout_changed_message:if(ui.hardware_page||ui.hotkeys_page)fit_window(h);sync_battery_events(h);return 0;
+ case settings_panel::layout_changed_message:if(ui.hardware_page||ui.hotkeys_page){ui.system_scroll=0;fit_window(h);}sync_battery_events(h);return 0;
  case settings_panel::work_started_message:KillTimer(h,RGB_DEBOUNCE);timer_display();return 0;
  case WM_TIMER:if(w==hotkeys_panel::state_timer){ui.hotkeys.state_changed();return 0;}if(w==COOLING_TICK){if(!ui.cooling_due)return 0;const auto now=GetTickCount64();if(now<ui.cooling_due)return 0;KillTimer(h,COOLING_TICK);ui.cooling_due=0;if(cooling_visible(h)){if(ui.busy()||ui.edits.pending())arm_cooling(h);else pump_cooling(h);}return 0;}if(w==RGB_DEBOUNCE){flush_rgb(h);return 0;}
   if(w==BATTERY_DEBOUNCE){KillTimer(h,BATTERY_DEBOUNCE);if(battery_visible())settings_panel::refresh_battery();return 0;}break;
@@ -411,7 +447,7 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{switch(msg){
   if(id==TIMER_SWITCH&&code==BN_CLICKED&&source==ui.timer&&ui.hardware_page&&!ui.busy()){if(auto requested=rgb::timer_switch_request(ui.timer_state,false))start_timer(h,requested);return 0;}break;}
  case WM_DESTROY:ui.hotkeys.close();stop_cooling(h);ui.ready=false;ui.close_pending=true;stop_battery_events(h);KillTimer(h,RGB_DEBOUNCE);PostQuitMessage(0);return 0;
  }}catch(const std::exception&){if(msg==WM_CREATE)return -1;if(ui.close_pending){ui.close_pending=false;settings_panel::cancel_close();EnableWindow(h,TRUE);if(ui.hotkeys_page)ui.hotkeys.show(true);timer_display();sync_battery_events(h);sync_settings();}SetWindowTextW(h,L"PredatorSense Native — operación sin guardar");return 0;}return DefWindowProcW(h,msg,w,l);}
-int gui(HINSTANCE inst){Handle gate{CreateMutexW(nullptr,FALSE,L"Local\\PredatorSettings_GUI_PHN16_73")};if(!gate.h)throw std::runtime_error("Cannot create instance gate");if(GetLastError()==ERROR_ALREADY_EXISTS){if(auto h=FindWindowW(L"PredatorSettings.Native",nullptr))predator::restore_window(h);return 0;}ui.dpi=static_cast<int>(GetDpiForSystem());WNDCLASSW wc{};wc.lpfnWndProc=proc;wc.hInstance=inst;wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.hIcon=LoadIconW(inst,MAKEINTRESOURCEW(101));wc.hbrBackground=dark_ui::brush();wc.lpszClassName=L"PredatorSettings.Native";if(!RegisterClassW(&wc))throw std::runtime_error("RegisterClass failed");RECT rect{0,0,px(settings::layout::width),px(settings::layout::client_height(false,true))};DWORD style=WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX;AdjustWindowRectEx(&rect,style,FALSE,0);HWND h=CreateWindowExW(0,wc.lpszClassName,L"PredatorSense Native",style,CW_USEDEFAULT,CW_USEDEFAULT,rect.right-rect.left,rect.bottom-rect.top,nullptr,nullptr,inst,nullptr);if(!h){if(ui.worker.joinable())ui.worker.join();settings_panel::join();ui.hotkeys.join_for_shutdown();if(ui.font)DeleteObject(ui.font);if(ui.heading)DeleteObject(ui.heading);return 2;}
+int gui(HINSTANCE inst){Handle gate{CreateMutexW(nullptr,FALSE,L"Local\\PredatorSettings_GUI_PHN16_73")};if(!gate.h)throw std::runtime_error("Cannot create instance gate");if(GetLastError()==ERROR_ALREADY_EXISTS){if(auto h=FindWindowW(L"PredatorSettings.Native",nullptr))predator::restore_window(h);return 0;}ui.dpi=static_cast<int>(GetDpiForSystem());WNDCLASSW wc{};wc.lpfnWndProc=proc;wc.hInstance=inst;wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.hIcon=LoadIconW(inst,MAKEINTRESOURCEW(101));wc.hbrBackground=dark_ui::brush();wc.lpszClassName=L"PredatorSettings.Native";if(!RegisterClassW(&wc))throw std::runtime_error("RegisterClass failed");RECT rect{0,0,px(settings::layout::width),px(settings::layout::rgb_layout(false,false,true).height)};DWORD style=WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX;AdjustWindowRectEx(&rect,style,FALSE,0);HWND h=CreateWindowExW(0,wc.lpszClassName,L"PredatorSense Native",style,CW_USEDEFAULT,CW_USEDEFAULT,rect.right-rect.left,rect.bottom-rect.top,nullptr,nullptr,inst,nullptr);if(!h){if(ui.worker.joinable())ui.worker.join();settings_panel::join();ui.hotkeys.join_for_shutdown();if(ui.font)DeleteObject(ui.font);if(ui.heading)DeleteObject(ui.heading);return 2;}
  const BOOL dark=FALSE; (void)DwmSetWindowAttribute(h,20,&dark,sizeof(dark));
  const COLORREF caption=dark_ui::field,caption_text=dark_ui::fg; (void)DwmSetWindowAttribute(h,35,&caption,sizeof(caption)); (void)DwmSetWindowAttribute(h,36,&caption_text,sizeof(caption_text));
  const DWM_WINDOW_CORNER_PREFERENCE corner=DWMWCP_ROUND;
@@ -437,7 +473,16 @@ int gui(HINSTANCE inst){Handle gate{CreateMutexW(nullptr,FALSE,L"Local\\Predator
   if(m.message==WM_KEYDOWN&&m.wParam==VK_RETURN&&(numeric_page(m.hwnd)>=0||color_index(m.hwnd)>=0)){
    try{if(numeric_page(m.hwnd)>=0)commit_number(h,m.hwnd);else commit_color(h,m.hwnd,true);}catch(const std::exception&){SetWindowTextW(h,L"PredatorSense Native — operación sin guardar");}continue;
   }
+  const auto previous_focus=GetFocus();
   if(!IsDialogMessageW(h,&m)){TranslateMessage(&m);DispatchMessageW(&m);}
+  // Tab navigation must reveal a focused control in the scrolled System panel.
+  if(ui.ready&&ui.hardware_page&&ui.system_content>ui.system_viewport&&previous_focus!=GetFocus()){
+   auto focus=GetFocus(),panel=settings_panel::window();
+   if(focus&&panel&&IsChild(panel,focus)){RECT r{};GetWindowRect(focus,&r);MapWindowPoints(HWND_DESKTOP,h,reinterpret_cast<POINT*>(&r),2);RECT c{};GetClientRect(h,&c);
+    if(r.top<px(settings::layout::panel_top))scroll_system(h,ui.system_scroll+r.top-px(settings::layout::panel_top));
+    else if(r.bottom>c.bottom)scroll_system(h,ui.system_scroll+r.bottom-c.bottom);
+   }
+  }
  }
  if(ui.worker.joinable())ui.worker.join();settings_panel::join();ui.hotkeys.join_for_shutdown();if(IsWindow(h))DestroyWindow(h);if(ui.font)DeleteObject(ui.font);if(ui.heading)DeleteObject(ui.heading);return exit_code;}
 }

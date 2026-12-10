@@ -25,8 +25,27 @@ inline constexpr int telemetry_top=300, telemetry_step=22, telemetry_height=20,t
 inline constexpr int collapsed_panel_height=battery_header_y+battery_header_height+margin;
 inline constexpr int expanded_panel_height=telemetry_top+(telemetry_count-1)*telemetry_step+telemetry_height+margin;
 constexpr int panel_height(bool expanded) noexcept {return expanded?expanded_panel_height:collapsed_panel_height;}
-constexpr int rgb_height(bool static_effect,bool wave) noexcept {return (static_effect?362:wave?338:259)+margin+rgb_offset;}
-constexpr int client_height(bool system,bool static_effect=false,bool wave=false,bool expanded=false) noexcept {return system?panel_top+panel_height(expanded):rgb_height(static_effect,wave);}
+// All RGB coordinates below are absolute logical client coordinates. The same
+// model drives placement and window height; hidden rows never reserve space.
+struct RgbLayout {
+ int effect_label=169,effect=189,speed_label=221,speed=241;
+ int brightness_label,brightness,direction_label,direction,divider,color_label,picker,color,height;
+};
+constexpr RgbLayout rgb_layout(bool speed,bool direction,bool colors) noexcept {
+ RgbLayout r{};
+ r.brightness_label=speed?271:221;r.brightness=r.brightness_label+20;
+ int end=r.brightness+28;
+ r.direction_label=end+8;r.direction=r.direction_label+20;
+ if(direction)end=r.direction+28;
+ r.divider=end+10;r.color_label=r.divider+8;r.picker=r.color_label+22;r.color=r.picker+34;
+ r.height=(colors?r.color+25:end)+margin;
+ return r;
+}
+constexpr int system_height(bool expanded,int extra=0) noexcept {return panel_top+panel_height(expanded)+extra;}
+// A large System page must fit the work area; the unused content is scrollable.
+constexpr int viewport_height(int desired,int available) noexcept {return desired<available?desired:available;}
+constexpr int scroll_limit(int content,int viewport) noexcept {return content>viewport?content-viewport:0;}
+constexpr int clamp_scroll(int pos,int content,int viewport) noexcept {return pos<0?0:pos>scroll_limit(content,viewport)?scroll_limit(content,viewport):pos;}
 }
 
 constexpr bool valid(Field f,int i) noexcept {

@@ -1,10 +1,10 @@
-# PredatorSense Native v0.5.37
+# PredatorSense Native v0.5.38
 
 Bibliotecas C++17 / Win32 para Acer Predator Helios Neo 16 PHN16-73 (BIOS V1.28), AMD64 exclusivamente. Aplicación Win32 unificada PredatorSense Native (Rendimiento, Refrigeración, Iluminación y Sistema). Sin servicio propio, drivers adicionales ni dependencia del software de usuario Acer. Restauración RGB autónoma mediante tarea opcional; los ajustes del equipo son exclusivamente manuales. PowerShell se utiliza para compilación/diagnóstico y registro opcional de tareas, no es dependencia de las bibliotecas. Desde v0.5.1 no existe detección de servicios ni procesos Acer en producción. Los registros históricos conservan las condiciones originales de ensayo.
 
 ## Compilar en GitHub
 
-Subir todo el contenido de este directorio, incluyendo `.github/workflows/build.yml`, a la raíz del repositorio. Actions > Build PredatorSenseNative x64. El workflow compila PredatorSenseNative y el instalador, verifica ambos AMD64 PE32+ y publica `PredatorSenseNative-v0.5.37-x64` con el instalador EXE y el ZIP portable. Las demás bibliotecas y el diagnóstico se conservan en el código fuente. No instala nada ni realiza pruebas de hardware en CI.
+Subir todo el contenido de este directorio, incluyendo `.github/workflows/build.yml`, a la raíz del repositorio. Actions > Build PredatorSenseNative x64. El workflow compila PredatorSenseNative y el instalador, verifica ambos AMD64 PE32+ y publica `PredatorSenseNative-v0.5.38-x64` con el instalador EXE y el ZIP portable. Las demás bibliotecas y el diagnóstico se conservan en el código fuente. No instala nada ni realiza pruebas de hardware en CI.
 
 Compilación local equivalente (Visual Studio 2022, CMake):
 
@@ -209,3 +209,5 @@ Pendiente: MSVC y prueba Windows, duración/margen OSD exactos, eficacia de pol�
 - La espera de resultados WMI de lectura está acotada a 5 s; la enumeración usa un presupuesto de 10 s (no un límite absoluto de todo COM). Las escrituras y su confirmación conservan las protecciones previas.
 - No se eliminan los tiempos de asentamiento validados ni se introducen hilos residentes adicionales. Las pruebas siguen aisladas de producción.
 - Ver [auditoría y limitaciones](docs/AUDIT_v0.5.36.md).
+
+La v0.5.38 ajusta la geometría de RGB según los controles visibles, redibuja los iconos GDI y permite desplazarse en Sistema cuando la ventana no cabe en el área de trabajo. Sin cambios en los reportes RGB ni en el formato de preferencias v2. Validación visual en Windows pendiente.

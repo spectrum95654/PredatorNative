@@ -203,6 +203,7 @@ HWND create(HWND parent,HFONT font,int dpi){ui.font=font;ui.dpi=dpi;WNDCLASSW wc
 void show(bool active){const bool entering=active&&!ui.active;ui.active=active;ui.read_initial.store(active,std::memory_order_release);if(!active){ui.refresh.cancel();ui.cpu_pending=false;}else if(entering&&ui.expanded)ui.refresh.request(true);if(entering&&ui.cpu_open)cpu_read();ShowWindow(ui.panel,active?SW_SHOW:SW_HIDE);enable_controls();maybe_read();}
 void set_available(bool available){if(!ui.panel)return;ui.available=available;enable_controls();maybe_read();}
 void refresh_battery(){if(!ui.panel||ui.closing||!ui.active||!ui.expanded)return;ui.refresh.request(true);maybe_read();}
+HWND window() noexcept{return ui.panel;}
 bool battery_expanded() noexcept{return ui.expanded;}
 int cpu_extra_height() noexcept{return extra_height();}
 unsigned cooling_interval_ms() noexcept{return settings::cooling_interval_ms();}

@@ -19,28 +19,51 @@ inline void label(HDC dc,HWND h,const wchar_t* str,RECT r,UINT flags,COLORREF c=
 inline void dot(HDC dc,RECT r,COLORREF color,COLORREF border){int s=SaveDC(dc);SelectObject(dc,GetStockObject(DC_BRUSH));SelectObject(dc,GetStockObject(DC_PEN));SetDCBrushColor(dc,color);SetDCPenColor(dc,border);Ellipse(dc,r.left,r.top,r.right,r.bottom);RestoreDC(dc,s);}
 inline LRESULT colors(UINT msg,WPARAM w,LPARAM l){auto dc=reinterpret_cast<HDC>(w);auto h=reinterpret_cast<HWND>(l);bool edit=msg==WM_CTLCOLOREDIT||msg==WM_CTLCOLORLISTBOX; wchar_t cls[32]{};GetClassNameW(h,cls,32);if(lstrcmpiW(cls,L"Edit")==0)edit=true;SetTextColor(dc,IsWindowEnabled(h)?fg:disabled);SetBkColor(dc,edit?field:bg);SetBkMode(dc,edit?OPAQUE:TRANSPARENT);return reinterpret_cast<LRESULT>(edit?field_brush():brush());}
 // Small monochrome vector icons; all geometry is drawn with native GDI.
+// A single consistent 24-unit outline grid; native GDI, no font glyphs or assets.
+class IconCanvas {
+ HDC dc; int saved; HPEN pen;
+public:
+ IconCanvas(HDC h,int cx,int cy,int size,COLORREF ink):dc(h),saved(SaveDC(h)),pen(CreatePen(PS_SOLID,2,ink)){
+  SetMapMode(dc,MM_ANISOTROPIC);SetWindowExtEx(dc,24,24,nullptr);SetViewportExtEx(dc,size,size,nullptr);SetViewportOrgEx(dc,cx-size/2,cy-size/2,nullptr);
+  SelectObject(dc,pen);SelectObject(dc,GetStockObject(NULL_BRUSH));
+ }
+ ~IconCanvas(){RestoreDC(dc,saved);DeleteObject(pen);}
+ void line(int x,int y,int a,int b){MoveToEx(dc,x,y,nullptr);LineTo(dc,a,b);}
+ void path(std::initializer_list<POINT> p){Polyline(dc,p.begin(),static_cast<int>(p.size()));}
+ void curve(int x,int y,std::initializer_list<POINT> p){MoveToEx(dc,x,y,nullptr);PolyBezierTo(dc,p.begin(),static_cast<DWORD>(p.size()));}
+ void circle(int x,int y,int r){Ellipse(dc,x-r,y-r,x+r,y+r);}
+ void rounded(int l,int t,int r,int b,int rad){RoundRect(dc,l,t,r,b,rad,rad);}
+};
 inline void module_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg){
- const int saved=SaveDC(dc);SetMapMode(dc,MM_ANISOTROPIC);SetWindowExtEx(dc,24,24,nullptr);SetViewportExtEx(dc,size,size,nullptr);SetViewportOrgEx(dc,cx-size/2,cy-size/2,nullptr);
- auto pen=CreatePen(PS_SOLID,2,ink);SelectObject(dc,pen);SelectObject(dc,GetStockObject(NULL_BRUSH));
- auto line=[&](int x,int y,int a,int b){MoveToEx(dc,x,y,nullptr);LineTo(dc,a,b);};
- if(index==0){RoundRect(dc,2,5,22,19,4,4);for(int y:{9,12})for(int x:{5,9,13,17})line(x,y,x+2,y);line(7,16,17,16);}
- else if(index==1){Ellipse(dc,10,10,14,14);POINT a[]={{12,10},{7,7},{7,3},{12,2},{16,5},{14,10}};POINT b[]={{14,12},{17,7},{21,7},{22,12},{19,16},{14,14}};POINT c[]={{12,14},{17,17},{17,21},{12,22},{8,19},{10,14}};POINT d[]={{10,12},{7,17},{3,17},{2,12},{5,8},{10,10}};for(auto p:{a,b,c,d})Polyline(dc,p,6);}
- else if(index==3){Arc(dc,2,3,22,23,3,19,21,19);line(12,15,18,9);Ellipse(dc,11,14,13,16);line(5,12,7,12);line(12,6,12,8);line(19,12,21,12);}
- else {POINT a[]={{9,3},{15,3},{16,6},{19,6},{21,10},{19,12},{21,14},{19,18},{16,18},{15,21},{9,21},{8,18},{5,18},{3,14},{5,12},{3,10},{5,6},{8,6},{9,3}};Polyline(dc,a,19);Ellipse(dc,9,9,15,15);}
- RestoreDC(dc,saved);DeleteObject(pen);
+ IconCanvas c(dc,cx,cy,size,ink);
+ if(index==0){c.rounded(2,5,22,19,4);for(int y:{9,12})for(int x:{5,9,13,17})c.line(x,y,x+2,y);c.line(7,16,17,16);}
+ else if(index==1){ // fan: three rounded blades around a clear hub
+  c.circle(12,12,2);
+  c.curve(10,10,{{5,10},{3,6},{6,3},{9,0},{13,3},{13,6},{13,8},{12,9},{12,10}});
+  c.curve(14,11,{{16,6},{21,6},{22,10},{23,14},{20,17},{17,16},{15,15},{14,14},{14,13}});
+  c.curve(12,14,{{15,18},{12,22},{8,21},{4,20},{3,16},{6,14},{8,13},{9,13},{10,13}});
+ }else if(index==3){ // speedometer: explicit upper arc, not GDI's ambiguous Arc direction
+  c.curve(4,19,{{-1,13},{4,4},{12,4},{20,4},{25,13},{20,19}});
+  c.line(12,15,17,10);c.circle(12,15,1);c.line(6,12,8,12);c.line(12,7,12,9);c.line(16,19,8,19);
+ }else { // symmetric six-tooth gear and open centre
+  c.path({{10,2},{14,2},{15,5},{17,6},{20,5},{22,9},{20,12},{22,15},{20,19},{17,18},{15,19},{14,22},{10,22},{9,19},{7,18},{4,19},{2,15},{4,12},{2,9},{4,5},{7,6},{9,5},{10,2}});c.circle(12,12,4);
+ }
 }
-// Icons from the approved mock-up: leaf, crescent, balance, lightning, flame.
 inline void profile_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg){
- const int saved=SaveDC(dc);SetMapMode(dc,MM_ANISOTROPIC);SetWindowExtEx(dc,24,24,nullptr);SetViewportExtEx(dc,size,size,nullptr);SetViewportOrgEx(dc,cx-size/2,cy-size/2,nullptr);
- auto pen=CreatePen(PS_SOLID,2,ink);SelectObject(dc,pen);SelectObject(dc,GetStockObject(NULL_BRUSH));
- auto line=[&](int x,int y,int a,int b){MoveToEx(dc,x,y,nullptr);LineTo(dc,a,b);};
- auto curve=[&](int x,int y,std::initializer_list<POINT> p){MoveToEx(dc,x,y,nullptr);PolyBezierTo(dc,p.begin(),static_cast<DWORD>(p.size()));};
- if(index==0){curve(4,20,{{1,14},{5,7},{11,5},{15,4},{19,5},{22,2},{22,10},{19,18},{13,20},{9,22},{6,22},{4,20}});curve(3,23,{{6,16},{10,13},{16,10}});}
- else if(index==1){curve(20,15,{{18,21},{10,23},{5,18},{0,13},{4,4},{11,3},{8,8},{11,15},{16,16},{18,17},{19,16},{20,15}});}
- else if(index==2){line(12,3,12,21);line(5,21,19,21);line(3,6,21,6);line(5,6,1,15);line(5,6,9,15);curve(1,15,{{2,19},{8,19},{9,15}});line(19,6,15,15);line(19,6,23,15);curve(15,15,{{16,19},{22,19},{23,15}});}
- else if(index==3){POINT p[]={{13,2},{3,14},{10,14},{9,22},{21,10},{13,10},{13,2}};Polyline(dc,p,7);}
- else {curve(12,2,{{13,7},{18,8},{20,13},{25,22},{9,26},{5,18},{1,13},{6,9},{8,7},{7,12},{10,12},{12,9},{14,7},{13,4},{12,2}});curve(12,13,{{12,15},{17,17},{15,20},{14,22},{10,23},{9,20},{7,17},{10,15},{12,13}});}
- RestoreDC(dc,saved);DeleteObject(pen);
+ IconCanvas c(dc,cx,cy,size,ink);
+ if(index==0){ // leaf
+  c.curve(5,19,{{1,15},{4,8},{10,6},{14,5},{18,5},{21,3},{21,12},{18,19},{12,20},{9,21},{7,21},{5,19}});c.curve(3,22,{{7,17},{11,13},{16,10}});
+ }else if(index==1){ // moon
+  c.curve(20,16,{{16,23},{7,23},{3,16},{0,10},{4,4},{10,3},{7,8},{9,13},{13,15},{15,17},{18,17},{20,16}});
+ }else if(index==2){ // balance
+  c.line(12,3,12,21);c.line(6,21,18,21);c.line(4,6,20,6);
+  c.path({{6,7},{2,14},{10,14},{6,7}});c.path({{18,7},{14,14},{22,14},{18,7}});
+  c.curve(2,14,{{3,18},{9,18},{10,14}});c.curve(14,14,{{15,18},{21,18},{22,14}});
+ }else if(index==3){c.path({{13,2},{4,13},{11,13},{10,22},{20,10},{13,10},{13,2}});}
+ else { // flame
+  c.curve(12,2,{{12,7},{20,10},{20,15},{20,20},{16,22},{12,22},{6,22},{3,18},{4,14},{5,10},{8,9},{9,6},{9,10},{11,10},{12,8},{13,6},{12,4},{12,2}});
+  c.curve(12,13,{{13,16},{16,17},{15,19},{14,22},{9,22},{9,19},{9,17},{11,16},{12,13}});
+ }
 }
 enum Kind:UINT_PTR {Combo=1, Slider, Tabs, Divider, Edit};
 inline void draw_combo_item(const DRAWITEMSTRUCT& d){auto dc=d.hDC;auto r=d.rcItem;const bool sel=(d.itemState&ODS_SELECTED)!=0;fill(dc,r,sel?RGB(225,239,252):field);wchar_t s[256]{};if(d.itemID!=static_cast<UINT>(-1)&&SendMessageW(d.hwndItem,CB_GETLBTEXTLEN,d.itemID,0)<256)SendMessageW(d.hwndItem,CB_GETLBTEXT,d.itemID,reinterpret_cast<LPARAM>(s));r.left+=scale(d.hwndItem,9);label(dc,d.hwndItem,s,r,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS,(d.itemState&ODS_DISABLED)?disabled:fg);}

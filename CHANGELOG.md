@@ -1,3 +1,12 @@
+## v0.5.38 — Ajuste de interfaz nativa
+
+- Geometría de RGB compartida entre los controles y el cálculo de altura; sin fila vacía de velocidad.
+- Ajuste del panel de refrigeración al modo observado.
+- Desplazamiento nativo de Sistema si el área de trabajo no admite la altura completa; encabezado fijo.
+- Iconos GDI de módulos y perfiles simplificados.
+- Sin cambios del protocolo RGB ni del INI v2.
+- Pruebas portables de geometría y límites de desplazamiento. Validación visual y MSVC pendientes.
+
 ## v0.5.37 — Directo y Estático independientes
 
 - Tramas A4 de teclado, botón y tapa corregidas según el registro Acer del 10/12/2026: Directo y Estático comparten modo físico 02; máscaras y parámetro de dirección diferenciados.

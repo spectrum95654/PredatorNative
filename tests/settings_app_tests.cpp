@@ -48,11 +48,23 @@ int main(){
  check(!decode_post_animation(0));check(decode_post_animation(0x100));
  for(auto raw:{2ULL,0x101ULL,0x200ULL,0xff00ULL,0x10000ULL})reject([raw]{decode_post_animation(raw);});
  check(!valid(Field::PostAnimation,2));
- check(layout::client_height(false,false,false)==333);
- check(layout::client_height(false,false,true)==412);
- check(layout::client_height(false,true,false)==436);
- check(layout::client_height(true)==431);
- check(layout::client_height(true,false,false,true)==729);
+ // Every RGB effect layout uses one model for coordinates and height.
+ auto direct=layout::rgb_layout(false,false,true), dynamic=layout::rgb_layout(true,false,false), breathing=layout::rgb_layout(true,false,true), wave=layout::rgb_layout(true,true,false);
+ check(direct.height==direct.color+25+layout::margin);
+ check(dynamic.height==dynamic.brightness+28+layout::margin);
+ check(breathing.height-direct.height==50);
+ check(wave.height==wave.direction+28+layout::margin);
+ check(direct.brightness==241&&breathing.brightness==291);
+ check(direct.divider>direct.brightness+28&&direct.color>direct.picker+32);
+ check(wave.direction>wave.brightness+28);
+ check(layout::system_height(false)==431);
+ check(layout::system_height(true)==729);
+ check(layout::viewport_height(805,600)==600);
+ check(layout::viewport_height(400,600)==400);
+ check(layout::scroll_limit(674,469)==205);
+ check(layout::clamp_scroll(999,674,469)==205);
+ check(layout::clamp_scroll(-1,674,469)==0);
+ check(layout::clamp_scroll(50,400,600)==0);
  check(layout::battery_limit_y>=107+9);
  check(layout::battery_limit_y+30<=layout::overdrive_y);
  check(layout::overdrive_y+30<=layout::timer_y);
@@ -60,7 +72,7 @@ int main(){
  check(layout::post_y+30<=layout::battery_header_y);
  check(layout::battery_header_y+layout::battery_header_height<layout::telemetry_top);
  check(layout::panel_height(true)>=layout::telemetry_top+(layout::telemetry_count-1)*layout::telemetry_step+layout::telemetry_height);
- check(layout::client_height(false,false,false,true)==333);
+
  check(battery_capacity(0,true)==0);check(!battery_capacity(123,false));check(!battery_capacity(0xffffffffu,true));
  check(!battery_voltage(0));check(!battery_voltage(0xffffffffu));check(battery_voltage(16420)==16420);
  check(!battery_rate((std::numeric_limits<int32_t>::min)(),true));check(!battery_rate(100,false));check(battery_rate(0,true)==0);
