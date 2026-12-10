@@ -34,7 +34,7 @@
 using namespace predator;
 namespace {
 constexpr wchar_t credits_class[]=L"PredatorSettings.Credits";
-constexpr const wchar_t* credits_lines[]={L"Diseño y desarrollo",L"Abel Elias Ledo Amachi",L"PredatorSense Native v" PREDATOR_VERSION_W L" · PHN16-73",L"C++17 / Win32 · AMD64",L"Proyecto independiente de Acer"};
+constexpr std::array<const wchar_t*,5> credits_lines{L"By Abel Elias Ledo Amachi",L"a.ledo.amachi@gmail.com",L"PredatorSense Native v" PREDATOR_VERSION_W L" · PHN16-73",L"C++17 / Win32 · AMD64",L"Proyecto independiente de Acer"};
 constexpr int TIMER_SWITCH=settings_panel::timer_switch_id, DEVICES=102;
 constexpr UINT_PTR RGB_DEBOUNCE=1, BATTERY_DEBOUNCE=2, COOLING_TICK=3;
 constexpr int MODULE=800;
@@ -72,7 +72,10 @@ void apply_lights(const rgb::Preferences& p){auto batch=rgb::active_reports(p);i
 int restore(){try{OperationLock lock;apply_lights(preferences_store::load().lighting);return 0;}catch(...){return 2;}}
 int px(int n){return MulDiv(n,ui.dpi,96);}
 // A rounded child overlay, not a top-level popup: no DWM shadow or layout change.
-constexpr int credits_padding=12,credits_row=24,credits_rule_gap=8,credits_radius=10;
+constexpr int credits_padding=12,credits_row=22,credits_rule_gap=8,credits_radius=10;
+constexpr COLORREF credits_bg=RGB(250,250,250);
+int credits_row_top(size_t i){return px(credits_padding)+static_cast<int>(i)*px(credits_row)+(i>=2?px(credits_rule_gap):0);}
+HFONT credits_font(size_t i){return i==0?ui.heading:ui.font;}
 void close_credits(){
  if(!ui.credits_popup)return;
  auto panel=ui.credits_popup;ui.credits_popup=nullptr;
@@ -85,27 +88,20 @@ LRESULT CALLBACK credits_proc(HWND h,UINT msg,WPARAM w,LPARAM l){
  if(msg==WM_MOUSEACTIVATE)return MA_NOACTIVATE;
  if(msg==WM_NCHITTEST)return HTCLIENT;
  if(msg==WM_ERASEBKGND)return 1;
+ if(msg==WM_CTLCOLORSTATIC){
+  auto dc=reinterpret_cast<HDC>(w);SetTextColor(dc,dark_ui::fg);SetBkColor(dc,credits_bg);SetBkMode(dc,OPAQUE);
+  SetDCBrushColor(dc,credits_bg);return reinterpret_cast<LRESULT>(GetStockObject(DC_BRUSH));
+ }
  if(msg==WM_PAINT){
-  PAINTSTRUCT ps{};auto screen=BeginPaint(h,&ps);RECT client{};GetClientRect(h,&client);
-  auto buffer=CreateCompatibleDC(screen);auto bitmap=buffer?CreateCompatibleBitmap(screen,client.right,client.bottom):nullptr;
-  auto old_bitmap=bitmap?SelectObject(buffer,bitmap):nullptr;const bool buffered=old_bitmap&&old_bitmap!=HGDI_ERROR;
-  auto dc=buffered?buffer:screen;const int saved=SaveDC(dc);
-  dark_ui::fill(dc,client,RGB(250,250,250));
-  // Match the clipping region exactly, with a thin inset border and no shadow.
+  PAINTSTRUCT ps{};auto dc=BeginPaint(h,&ps);RECT client{};GetClientRect(h,&client);
+  dark_ui::fill(dc,client,credits_bg);
   if(auto shape=CreateRoundRectRgn(0,0,client.right,client.bottom,px(2*credits_radius),px(2*credits_radius))){
-   auto brush=static_cast<HBRUSH>(GetStockObject(DC_BRUSH));
-   SetDCBrushColor(dc,RGB(250,250,250));FillRgn(dc,shape,brush);
-   SetDCBrushColor(dc,dark_ui::line);FrameRgn(dc,shape,brush,1,1);DeleteObject(shape);
-  }else dark_ui::fill(dc,client,RGB(250,250,250));
-  SetBkMode(dc,TRANSPARENT);int y=px(credits_padding);
-  for(unsigned i=0;i<5;++i){
-   if(i==2){RECT rule{px(credits_padding),y,client.right-px(credits_padding),y+1};dark_ui::fill(dc,rule,dark_ui::line);y+=px(credits_rule_gap);}
-   SelectObject(dc,i==1?ui.heading:ui.font);SetTextColor(dc,i==0?dark_ui::muted:dark_ui::fg);
-   RECT row{px(credits_padding),y,client.right-px(credits_padding),y+px(credits_row)};
-   DrawTextW(dc,credits_lines[i],-1,&row,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX|DT_END_ELLIPSIS);y+=px(credits_row);
+   auto brush=static_cast<HBRUSH>(GetStockObject(DC_BRUSH));SetDCBrushColor(dc,dark_ui::line);
+   FrameRgn(dc,shape,brush,1,1);DeleteObject(shape);
   }
-  RestoreDC(dc,saved);if(buffered){BitBlt(screen,0,0,client.right,client.bottom,buffer,0,0,SRCCOPY);SelectObject(buffer,old_bitmap);}
-  if(bitmap)DeleteObject(bitmap);if(buffer)DeleteDC(buffer);EndPaint(h,&ps);return 0;
+  const int y=credits_row_top(2)-px(credits_rule_gap)/2;
+  dark_ui::fill(dc,{px(credits_padding),y,client.right-px(credits_padding),y+1},dark_ui::line);
+  EndPaint(h,&ps);return 0;
  }
  if(msg==WM_NCDESTROY&&ui.credits_popup==h)ui.credits_popup=nullptr;
  return DefWindowProcW(h,msg,w,l);
@@ -113,29 +109,37 @@ LRESULT CALLBACK credits_proc(HWND h,UINT msg,WPARAM w,LPARAM l){
 void toggle_credits(HWND owner,HWND button){
  if(ui.credits_popup){close_credits();return;}
  HDC dc=GetDC(owner);if(!dc)return;int text_width=0;const int saved=SaveDC(dc);
- for(unsigned i=0;i<5;++i){SelectObject(dc,i==1?ui.heading:ui.font);SIZE size{};if(GetTextExtentPoint32W(dc,credits_lines[i],lstrlenW(credits_lines[i]),&size))text_width=(std::max)(text_width,static_cast<int>(size.cx));}
+ for(size_t i=0;i<credits_lines.size();++i){SelectObject(dc,credits_font(i));SIZE size{};if(GetTextExtentPoint32W(dc,credits_lines[i],lstrlenW(credits_lines[i]),&size))text_width=(std::max)(text_width,static_cast<int>(size.cx));}
  RestoreDC(dc,saved);ReleaseDC(owner,dc);
  RECT anchor{},client{};if(!GetWindowRect(button,&anchor)||!GetClientRect(owner,&client))return;
  MapWindowPoints(HWND_DESKTOP,owner,reinterpret_cast<POINT*>(&anchor),2);
  const int margin=px(8);
  const int available=static_cast<int>(client.right)-2*margin;
  const int width=(std::min)(available,text_width+2*px(credits_padding)+px(2));
- const int height=2*px(credits_padding)+5*px(credits_row)+px(credits_rule_gap);
+ const int height=credits_row_top(credits_lines.size())+px(credits_padding);
  const int x=(std::max)(margin,(std::min)(static_cast<int>(anchor.right)-width,static_cast<int>(client.right)-margin-width));
  const int y=static_cast<int>(anchor.bottom)+px(4);
  if(width<=2*px(credits_padding)||y+height>client.bottom)return;
  auto inst=GetModuleHandleW(nullptr);WNDCLASSW wc{};wc.lpfnWndProc=credits_proc;wc.hInstance=inst;wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.lpszClassName=credits_class;
  if(!RegisterClassW(&wc)&&GetLastError()!=ERROR_CLASS_ALREADY_EXISTS)return;
- auto panel=CreateWindowExW(WS_EX_TRANSPARENT,credits_class,L"Créditos",WS_CHILD|WS_CLIPSIBLINGS,x,y,width,height,owner,nullptr,inst,nullptr);
+ auto panel=CreateWindowExW(0,credits_class,L"Créditos",WS_CHILD|WS_CLIPSIBLINGS|WS_CLIPCHILDREN,x,y,width,height,owner,nullptr,inst,nullptr);
  if(!panel)return;
  auto shape=CreateRoundRectRgn(0,0,width,height,px(2*credits_radius),px(2*credits_radius));
  if(!shape){DestroyWindow(panel);return;}
  if(!SetWindowRgn(panel,shape,TRUE)){DeleteObject(shape);DestroyWindow(panel);return;}
+ // The panel is opaque; each line has its own native static control and clip region.
+ // Do not use WS_EX_TRANSPARENT: underlying siblings must not repaint through it.
+ for(size_t i=0;i<credits_lines.size();++i){
+  auto label=CreateWindowExW(0,L"STATIC",credits_lines[i],WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS|SS_LEFT|SS_CENTERIMAGE|SS_NOPREFIX|SS_ENDELLIPSIS,
+   px(credits_padding),credits_row_top(i),width-2*px(credits_padding),px(credits_row),panel,nullptr,inst,nullptr);
+  if(!label){DestroyWindow(panel);return;}
+  SendMessageW(label,WM_SETFONT,reinterpret_cast<WPARAM>(credits_font(i)),FALSE);
+ }
  // SetWindowRgn owns the region after success. Raise only the child, never the main window.
  ui.credits_popup=panel;
  if(!SetWindowPos(panel,HWND_TOP,x,y,width,height,SWP_NOACTIVATE|SWP_SHOWWINDOW)){close_credits();return;}
  SetWindowTextW(button,L"Créditos ▴");
- RedrawWindow(panel,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_UPDATENOW);
+ RedrawWindow(panel,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_UPDATENOW);
 }
 HWND control(HWND parent,const wchar_t* cls,const wchar_t* text,DWORD style,int x,int y,int w,int h,int id=0,DWORD ex=0){auto hnd=CreateWindowExW(ex,cls,text,WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS|dark_ui::style_for(cls,style),px(x),px(y),px(w),px(h),parent,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);if(!hnd)throw std::runtime_error("Cannot create control");SendMessageW(hnd,WM_SETFONT,reinterpret_cast<WPARAM>(ui.font),TRUE);dark_ui::attach(hnd,cls,style);if(ui.collect_rgb_controls)ui.rgb_controls.push_back(hnd);return hnd;}
 void add(HWND c,const wchar_t* s){SendMessageW(c,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(s));}
@@ -596,7 +600,7 @@ int gui(HINSTANCE inst){Handle gate{CreateMutexW(nullptr,FALSE,L"Local\\Predator
    if(m.message==WM_KEYDOWN&&m.wParam==VK_ESCAPE){close_credits();continue;}
    if(m.message==WM_KEYDOWN&&m.wParam==VK_TAB)close_credits();
    if(m.message==WM_LBUTTONDOWN||m.message==WM_RBUTTONDOWN||m.message==WM_MBUTTONDOWN||m.message==WM_NCLBUTTONDOWN){
-    if(m.hwnd!=ui.credits_popup&&m.hwnd!=GetDlgItem(h,799))close_credits();
+    if(m.hwnd!=ui.credits_popup&&!IsChild(ui.credits_popup,m.hwnd)&&m.hwnd!=GetDlgItem(h,799))close_credits();
    }
   }
   if(m.message==WM_QUIT){exit_code=static_cast<int>(m.wParam);break;}

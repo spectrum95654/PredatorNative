@@ -1,3 +1,8 @@
+# v0.5.54
+
+- Batería usa el mismo botón Win32, texto centrado y flechas que Procesador y Preferencias; elimina dibujo especial.
+- Créditos: panel hijo opaco y redondeado, etiquetas estáticas nativas independientes para autor, correo y datos del proyecto, ancho medido y cierre existente. Se elimina WS_EX_TRANSPARENT para evitar conflictos de repintado. Sin cambios en configuración, protocolos ni actividad residente. Compilación MSVC y verificación visual pendientes.
+
 # v0.5.53
 
 - Interruptor RGB general encima de dispositivos; Preferencias centralizadas en Sistema.
