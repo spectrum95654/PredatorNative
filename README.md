@@ -1,6 +1,6 @@
 # PredatorSense Native
 
-**v0.5.51 · Windows x64 · Acer Predator Helios Neo 16 PHN16-73**
+**v0.5.53 · Windows x64 · Acer Predator Helios Neo 16 PHN16-73**
 
 Alternativa independiente a PredatorSense, desarrollada en C++17, Win32 y GDI para controlar el hardware mediante HID y WMI. Prioriza el bajo consumo de CPU y RAM, el funcionamiento por eventos y la independencia de sus módulos. No requiere software de usuario Acer, OpenRGB, HWiNFO, .NET, WinUI, Electron ni controladores adicionales propios.
 
@@ -32,6 +32,7 @@ Referencias del PHN16-73 con BIOS V1.28, medidas el 8 de diciembre de 2026 media
 - Botón físico de perfiles con ciclo personalizado. Botón Predator configurable: Abrir PredatorSense Native, Administrador de tareas o Sin acción.
 - OSD para perfiles, Bloq Mayús, Bloq Num, micrófono y panel táctil, activables individualmente.
 - Icono de bandeja opcional con menú de perfiles y acceso a la GUI. Funcionamiento por eventos sin sondeo continuo del hardware en reposo.
+- Las preferencias de Hotkeys se gestionan desde Sistema junto con RGB. No cambia el perfil activo, el inicio con Windows ni el estado del residente.
 
 ### Refrigeración
 
@@ -52,6 +53,9 @@ Referencias del PHN16-73 con BIOS V1.28, medidas el 8 de diciembre de 2026 media
 - Selector de color nativo GDI con espectro HSV, matiz, RGB, HEX, 20 colores predefinidos y vista previa local. Solo Aceptar confirma el color.
 - Preferencias independientes por dispositivo y efecto. Cambios agrupados tras 300 ms de inactividad; solo se guarda lo aplicado correctamente.
 - Restauración opcional al iniciar sesión, sin proceso RGB residente. Si no hay preferencias guardadas, no se escriben valores iniciales al hardware.
+- **Apagar/encender iluminación:** lote negro estático con brillo cero para teclado, botón y logotipo, sin perder colores, brillos, velocidades ni efectos recordados. Requiere que los tres dispositivos tengan preferencias aplicadas. La edición queda bloqueada mientras está apagada; al encender se restaura el último modo de cada dispositivo.
+- **Iluminación general:** interruptor sobre los selectores de dispositivos. El respaldo y la restauración de preferencias están en Sistema.
+- Los lotes RGB conservan las guardas existentes de CA y batería al menos 50 %. Si falla el lote, se intenta recuperar la configuración anterior y se advierte que el estado físico puede haber cambiado parcialmente. El apagado general queda pendiente de prueba física.
 
 ### Sistema
 
@@ -93,14 +97,13 @@ Consulta cada categoría al seleccionarla por primera vez y libera los resultado
 - Tareas opcionales por usuario: RGB se restaura al iniciar sesión y finaliza; Hotkeys es el único proceso propio que puede permanecer residente tras cerrar la GUI.
 - Desinstalar desde Aplicaciones instaladas: elimina archivos conocidos y tareas de la cuenta, conserva preferencias y no revierte ajustes del hardware o Windows.
 
-Preferencias independientes:
+Preferencias centralizadas en Sistema (exportar, importar y restaurar):
 
 ```text
-%LOCALAPPDATA%\PredatorNative\Hotkeys\settings.ini
-%LOCALAPPDATA%\PredatorNative\RGB\settings.ini
+%LOCALAPPDATA%\PredatorNative\settings.ini
 ```
 
-RGB usa `rgb_version=2`; no se migra el formato antiguo. No es necesario borrar los INI al actualizar desde versiones recientes.
+Formato `config_version=3`, secciones `[General]`, `[RGB]` y `[Hotkeys]`. No se leen ni migran archivos de versiones anteriores. Si no existe el INI común, se usan los valores predeterminados de Hotkeys y no se conocen preferencias RGB hasta configurarlas. No se crean las carpetas RGB ni Hotkeys. Las escrituras reemplazan el archivo de forma atómica con un mutex breve y actualizan la sección correspondiente. RGB solo se guarda al cierre normal, salvo importación/restauración conjunta. El respaldo general conserva RGB y Hotkeys; todavía no incluye consignas de ventiladores, ajustes del firmware, tareas programadas ni políticas de Windows: se evaluará tras las pruebas de persistencia. Restaurar aplica los valores de la aplicación, no un reset de fábrica. No se envían preferencias RGB inexistentes al abrir o iniciar sesión. Para volver a versiones anteriores, exportar primero; el formato anterior no lee el archivo unificado.
 
 ## Arquitectura y optimización
 
@@ -120,7 +123,7 @@ cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release --target PredatorSenseNative_Setup_x64 --parallel
 ```
 
-En GitHub Actions, subir el código incluyendo `.github/workflows/build.yml` y ejecutar **Build PredatorSenseNative x64**. El workflow prueba la lógica portable, compila, verifica AMD64 PE32+ y publica `PredatorSenseNative-v0.5.51-x64` (instalador y ZIP portable). No realiza ensayos físicos.
+En GitHub Actions, subir el código incluyendo `.github/workflows/build.yml` y ejecutar **Build PredatorSenseNative x64**. El workflow prueba la lógica portable, compila, verifica AMD64 PE32+ y publica `PredatorSenseNative-v0.5.53-x64` (instalador y ZIP portable). No realiza ensayos físicos.
 
 Pruebas portables, también en Linux:
 
@@ -134,7 +137,7 @@ Diagnóstico histórico opcional: configurar con `-DPREDATOR_BUILD_DIAGNOSTICS=O
 
 ## Estado y limitaciones
 
-La compatibilidad se basa en capturas y pruebas del PHN16-73. Las pruebas portables no sustituyen MSVC ni validación física. La v0.5.51 requiere validar compilación y panel de créditos superpuesto y redondeado en Windows. Pendientes: calibración física, transiciones de alimentación, persistencia tras suspensión y eventos externos de cambio de perfil. No se ofrece fecha de fabricación de batería (las consultas ensayadas no la devolvieron), sonido POST independiente, personalización Copilot, curvas propias ni modificación de BIOS. El port a Linux todavía no está implementado.
+La compatibilidad se basa en capturas y pruebas del PHN16-73. Las pruebas portables no sustituyen MSVC ni validación física. La v0.5.53 requiere validar compilación, repintado de Créditos, apagado general, recuperación RGB e importación/restauración en Windows. Pendientes: calibración física, transiciones de alimentación, persistencia tras suspensión, funcionamiento y persistencia sin servicios Acer. Se descartó la frecuencia máxima en MHz (el sistema restablece 5300 MHz incluso sin servicios Acer). No se ofrece fecha de fabricación de batería, sonido POST independiente, personalización Copilot, configuración Fn desde Windows, detección específica de cambios externos de perfil, curvas propias ni modificación de BIOS. El port a Linux todavía no está implementado.
 
 ## Documentación
 

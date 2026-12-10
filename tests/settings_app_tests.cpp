@@ -64,6 +64,8 @@ int main(){
  check(std::wcscmp(hotkeys_model::power_card_text(Profile::Balanced,0,0).source,L"Batería / sin CA reconocida")==0);
  check(std::wcscmp(hotkeys_model::power_card_text(Profile::Balanced,1,0).source,L"Alimentación no verificada")==0);
  check(!hotkeys_model::power_card_text(static_cast<Profile>(255),1,1).has_ac_reference);
+ // Hotkeys backups reuse the exact parser of the resident configuration.
+ {hotkeys_model::Preferences hp{};hp.osd=7;hp.action=2;hp.tray=false;auto data=hotkeys_model::encode(hp);auto parsed=hotkeys_model::decode(data);check(parsed.profiles==hp.profiles&&parsed.osd==7&&parsed.action==2&&!parsed.tray);check(hotkeys_model::encode(parsed)==data);reject([&]{hotkeys_model::decode(data+"tray=1\n");});reject([&]{hotkeys_model::decode("version=1\nprofiles=0\nosd=31\naction=0\ntray=1\n");});reject([&]{hotkeys_model::decode("version=1\n");});reject([&]{hotkeys_model::decode(std::string(513,'x'));});}
  check(hotkeys_model::layout::card_height==96&&hotkeys_model::layout::card_extra==33);
  auto battery_eco=hotkeys_model::power_card_text(Profile::Eco,0,0);
  check(std::wcscmp(battery_eco.reference.cpu.data(),L"CPU: PL1 55 W · PL2 50 W")==0&&!battery_eco.reference.gpu[0]);
@@ -113,7 +115,12 @@ int main(){
  check(dynamic.height==dynamic.brightness+28+layout::margin);
  check(breathing.height-direct.height==56);
  check(wave.height==wave.direction+28+layout::margin);
- check(direct.brightness==249&&breathing.brightness==305);
+ check(direct.brightness==249+layout::rgb_actions_extra&&breathing.brightness==305+layout::rgb_actions_extra);
+ check(layout::rgb_actions_y+layout::rgb_actions_height<169);
+ check(169+34<direct.effect_label);
+ check(layout::prefs_top(false,false)>layout::cpu_header_top(false)+layout::cpu_header_height);
+ check(layout::info_top(false,false,true)==layout::prefs_top(false,false)+layout::prefs_body_end(true)+layout::section_gap);
+ check(layout::system_panel_height(false,false,true)-layout::system_panel_height(false,false,false)==112);
  check(direct.divider>direct.brightness+28&&direct.color>direct.picker+32);
  check(wave.direction>wave.brightness+28);
  check(layout::system_height(false)==449);

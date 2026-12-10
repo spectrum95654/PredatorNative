@@ -2,8 +2,6 @@
 #include "rgb_queue.hpp"
 #include <stdexcept>
 #include <iostream>
-#include <chrono>
-#include <fstream>
 using namespace rgb;
 void check(bool b){if(!b)throw std::runtime_error("RGB app test failed");}
 int main(){
@@ -51,13 +49,15 @@ int main(){
  reject([&]{auto m=default_mode(LedTarget::Keyboard,LedEffect::Wave);remember(p,LedTarget::Lid,m,true);});
  for(auto s:{"rgb_version=2\nactive=0,6\n","rgb_version=2\nactive=0,12\n","rgb_version=3\n","rgb_version=2\nactive=3,2\n","rgb_version=2\nactive=0,256\n"})reject([&]{decode(s);});
  reject([&]{decode(encoded+"active=0,2\n");});
- // No preference means no writes. Persistence only after real changes; legacy file never restored.
+ // General off must preserve all active/inactive modes, with only three black static reports.
+ check(complete(p));check(!complete(Preferences{}));auto muted=p;muted.muted=true;
+ auto off=active_reports(muted);check(off.size()==3);for(size_t i=0;i<off.size();++i){const auto& r=off[i];check(r.target==target_at(i)&&r.brightness==0&&r.effect==LedEffect::Static&&same_color(r.color,{0,0,0}));}
+ auto mute_text=encode(muted);check(mute_text.find("muted=1\n")!=std::string::npos);auto reloaded=decode(mute_text);check(reloaded.muted);reloaded.muted=false;check(encode(reloaded)==encoded);
+ check(!decode(encoded).muted);check(!decode(encoded+"muted=0\n").muted);
+ reject([&]{decode("rgb_version=2\nmuted=1\n");});reject([&]{decode(mute_text+"muted=0\n");});reject([&]{decode(encoded+"muted=2\n");});
+ auto defaults=default_preferences();check(complete(defaults)&&!defaults.muted&&active_reports(defaults).size()==6);check(remembered(defaults,LedTarget::Button,LedEffect::Direct).brightness==100);check(remembered(defaults,LedTarget::Keyboard,LedEffect::Direct).brightness==50);
+ // No preference means no writes. Persistence only after real changes; empty preferences never restored.
  check(active_reports(Preferences{}).empty());check(!preferences_changed(p,p));
- auto root=std::filesystem::temp_directory_path()/("predator_rgb_v2_"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));std::filesystem::create_directories(root);auto ini=root/"settings.ini";
- check(!save_rgb_on_close(ini,{},{}));check(!std::filesystem::exists(ini));
- {std::ofstream f(ini);f<<"hardware_version=1\nlight=33,15,6,0,0,0,0,0,0\n";}check(active_reports(load_rgb_preferences(ini)).empty());check(!save_rgb_on_close(ini,{},{}));
- check(save_rgb_on_close(ini,{},p));check(encode(load_rgb_preferences(ini))==encoded);check(!save_rgb_on_close(ini,p,p));
- auto tmp=ini;tmp+=L".tmp";std::filesystem::create_directory(tmp);std::ofstream(tmp/"block")<<"block";reject([&]{save_rgb_on_close(ini,p,loaded);});check(encode(load_rgb_preferences(ini))==encoded);std::filesystem::remove_all(tmp);
- check(save_rgb_on_close(ini,p,loaded));check(encode(load_rgb_preferences(ini))==encode(loaded));std::filesystem::remove_all(root);
- std::cout<<"RGB v2: captured reports, independent mode memory, validation, safe persistence\n";
+ check(preferences_changed(p,loaded));check(preferences_changed(p,muted));
+ std::cout<<"RGB v2: captured reports, independent mode memory, validation, change detection\n";
 }

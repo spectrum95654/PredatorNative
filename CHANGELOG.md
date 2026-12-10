@@ -1,3 +1,18 @@
+# v0.5.53
+
+- Interruptor RGB general encima de dispositivos; Preferencias centralizadas en Sistema.
+- INI común en la raíz de PredatorNative. Sin migración de archivos antiguos: inicio limpio por decisión del usuario.
+- Respaldo/importación/restauración conjunta RGB y Hotkeys; bloqueo breve entre procesos y reemplazo atómico. Sin cambios de hardware adicionales.
+- Frecuencia máxima MHz descartada. Persistencia de firmware pendiente de validación.
+
+## v0.5.52 — Créditos, apagado RGB y preferencias
+
+- Repintado completo de Créditos mediante un bitmap GDI temporal, manteniendo el panel hijo redondeado superpuesto y sin sombra; las cinco líneas, incluido el autor, se dibujan juntas. Validación visual pendiente.
+- Apagado general mediante lote negro estático con brillo cero; conserva modos y colores previos. Requiere preferencias de los tres dispositivos. Encendido restaura los modos activos; edición bloqueada mientras está apagado. Conserva guardas de CA y carga; ante error se intenta recuperación y no se da por confirmado el lote.
+- Exportación/importación INI y restauración por separado para RGB y Hotkeys, con validación previa y confirmación de cambios. No incluye ajustes del firmware, inicio con Windows ni políticas de energía. Diálogo nativo cargado bajo demanda, sin dependencias externas ni nuevos hilos permanentes.
+- INI RGB v2 admite `muted=1` opcional; lee configuraciones anteriores. Para volver a una versión anterior, encender RGB y cerrar normalmente. Hotkeys conserva su formato v1.
+- No se modifica la frecuencia máxima de CPU: pendiente de identificar qué componente restablece el límite. Copilot, Fn y detección específica de cambios externos de perfil descartados. Pruebas portables ampliadas; MSVC y pruebas físicas pendientes.
+
 ## v0.5.51 — Créditos superpuestos
 
 - Panel hijo Win32 redondeado (radio 10 DIP), sin borde de sistema ni sombra DWM, con borde fino GDI y ancho ajustado al texto. Se superpone al módulo activo sin alterar la distribución ni la altura principal.

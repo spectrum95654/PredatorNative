@@ -17,6 +17,8 @@
 #include <utility>
 #include "rgb_preferences.hpp"
 #include "rgb_queue.hpp"
+#include "preferences_dialog.hpp"
+#include "preferences_store.hpp"
 #include "settings_panel.hpp"
 #include "settings_model.hpp"
 #include "dark_ui.hpp"
@@ -39,7 +41,7 @@ constexpr int MODULE=800;
 // Power source and remaining-charge notifications, using documented Windows GUIDs.
 constexpr GUID acdc_source={0x5d3e9a59,0xe9D5,0x4b00,{0xa6,0xbd,0xff,0x34,0xff,0x51,0x65,0x48}};
 constexpr GUID battery_percent={0xa7ad8041,0xb45a,0x4cae,{0x87,0xa3,0xee,0xcb,0xb4,0x68,0xa9,0xe1}};
-constexpr int PICK_ZONE=310, PICK_AUX=320;
+constexpr int PICK_ZONE=310, PICK_AUX=320, RGB_POWER=330;
 constexpr auto& effects=rgb::effects;
 constexpr const wchar_t* effect_names[]={L"Directo",L"Estático",L"Respiración",L"Neón",L"Onda",L"Desplazamiento",L"Zoom",L"Meteoro",L"Destellos"};
 struct Row { HWND effect{},brightness{},speed{},direction{},color{},picker{},brightness_value{},speed_value{}; int last_brightness=0,last_speed=1; LedEffect mode=LedEffect::Direct; };
@@ -47,16 +49,16 @@ struct Ui {
  Row keyboard{}; std::array<Row,2> aux{};
  std::array<HWND,4> zone_names{},zone_color{},zone_picker{};
  std::array<LedColor,6> committed_colors{};
- HWND credits_popup{};
+ HWND credits_popup{},rgb_power{};
  HWND rgb_divider{},effect_label{},timer{},direction_label{},devices{},aux_color_label{},brightness_label{},speed_label{};
  std::vector<HWND> rgb_controls; std::array<HWND,4> modules{}; hotkeys_panel::Panel hotkeys; bool hardware_page=false,cooling_page=false,hotkeys_page=false,collect_rgb_controls=false;
  cooling_panel::Panel cooling; std::optional<cooling::Request> cooling_pending; bool cooling_initial=true; std::atomic<bool> cooling_sample{false}; SensorChannel next_channel=SensorChannel::CpuTemperature; Sensors cooling_readings{}; ULONGLONG cooling_due=0;
  int system_scroll=0, system_content=0, system_viewport=0; bool fitting=false;
  int page=0; bool ready=false,updating=false,close_pending=false;
  rgb::EditQueue edits; unsigned failed_rgb=0, applied_rgb=0;
- enum class Work {Idle,RGB,TimerRead,TimerWrite,CoolingRead,CoolingWrite,SaveRgb}; Work work=Work::Idle;
+ enum class Work {Idle,RGB,RGBBatch,TimerRead,TimerWrite,CoolingRead,CoolingWrite,SaveRgb}; Work work=Work::Idle;
  std::thread worker;
- struct WorkResult {rgb::Preferences saved; unsigned succeeded=0,failed=0; std::optional<unsigned> timer_observed; std::optional<FansState> fans; std::optional<SensorChannel> channel; std::optional<uint16_t> sensor; bool fans_read=false,save_ok=false;} result;
+ struct WorkResult {rgb::Preferences saved; unsigned succeeded=0,failed=0; std::optional<unsigned> timer_observed; std::optional<FansState> fans; std::optional<SensorChannel> channel; std::optional<uint16_t> sensor; bool fans_read=false,save_ok=false,batch_ok=false,all_saved=false;} result;
  std::optional<unsigned> timer_state; bool timer_requested=false;
  HPOWERNOTIFY source_notify{},percent_notify{};
  rgb::Preferences saved, initial, draft; HFONT font{},heading{}; int dpi=96; std::filesystem::path file;
@@ -64,11 +66,10 @@ struct Ui {
 } ui;
 struct UiUpdate {bool old=ui.updating;UiUpdate(){ui.updating=true;}~UiUpdate(){ui.updating=old;}};
 struct Handle { HANDLE h=nullptr; ~Handle(){if(h)CloseHandle(h);} };
-std::filesystem::path config_path(){DWORD n=GetEnvironmentVariableW(L"LOCALAPPDATA",nullptr,0);if(!n)throw std::runtime_error("LOCALAPPDATA unavailable");std::wstring s(n,L'\0');DWORD got=GetEnvironmentVariableW(L"LOCALAPPDATA",s.data(),n);if(!got||got>=n)throw std::runtime_error("LOCALAPPDATA unavailable");s.resize(got);return std::filesystem::path(s)/L"PredatorNative"/L"RGB"/L"settings.ini";}
 
 // Same global hardware mutex as the existing libraries; nested acquisition is recursive on Windows.
 void apply_lights(const rgb::Preferences& p){auto batch=rgb::active_reports(p);if(batch.empty())return;ComSession com;set_lights(batch);}
-int restore(const std::filesystem::path& file){try{OperationLock lock;if(!std::filesystem::exists(file))return 0;apply_lights(rgb::load_rgb_preferences(file));return 0;}catch(...){return 2;}}
+int restore(){try{OperationLock lock;apply_lights(preferences_store::load().lighting);return 0;}catch(...){return 2;}}
 int px(int n){return MulDiv(n,ui.dpi,96);}
 // A rounded child overlay, not a top-level popup: no DWM shadow or layout change.
 constexpr int credits_padding=12,credits_row=24,credits_rule_gap=8,credits_radius=10;
@@ -82,10 +83,14 @@ void close_credits(){
 }
 LRESULT CALLBACK credits_proc(HWND h,UINT msg,WPARAM w,LPARAM l){
  if(msg==WM_MOUSEACTIVATE)return MA_NOACTIVATE;
+ if(msg==WM_NCHITTEST)return HTCLIENT;
  if(msg==WM_ERASEBKGND)return 1;
  if(msg==WM_PAINT){
-  PAINTSTRUCT ps{};auto dc=BeginPaint(h,&ps);RECT client{};GetClientRect(h,&client);
-  const int saved=SaveDC(dc);
+  PAINTSTRUCT ps{};auto screen=BeginPaint(h,&ps);RECT client{};GetClientRect(h,&client);
+  auto buffer=CreateCompatibleDC(screen);auto bitmap=buffer?CreateCompatibleBitmap(screen,client.right,client.bottom):nullptr;
+  auto old_bitmap=bitmap?SelectObject(buffer,bitmap):nullptr;const bool buffered=old_bitmap&&old_bitmap!=HGDI_ERROR;
+  auto dc=buffered?buffer:screen;const int saved=SaveDC(dc);
+  dark_ui::fill(dc,client,RGB(250,250,250));
   // Match the clipping region exactly, with a thin inset border and no shadow.
   if(auto shape=CreateRoundRectRgn(0,0,client.right,client.bottom,px(2*credits_radius),px(2*credits_radius))){
    auto brush=static_cast<HBRUSH>(GetStockObject(DC_BRUSH));
@@ -99,7 +104,8 @@ LRESULT CALLBACK credits_proc(HWND h,UINT msg,WPARAM w,LPARAM l){
    RECT row{px(credits_padding),y,client.right-px(credits_padding),y+px(credits_row)};
    DrawTextW(dc,credits_lines[i],-1,&row,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX|DT_END_ELLIPSIS);y+=px(credits_row);
   }
-  RestoreDC(dc,saved);EndPaint(h,&ps);return 0;
+  RestoreDC(dc,saved);if(buffered){BitBlt(screen,0,0,client.right,client.bottom,buffer,0,0,SRCCOPY);SelectObject(buffer,old_bitmap);}
+  if(bitmap)DeleteObject(bitmap);if(buffer)DeleteDC(buffer);EndPaint(h,&ps);return 0;
  }
  if(msg==WM_NCDESTROY&&ui.credits_popup==h)ui.credits_popup=nullptr;
  return DefWindowProcW(h,msg,w,l);
@@ -120,15 +126,16 @@ void toggle_credits(HWND owner,HWND button){
  if(width<=2*px(credits_padding)||y+height>client.bottom)return;
  auto inst=GetModuleHandleW(nullptr);WNDCLASSW wc{};wc.lpfnWndProc=credits_proc;wc.hInstance=inst;wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.lpszClassName=credits_class;
  if(!RegisterClassW(&wc)&&GetLastError()!=ERROR_CLASS_ALREADY_EXISTS)return;
- auto panel=CreateWindowExW(0,credits_class,L"Créditos",WS_CHILD|WS_CLIPSIBLINGS,x,y,width,height,owner,nullptr,inst,nullptr);
+ auto panel=CreateWindowExW(WS_EX_TRANSPARENT,credits_class,L"Créditos",WS_CHILD|WS_CLIPSIBLINGS,x,y,width,height,owner,nullptr,inst,nullptr);
  if(!panel)return;
  auto shape=CreateRoundRectRgn(0,0,width,height,px(2*credits_radius),px(2*credits_radius));
  if(!shape){DestroyWindow(panel);return;}
- if(!SetWindowRgn(panel,shape,FALSE)){DeleteObject(shape);DestroyWindow(panel);return;}
+ if(!SetWindowRgn(panel,shape,TRUE)){DeleteObject(shape);DestroyWindow(panel);return;}
  // SetWindowRgn owns the region after success. Raise only the child, never the main window.
  ui.credits_popup=panel;
  if(!SetWindowPos(panel,HWND_TOP,x,y,width,height,SWP_NOACTIVATE|SWP_SHOWWINDOW)){close_credits();return;}
  SetWindowTextW(button,L"Créditos ▴");
+ RedrawWindow(panel,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_UPDATENOW);
 }
 HWND control(HWND parent,const wchar_t* cls,const wchar_t* text,DWORD style,int x,int y,int w,int h,int id=0,DWORD ex=0){auto hnd=CreateWindowExW(ex,cls,text,WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS|dark_ui::style_for(cls,style),px(x),px(y),px(w),px(h),parent,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);if(!hnd)throw std::runtime_error("Cannot create control");SendMessageW(hnd,WM_SETFONT,reinterpret_cast<WPARAM>(ui.font),TRUE);dark_ui::attach(hnd,cls,style);if(ui.collect_rgb_controls)ui.rgb_controls.push_back(hnd);return hnd;}
 void add(HWND c,const wchar_t* s){SendMessageW(c,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(s));}
@@ -148,6 +155,15 @@ LedTarget row_target(const Row& r){return &r==&ui.keyboard?LedTarget::Keyboard:&
 void row_values(Row& r){UiUpdate update;r.last_brightness=slider_pos(r.brightness);r.last_speed=slider_pos(r.speed);set_num(r.brightness_value,static_cast<unsigned>(r.last_brightness));if(rgb::has_speed(r.mode))set_num(r.speed_value,static_cast<unsigned>(r.last_speed));else SetWindowTextW(r.speed_value,L"—");}
 void sync_row(Row& r){UiUpdate update;const bool dyn=rgb::has_speed(r.mode),colored=rgb::color_count(row_target(r),r.mode)!=0;EnableWindow(r.speed,dyn);EnableWindow(r.speed_value,dyn);if(r.direction)EnableWindow(r.direction,rgb::has_direction(r.mode));if(r.color)EnableWindow(r.color,colored);if(r.picker)EnableWindow(r.picker,colored);row_values(r);}
 void sync_keyboard(){UiUpdate update;auto& r=ui.keyboard;sync_row(r);const auto n=rgb::color_count(LedTarget::Keyboard,r.mode);for(size_t i=0;i<4;++i){EnableWindow(ui.zone_color[i],i<n);EnableWindow(ui.zone_picker[i],i<n);}}
+void sync_rgb_actions(){
+ UiUpdate update;const bool batch=ui.work==Ui::Work::RGBBatch;
+ const bool editable=!ui.saved.muted&&!batch;
+ for(int i=0;i<3;++i){auto& r=row_for_page(i);EnableWindow(r.effect,editable);EnableWindow(r.brightness,editable);EnableWindow(r.brightness_value,editable);sync_row(r);
+  if(!editable)for(auto c:{r.speed,r.speed_value,r.direction,r.color,r.picker})if(c)EnableWindow(c,FALSE);
+ }
+ sync_keyboard();if(!editable)for(size_t i=0;i<4;++i){EnableWindow(ui.zone_color[i],FALSE);EnableWindow(ui.zone_picker[i],FALSE);}
+ if(ui.rgb_power){EnableWindow(ui.rgb_power,!batch);InvalidateRect(ui.rgb_power,nullptr,FALSE);}
+}
 void timer_display();
 // System is a child panel: keep the common header fixed and scroll only it.
 void scroll_system(HWND h,int pos){
@@ -209,7 +225,7 @@ void page_display(){
  SetWindowTextW(ui.speed_label,ui.page==0?L"Velocidad (1–9)":L"Velocidad (1–5)");
  SetWindowTextW(ui.zone_names[0],n==4?L"Zona 01":L"Color global");
  for(size_t i=0;i<4;++i){const int x=16+static_cast<int>(i)*123;move(ui.zone_names[i],x,l.color_label,118,20);move(ui.zone_picker[i],x,l.picker,118,32);move(ui.zone_color[i],x,l.color,118,25);const bool show=ui.page==0&&i<n;visible(ui.zone_names[i],show);visible(ui.zone_color[i],show);visible(ui.zone_picker[i],show);}
- fit_window(GetParent(ui.devices));InvalidateRect(GetParent(ui.devices),nullptr,TRUE);
+ sync_rgb_actions();fit_window(GetParent(ui.devices));InvalidateRect(GetParent(ui.devices),nullptr,TRUE);
 }
 void populate_mode(int page,const rgb::Mode& m){UiUpdate update;auto& r=row_for_page(page);r.mode=m.effect;select(r.effect,static_cast<int>(rgb::mode_index(m.effect)));slider_set(r.brightness,m.brightness);slider_set(r.speed,m.speed?m.speed:1);if(r.direction)select(r.direction,static_cast<int>(m.direction));if(page==0){for(size_t i=0;i<4;++i){ui.committed_colors[i]=m.colors[i];set_color(ui.zone_color[i],m.colors[i]);InvalidateRect(ui.zone_picker[i],nullptr,TRUE);}sync_keyboard();}else{ui.committed_colors[page+3]=m.colors[0];set_color(r.color,m.colors[0]);InvalidateRect(r.picker,nullptr,TRUE);sync_row(r);}}
 void populate(const rgb::Preferences& p){ui.draft=p;for(int page=0;page<3;++page){auto t=target_for_page(page);populate_mode(page,rgb::remembered(p,t,p.devices[page].active.value_or(LedEffect::Direct)));}}
@@ -223,7 +239,7 @@ void arm_rgb(HWND h){
  auto delay=ui.edits.remaining(GetTickCount64());
  if(!SetTimer(h,RGB_DEBOUNCE,delay?delay:1,nullptr))throw std::runtime_error("RGB debounce timer failed");
 }
-void queue_rgb(HWND h,int page){if(!ui.ready||ui.updating||ui.close_pending||page<0)return;if(ui.edits.mark(static_cast<unsigned>(page),GetTickCount64()))arm_rgb(h);}
+void queue_rgb(HWND h,int page){if(!ui.ready||ui.updating||ui.close_pending||ui.saved.muted||ui.work==Ui::Work::RGBBatch||page<0)return;if(ui.edits.mark(static_cast<unsigned>(page),GetTickCount64()))arm_rgb(h);}
 // UI thread snapshots all requested device settings. A one-shot worker owns COM,
 // HID; the UI never waits on the hardware mutex during edits.
 void flush_rgb(HWND h,bool force=false){
@@ -251,6 +267,40 @@ void flush_rgb(HWND h,bool force=false){
   }
   }catch(...){result.failed|=submitted&~result.succeeded;}ui.result=std::move(result);
  });}catch(...){ui.work=Ui::Work::Idle;ui.failed_rgb|=submitted;timer_display();settings_panel::set_available(!ui.close_pending);rgb_title(h);throw;}
+}
+bool rgb_action_ready(HWND h){
+ if(ui.busy()||ui.edits.pending()){
+  MessageBoxW(h,L"Hay una operación pendiente. Vuelve a intentarlo cuando finalice.",L"Iluminación",MB_OK|MB_ICONINFORMATION);return false;
+ }return true;
+}
+void start_rgb_batch(HWND h,rgb::Preferences next,std::optional<hotkeys_model::Preferences> hotkeys={}){
+ if(!rgb_action_ready(h))return;
+ auto batch=rgb::active_reports(next);if(batch.empty()&&!hotkeys)throw std::invalid_argument("Empty RGB batch");
+ auto previous=ui.saved;ui.work=Ui::Work::RGBBatch;if(hotkeys)for(auto c:ui.modules)EnableWindow(c,FALSE);sync_rgb_actions();timer_display();settings_panel::set_available(false);
+ try{ui.worker=std::thread([previous=std::move(previous),next=std::move(next),batch=std::move(batch),hotkeys]() mutable {
+  Ui::WorkResult r;r.saved=previous;
+  try{OperationLock lock;try{if(!batch.empty()){ComSession com;set_lights(batch);}if(hotkeys){preferences_store::save_all({next,*hotkeys});r.all_saved=true;}r.saved=std::move(next);r.batch_ok=true;}catch(...){try{auto old=rgb::active_reports(previous);if(!batch.empty()&&!old.empty()){ComSession com;set_lights(old);}}catch(...){}}}catch(...){}
+  ui.result=std::move(r);
+ });}catch(...){ui.work=Ui::Work::Idle;for(auto c:ui.modules)EnableWindow(c,TRUE);sync_rgb_actions();timer_display();settings_panel::set_available(true);throw;}
+}
+void toggle_rgb_power(HWND h){
+ if(!rgb_action_ready(h))return;
+ if(!rgb::complete(ui.saved)){MessageBoxW(h,L"Configura primero el teclado, el botón de perfiles y el logotipo. Así podremos restaurar exactamente los tres dispositivos.",L"Iluminación",MB_OK|MB_ICONINFORMATION);return;}
+ if(ui.failed_rgb&&MessageBoxW(h,L"Hay ajustes RGB sin confirmar. ¿Aplicar el apagado o encendido utilizando las últimas preferencias guardadas?",L"Iluminación",MB_YESNO|MB_DEFBUTTON2|MB_ICONQUESTION)!=IDYES)return;
+ auto next=ui.saved;next.muted=!next.muted;start_rgb_batch(h,std::move(next));
+}
+void general_preferences(HWND h,int choice){
+ if(!rgb_action_ready(h)||ui.hotkeys.worker_handle())return;
+ try{
+  if(choice==1){auto path=preference_dialog::choose(h,true,L"PredatorNative.ini");if(!path)return;
+   if(preference_dialog::same_file(*path,ui.file))throw std::runtime_error("Internal file");
+   auto settings=preferences_store::load();settings.lighting=ui.saved;preferences_store::write_backup(*path,settings);return;}
+  preferences_model::Settings next;
+  if(choice==2){auto path=preference_dialog::choose(h,false,L"");if(!path)return;next=preferences_store::read_backup(*path);}
+  else if(choice==3){next.lighting=rgb::default_preferences();}
+  else return;
+  if(MessageBoxW(h,L"¿Sustituir las preferencias de iluminación y Hotkeys? Se aplicarán únicamente los dispositivos RGB presentes en la configuración. No se cambiarán el perfil activo, el inicio con Windows, los ventiladores, el firmware ni el plan energético.",L"Preferencias",MB_YESNO|MB_DEFBUTTON2|MB_ICONQUESTION)==IDYES)start_rgb_batch(h,std::move(next.lighting),next.hotkeys);
+ }catch(...){MessageBoxW(h,L"No se pudieron procesar las preferencias. Comprueba que el archivo sea válido y accesible.",L"Preferencias",MB_OK|MB_ICONWARNING);}
 }
 int color_index(HWND edit){if(!edit)return -1;for(int i=0;i<4;++i)if(ui.zone_color[i]==edit)return i;for(int i=0;i<2;++i)if(ui.aux[i].color==edit)return i+4;return -1;}
 int color_page(int index){return index<4?0:index-3;}
@@ -371,8 +421,8 @@ void finish_close(HWND h){
  if(!rgb::preferences_changed(ui.initial,ui.saved)){DestroyWindow(h);return;}
  // File replacement is atomic; the worker owns the hardware mutex during persistence.
  ui.work=Ui::Work::SaveRgb;
- try{ui.worker=std::thread([file=ui.file,initial=ui.initial,saved=ui.saved]{
-  Ui::WorkResult r;try{OperationLock lock;rgb::save_rgb_on_close(file,initial,saved);r.save_ok=true;}catch(...){}ui.result=std::move(r);
+ try{ui.worker=std::thread([saved=ui.saved]{
+  Ui::WorkResult r;try{OperationLock lock;preferences_store::save_lighting(saved);r.save_ok=true;}catch(...){}ui.result=std::move(r);
  });}catch(...){ui.work=Ui::Work::Idle;throw;}
 
 }
@@ -383,7 +433,12 @@ void finish_work(HWND h){
  if(work==Ui::Work::CoolingRead||work==Ui::Work::CoolingWrite){
   if(result.fans_read&&(work==Ui::Work::CoolingWrite||sensor_read_allowed(&ui.cooling_sample)))ui.cooling.observe(result.fans,work==Ui::Work::CoolingWrite);if(cooling_visible(h)&&sensor_read_allowed(&ui.cooling_sample)&&result.channel){update_sensor(ui.cooling_readings,*result.channel,result.sensor);ui.next_channel=next_sensor(*result.channel);ui.cooling.readings(ui.cooling_readings);}ui.cooling_sample.store(false,std::memory_order_release);cooling_enable(ui.cooling_pending.has_value());if(cooling_visible(h))fit_window(h);
  }else ui.saved=std::move(result.saved);
- if(work==Ui::Work::RGB){ui.failed_rgb=(ui.failed_rgb&~result.succeeded)|result.failed;ui.applied_rgb=(ui.applied_rgb|result.succeeded)&~result.failed;rgb_title(h);}
+ if(work==Ui::Work::RGBBatch){
+  for(auto c:ui.modules)EnableWindow(c,TRUE);
+  if(result.batch_ok){if(result.all_saved){ui.initial=ui.saved;hotkeys_host::reload_preferences();}ui.failed_rgb=0;ui.applied_rgb=0;for(size_t i=0;i<3;++i)if(ui.saved.devices[i].active)ui.applied_rgb|=1u<<i;populate(ui.saved);if(!ui.hotkeys_page&&!ui.hardware_page&&!ui.cooling_page)page_display();else sync_rgb_actions();}
+  else {ui.failed_rgb=7;sync_rgb_actions();if(!ui.close_pending)MessageBoxW(h,L"No se pudo completar la operación. Se conservaron las preferencias anteriores; el estado físico RGB puede haber cambiado parcialmente.",L"Iluminación",MB_OK|MB_ICONWARNING);}
+  rgb_title(h);
+ }else if(work==Ui::Work::RGB){ui.failed_rgb=(ui.failed_rgb&~result.succeeded)|result.failed;ui.applied_rgb=(ui.applied_rgb|result.succeeded)&~result.failed;rgb_title(h);}
  else if(work==Ui::Work::TimerRead||work==Ui::Work::TimerWrite)ui.timer_state=result.timer_observed;
  timer_display();
  if(ui.close_pending){finish_close(h);}else {sync_settings();arm_rgb(h);if(ui.cooling_pending&&!ui.busy())pump_cooling(h);else arm_cooling(h);}
@@ -404,7 +459,7 @@ void make_ui(HWND h){
  const wchar_t* modules[]={L"Iluminación",L"Refrigeración",L"Sistema",L"Rendimiento"};
  for(int i:{3,1,0,2}){const int pos=i==3?0:i==1?1:i==0?2:3;ui.modules[i]=control(h,L"BUTTON",modules[i],BS_OWNERDRAW|WS_TABSTOP,16+123*pos,69,119,54,MODULE+i); }
  ui.collect_rgb_controls=true;
- ui.devices=control(h,WC_TABCONTROLW,L"",WS_TABSTOP|WS_CLIPSIBLINGS|TCS_FIXEDWIDTH,16,129,488,34,DEVICES);
+ ui.devices=control(h,WC_TABCONTROLW,L"",WS_TABSTOP|WS_CLIPSIBLINGS|TCS_FIXEDWIDTH,16,169,488,34,DEVICES);
  for(auto n:{L"Teclado",L"Botón de perfiles",L"Logotipo exterior"}){TCITEMW item{};item.mask=TCIF_TEXT;item.pszText=const_cast<wchar_t*>(n);if(TabCtrl_InsertItem(ui.devices,TabCtrl_GetItemCount(ui.devices),&item)==-1)throw std::runtime_error("Cannot create device tab");}
  TabCtrl_SetCurSel(ui.devices,0);TabCtrl_SetItemSize(ui.devices,px(160),px(30));
  ui.collect_rgb_controls=true;
@@ -424,16 +479,17 @@ void make_ui(HWND h){
   ui.zone_color[i]=control(h,L"EDIT",L"",ES_UPPERCASE|WS_TABSTOP|ES_CENTER,x,337,118,25,0,WS_EX_CLIENTEDGE);
   SendMessageW(ui.zone_color[i],EM_SETLIMITTEXT,6,0);
  }
- // Timer belongs to System, not any RGB page.
+ // General RGB switch belongs above the device selector.
+ control(h,L"STATIC",L"Iluminación general",0,16,135,405,23);
+ ui.rgb_power=control(h,L"BUTTON",L"Iluminación general",BS_OWNERDRAW|WS_TABSTOP,460,130,44,30,RGB_POWER);
  ui.collect_rgb_controls=false;
- for(auto c:ui.rgb_controls){if(c==ui.devices)continue;RECT r{};GetWindowRect(c,&r);POINT pt{r.left,r.top};ScreenToClient(h,&pt);SetWindowPos(c,nullptr,pt.x,pt.y+px(settings::layout::rgb_offset),0,0,SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE);}
  ui.cooling.create(h,ui.font,ui.dpi);
  ui.hotkeys.create(h,ui.font,ui.heading,ui.dpi,settings::layout::panel_top);
  auto panel=settings_panel::create(h,ui.font,ui.dpi);
  control(panel,L"STATIC",L"Apagar teclado tras 30 s de inactividad",0,16,settings::layout::timer_y,410,24);
  ui.timer=control(panel,L"BUTTON",L"",BS_OWNERDRAW|WS_TABSTOP,456,settings::layout::timer_y-5,48,30,TIMER_SWITCH);
  visible(ui.timer,false);EnableWindow(ui.timer,FALSE);
- ui.saved=rgb::load_rgb_preferences(ui.file);ui.initial=ui.saved;populate(ui.saved);
+ ui.saved=preferences_store::load().lighting;ui.initial=ui.saved;populate(ui.saved);
  page_display();
  ui.ready=true;
  show_page(h,3,0);
@@ -498,12 +554,14 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{switch(msg){
   if(w==BATTERY_DEBOUNCE){KillTimer(h,BATTERY_DEBOUNCE);if(battery_visible())settings_panel::refresh_battery();return 0;}break;
  case WM_NOTIFY:{if(!ui.ready||ui.updating||ui.close_pending)break;auto header=reinterpret_cast<NMHDR*>(l);if(header&&header->hwndFrom==ui.devices&&header->code==TCN_SELCHANGE){int page=TabCtrl_GetCurSel(ui.devices);if(page>=0&&page<3)show_page(h,0,page);return 0;}if(header&&header->hwndFrom==ui.cooling.modes&&header->code==TCN_SELCHANGE){queue_cooling(h,ui.cooling.request_mode());return 0;}break;}
  case WM_HSCROLL:{auto slider=reinterpret_cast<HWND>(l);if(slider==ui.cooling.sliders[0]||slider==ui.cooling.sliders[1]){const auto code=LOWORD(w);queue_cooling(h,ui.cooling.request_speed(slider,false,code!=TB_THUMBTRACK));return 0;}int page=slider_page(slider);if(ui.ready&&!ui.updating&&!ui.close_pending&&page>=0&&IsWindowEnabled(slider)){auto& r=page==0?ui.keyboard:ui.aux[page-1];bool speed=slider==r.speed;auto& last=speed?r.last_speed:r.last_brightness;int next=slider_pos(slider);if(next!=last){last=next;set_num(speed?r.speed_value:r.brightness_value,static_cast<unsigned>(next));queue_rgb(h,page);}}return 0;}
- case WM_DRAWITEM:{auto& d=*reinterpret_cast<DRAWITEMSTRUCT*>(l);if(d.CtlType==ODT_COMBOBOX){dark_ui::draw_combo_item(d);return TRUE;}int id=static_cast<int>(d.CtlID);if(id>=MODULE&&id<MODULE+4){draw_module(d);return TRUE;}if(ui.hotkeys.draw(d))return TRUE;if(id==TIMER_SWITCH){draw_timer(d);return TRUE;}if(id>=PICK_ZONE&&id<PICK_ZONE+4){draw_color(d,ui.zone_color[id-PICK_ZONE]);return TRUE;}if(id>=PICK_AUX&&id<PICK_AUX+2){draw_color(d,ui.aux[id-PICK_AUX].color);return TRUE;}break;}
+ case WM_DRAWITEM:{auto& d=*reinterpret_cast<DRAWITEMSTRUCT*>(l);if(d.CtlType==ODT_COMBOBOX){dark_ui::draw_combo_item(d);return TRUE;}int id=static_cast<int>(d.CtlID);if(id>=MODULE&&id<MODULE+4){draw_module(d);return TRUE;}if(ui.hotkeys.draw(d))return TRUE;if(id==TIMER_SWITCH){draw_timer(d);return TRUE;}if(id==RGB_POWER){dark_ui::toggle(d,!ui.saved.muted);return TRUE;}if(id>=PICK_ZONE&&id<PICK_ZONE+4){draw_color(d,ui.zone_color[id-PICK_ZONE]);return TRUE;}if(id>=PICK_AUX&&id<PICK_AUX+2){draw_color(d,ui.aux[id-PICK_AUX].color);return TRUE;}break;}
  case WM_CLOSE:close_credits();if(ui.close_pending)return 0;commit_number(h,GetFocus());commit_color(h,GetFocus(),true);queue_cooling(h,ui.cooling.request_speed(GetFocus(),true,true));ui.close_pending=true;ui.hotkeys.close();stop_cooling(h);settings_panel::begin_close();stop_battery_events(h);KillTimer(h,RGB_DEBOUNCE);EnableWindow(h,FALSE);SetWindowTextW(h,L"PredatorSense Native — finalizando…");finish_close(h);return 0;
  case WM_COMMAND:{int id=LOWORD(w);auto code=HIWORD(w);auto source=reinterpret_cast<HWND>(l);
   if(!ui.ready||ui.updating||ui.close_pending)return 0;
   if(id==799&&code==BN_CLICKED){toggle_credits(h,source);return 0;}
   close_credits();
+  if(id==RGB_POWER&&code==BN_CLICKED){toggle_rgb_power(h);return 0;}
+  if(id>=settings_panel::prefs_first_id&&id<settings_panel::prefs_first_id+3&&code==BN_CLICKED){general_preferences(h,id-settings_panel::prefs_first_id+1);return 0;}
   if(ui.hotkeys.command(id,code))return 0;
   if(code==EN_KILLFOCUS){if(ui.cooling.index(source)>=0){queue_cooling(h,ui.cooling.request_speed(source,true,true));return 0;}if(numeric_page(source)>=0)commit_number(h,source);else commit_color(h,source,true);return 0;}
   if(code==EN_CHANGE){commit_color(h,source,false);return 0;}
@@ -559,4 +617,4 @@ int gui(HINSTANCE inst){Handle gate{CreateMutexW(nullptr,FALSE,L"Local\\Predator
  }
  if(ui.worker.joinable())ui.worker.join();settings_panel::join();ui.hotkeys.join_for_shutdown();if(IsWindow(h))DestroyWindow(h);if(ui.font)DeleteObject(ui.font);if(ui.heading)DeleteObject(ui.heading);return exit_code;}
 }
-int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,LPWSTR,int){try{int argc=0;auto args=CommandLineToArgvW(GetCommandLineW(),&argc);if(!args)return 2;std::wstring mode=argc==2?args[1]:L"";bool valid=argc==1||(argc==2&&(mode==L"--restore"||mode==L"--hotkeys"||mode==L"--stop-hotkeys"));LocalFree(args);if(!valid)return 2;SetProcessDPIAware();if(mode==L"--hotkeys")return hotkeys_host::run(inst);if(mode==L"--stop-hotkeys")return hotkeys_host::stop()?0:2;ui.file=config_path();if(mode==L"--restore")return restore(ui.file);INITCOMMONCONTROLSEX icc{sizeof(icc),ICC_STANDARD_CLASSES|ICC_BAR_CLASSES|ICC_TAB_CLASSES|ICC_UPDOWN_CLASS};InitCommonControlsEx(&icc);return gui(inst);}catch(...){return 2;}}
+int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,LPWSTR,int){try{int argc=0;auto args=CommandLineToArgvW(GetCommandLineW(),&argc);if(!args)return 2;std::wstring mode=argc==2?args[1]:L"";bool valid=argc==1||(argc==2&&(mode==L"--restore"||mode==L"--hotkeys"||mode==L"--stop-hotkeys"));LocalFree(args);if(!valid)return 2;SetProcessDPIAware();if(mode==L"--hotkeys")return hotkeys_host::run(inst);if(mode==L"--stop-hotkeys")return hotkeys_host::stop()?0:2;ui.file=preferences_store::path();if(mode==L"--restore")return restore();INITCOMMONCONTROLSEX icc{sizeof(icc),ICC_STANDARD_CLASSES|ICC_BAR_CLASSES|ICC_TAB_CLASSES|ICC_UPDOWN_CLASS};InitCommonControlsEx(&icc);return gui(inst);}catch(...){return 2;}}

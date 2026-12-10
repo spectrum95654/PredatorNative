@@ -1,6 +1,6 @@
 # Iluminación RGB — v0.5.37
 
-Esta sección sustituye las indicaciones RGB históricas de abajo. Ejecutable: `PredatorSenseNative.exe`.
+Esta sección documenta los protocolos y las decisiones de v0.5.37. Desde v0.5.53 el único archivo vigente es `%LOCALAPPDATA%\PredatorNative\settings.ini`, sin migración; el interruptor general está en Iluminación y el respaldo conjunto en Sistema. Las rutas antiguas que figuran abajo son históricas. Para el uso actual, consultar [README](../README.md). Ejecutable: `PredatorSenseNative.exe`.
 
 | Efecto | Teclado | Botón | Tapa |
 |---|---|---|---|
@@ -76,3 +76,9 @@ Se conservan modelo/BIOS verificados, Windows AC online y batería 50–100%. De
 Desde v0.5.27, PredatorRGB contiene las tres subpestañas Teclado, Botón de perfiles y Logotipo exterior; Sistema y PredatorCooling son módulos principales. Sistema contiene el temporizador de 30 s. No hay casillas por dispositivo ni por zona. Al editar un dispositivo se aplica completo; las preferencias antiguas de dispositivos no editados se conservan sin cambios. Para apagar, utilizar brillo 0 o negro en Estático. No se escribe hardware al abrir la GUI. Las preferencias RGB siguen en la ruta original; no hay migración del INI. La tarea conserva su nombre anterior PredatorRGB-Restore-<SID>; ejecutar de nuevo Install-PredatorRGBTask.ps1 con la ruta de PredatorSettings.exe reemplaza su acción sin duplicar tareas. Retirar el ejecutable PredatorRGB.exe antiguo una vez actualizada la tarea. El argumento --restore no consulta ni modifica MUX, batería, USB ni Overdrive.
 
 Desde v0.5.19 se conserva el brillo RGB (0–100) de cada dispositivo en settings.ini al cierre. Los modos normales conservan su brillo en light; Modo operativo conserva el último brillo editable en rgb_brightness (índice 0 teclado, 1 botón, 2 tapa), sin enviarlo al hardware mientras ese efecto está activo. Los INI antiguos siguen siendo legibles; si no existe ese dato para Modo operativo se utiliza 50. No se guarda el brillo de pantalla.
+
+## Apagado general y respaldo (v0.5.52)
+
+El apagado requiere preferencias activas conocidas para teclado, botón y logotipo. Se envía un lote estático negro de brillo cero y se conserva el modo activo y las preferencias de cada dispositivo. Al encender se vuelven a enviar los modos activos anteriores; no se usa OPMODE. Los controles de edición se desactivan mientras el estado guardado es apagado. El formato `rgb_version=2` añade `muted=1` opcional; la restauración al inicio respeta este estado. Los valores se persisten al cierre normal, como antes. No se garantiza apagado físico hasta validarlo. Las versiones anteriores no entienden `muted=1`: encender y cerrar normalmente antes de retroceder.
+
+El menú Preferencias exporta un INI completo, importa un INI completo tras validarlo, o restaura los valores Directo/blanco de la aplicación. La importación y el restablecimiento se confirman antes de aplicar. Si un lote falla, se conserva la preferencia anterior y se intenta reaplicarla; el transporte puede haber aplicado parcialmente el lote y no hay relectura de color. Se mantienen los requisitos de CA y al menos 50 % de batería. No se escribe en firmware, ni se modifica Hotkeys, refrigeración o sistema.

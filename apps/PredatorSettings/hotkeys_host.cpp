@@ -1,3 +1,4 @@
+#include "preferences_store.hpp"
 #include "predator_version.hpp"
 #include "hotkeys_host.hpp"
 #include "predator/runtime.hpp"
@@ -7,7 +8,6 @@
 #include "predator/profiles.hpp"
 #include "dark_ui.hpp"
 #include <shellapi.h>
-#include <fstream>
 #include <thread>
 #include <array>
 #include <sstream>
@@ -25,7 +25,6 @@ constexpr wchar_t osd_class[]=L"PredatorSettings.Hotkeys.Indicator";
 constexpr UINT tray_message=WM_APP+205,reload_message=WM_APP+206,show_profile_message=WM_APP+207;
 constexpr UINT tray_id=1;
 void gui_notify(UINT message,WPARAM w=0) noexcept {if(auto h=FindWindowW(L"PredatorSettings.Native",nullptr))PostMessageW(h,message,w,0);}
-std::filesystem::path preferences_path(){DWORD n=GetEnvironmentVariableW(L"LOCALAPPDATA",nullptr,0);if(!n)throw std::runtime_error("LOCALAPPDATA");std::wstring p(n,L'\0');DWORD len=GetEnvironmentVariableW(L"LOCALAPPDATA",p.data(),n);if(!len||len>=n)throw std::runtime_error("LOCALAPPDATA");p.resize(len);return std::filesystem::path(p)/L"PredatorNative"/L"Hotkeys"/L"settings.ini";}
 HICON tray_icon(){return static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(101),IMAGE_ICON,GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),0));}
 HBITMAP menu_icon(int i){BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=16;bi.bmiHeader.biHeight=-16;bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;void* pixels{};auto dc=CreateCompatibleDC(nullptr);if(!dc)return nullptr;auto bm=CreateDIBSection(dc,&bi,DIB_RGB_COLORS,&pixels,nullptr,0);if(!bm){DeleteDC(dc);return nullptr;}auto old=SelectObject(dc,bm);dark_ui::fill(dc,{0,0,16,16},RGB(255,255,255));dark_ui::profile_icon(dc,8,8,14,i,RGB(0,0,0));GdiFlush();auto* data=static_cast<DWORD*>(pixels);const auto c=GetSysColor(COLOR_MENUTEXT);for(int p=0;p<256;++p){unsigned a=255-(data[p]&255);data[p]=(a<<24)|((GetRValue(c)*a/255)<<16)|((GetGValue(c)*a/255)<<8)|(GetBValue(c)*a/255);}SelectObject(dc,old);DeleteDC(dc);return bm;}
 
@@ -77,8 +76,10 @@ LRESULT CALLBACK receiver(HWND h,UINT m,WPARAM w,LPARAM l){if(m==WM_NCCREATE){au
  return DefWindowProcW(h,m,w,l);}
 void register_class(HINSTANCE instance,const wchar_t* name,WNDPROC proc){WNDCLASSW wc{};wc.lpfnWndProc=proc;wc.hInstance=instance;wc.lpszClassName=name;if(!RegisterClassW(&wc)&&GetLastError()!=ERROR_CLASS_ALREADY_EXISTS)throw std::runtime_error("Hotkeys window class");}
 }
-hotkeys_model::Preferences load(){auto path=preferences_path();if(!std::filesystem::exists(path))return {};std::ifstream in(path,std::ios::binary);if(!in)throw std::runtime_error("Hotkeys preferences");std::string line;hotkeys_model::Preferences p;unsigned seen=0;while(std::getline(in,line)){if(line.size()>64)throw std::runtime_error("Hotkeys preference length");if(!line.empty()&&line.back()=='\r')line.pop_back();auto eq=line.find('=');if(eq==std::string::npos)throw std::runtime_error("Hotkeys preference");auto k=line.substr(0,eq),v=line.substr(eq+1);if(v.empty()||v.size()>2||v.find_first_not_of("0123456789")!=std::string::npos)throw std::runtime_error("Hotkeys preference value");unsigned n=static_cast<unsigned>(std::stoul(v));unsigned bit=0;if(k=="version"&&n==1)bit=1;else if(k=="profiles"){p.profiles=n;bit=2;}else if(k=="osd"){p.osd=n;bit=4;}else if(k=="action"){p.action=n;bit=8;}else if(k=="tray"&&n<=1){p.tray=n!=0;bit=16;}if(!bit||(seen&bit))throw std::runtime_error("Invalid Hotkeys preference");seen|=bit;}if(in.bad()||seen!=31||!hotkeys_model::valid(p))throw std::runtime_error("Invalid Hotkeys settings");return p;}
-void save(hotkeys_model::Preferences p){if(!hotkeys_model::valid(p))throw std::invalid_argument("Hotkeys preferences");auto path=preferences_path();std::filesystem::create_directories(path.parent_path());auto tmp=path;tmp+=L".tmp";try{std::ofstream out(tmp,std::ios::binary|std::ios::trunc);out<<"version=1\nprofiles="<<p.profiles<<"\nosd="<<p.osd<<"\naction="<<p.action<<"\ntray="<<p.tray<<"\n";out.close();if(!out||!MoveFileExW(tmp.c_str(),path.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))throw std::runtime_error("Hotkeys settings save");}catch(...){std::error_code ec;std::filesystem::remove(tmp,ec);throw;}if(auto h=FindWindowW(receiver_class,nullptr))PostMessageW(h,reload_message,0,0);}
+hotkeys_model::Preferences load(){return preferences_store::load().hotkeys;}
+void reload_preferences() noexcept {if(auto h=FindWindowW(receiver_class,nullptr))PostMessageW(h,reload_message,0,0);}
+void save(hotkeys_model::Preferences p){preferences_store::save_hotkeys(p);reload_preferences();}
+
 bool running() noexcept{return FindWindowW(receiver_class,nullptr)!=nullptr;}
 void notify_profile(predator::Profile p) noexcept{if(auto h=FindWindowW(receiver_class,nullptr))PostMessageW(h,show_profile_message,static_cast<WPARAM>(p),0);}
 bool start() noexcept{try{Handle gate{OpenMutexW(SYNCHRONIZE,FALSE,gate_name)};if(gate.h)return true;return launch(L"--hotkeys");}catch(...){return false;}}
