@@ -1,3 +1,10 @@
+## v0.5.49 — Claridad y pulido de interfaz
+
+- Campos porcentuales de CPU editables con flechas, comprobación estricta antes de aplicar y nombres de clases corregidos; sin modificar GUID ni protocolos de escritura.
+- Tarjeta de perfil ampliada, tipografía regular, textos de Hotkeys claros; espaciados RGB, refrigeración y Sistema revisados.
+- Créditos legibles, icono específico de información del equipo. Fecha WMI independiente de la capacidad y texto No disponible; diagnóstico SBS de solo lectura (0x1B candidato, pendiente de confirmar).
+- Sin cambios de INI, dependencias ni actividad residente. Validación MSVC y visual pendiente.
+
 ## v0.5.48 — Corrección de compilación MSVC
 
 - Corrige `SS_END_ELLIPSIS` por el estilo Win32 `SS_ENDELLIPSIS` en información de hardware (C2065 y C2660 derivado).

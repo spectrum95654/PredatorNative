@@ -1,10 +1,10 @@
-# PredatorSense Native v0.5.48
+# PredatorSense Native v0.5.49
 
 Bibliotecas C++17 / Win32 para Acer Predator Helios Neo 16 PHN16-73 (BIOS V1.28), AMD64 exclusivamente. Aplicación Win32 unificada PredatorSense Native (Rendimiento, Refrigeración, Iluminación y Sistema). Sin servicio propio, drivers adicionales ni dependencia del software de usuario Acer. Restauración RGB autónoma mediante tarea opcional; los ajustes del equipo son exclusivamente manuales. PowerShell se utiliza para compilación/diagnóstico y registro opcional de tareas, no es dependencia de las bibliotecas. Desde v0.5.1 no existe detección de servicios ni procesos Acer en producción. Los registros históricos conservan las condiciones originales de ensayo.
 
 ## Compilar en GitHub
 
-Subir todo el contenido de este directorio, incluyendo `.github/workflows/build.yml`, a la raíz del repositorio. Actions > Build PredatorSenseNative x64. El workflow compila PredatorSenseNative y el instalador, verifica ambos AMD64 PE32+ y publica `PredatorSenseNative-v0.5.48-x64` con el instalador EXE y el ZIP portable. Las demás bibliotecas y el diagnóstico se conservan en el código fuente. No instala nada ni realiza pruebas de hardware en CI.
+Subir todo el contenido de este directorio, incluyendo `.github/workflows/build.yml`, a la raíz del repositorio. Actions > Build PredatorSenseNative x64. El workflow compila PredatorSenseNative y el instalador, verifica ambos AMD64 PE32+ y publica `PredatorSenseNative-v0.5.49-x64` con el instalador EXE y el ZIP portable. Las demás bibliotecas y el diagnóstico se conservan en el código fuente. No instala nada ni realiza pruebas de hardware en CI.
 
 Compilación local equivalente (Visual Studio 2022, CMake):
 
@@ -14,6 +14,14 @@ cmake --build build --config Release --target PredatorSenseNative_Setup_x64 --pa
 ```
 
 Actions ejecuta las trece suites portables antes de compilar los ejecutables. Las pruebas se pueden ejecutar también sin Windows con `-DPREDATOR_PROTOCOL_TESTS_ONLY=ON`. Esas suites no validan el transporte Windows. La compilación normal excluye las pruebas y el diagnóstico. Para construir el diagnóstico histórico, configure con `-DPREDATOR_BUILD_DIAGNOSTICS=ON` y compile `--target predator_diag`; para habilitar pruebas adicionales, configure con `-DPREDATOR_BUILD_TESTS=ON`.
+
+## Pulido visual (v0.5.49)
+
+- Rendimiento: tarjeta de 96 DIP, texto regular, etiquetas Estado del proceso y Activar Predator Hotkeys.
+- Sistema: porcentajes editables con control Win32 UpDown, validación 0–100 y min/max antes de aplicar; clase 0 eficiencia y clase 1 rendimiento en topología 0/1. Se conservan los GUID de PowrProf, la escritura verificada y el impulso común.
+- Créditos legibles mediante menú owner-draw no interactivo; icono propio para Información del equipo. Separación de filas en Sistema, Refrigeración e Iluminación.
+- Fecha de batería: se conserva la fecha WMI aunque falle la lectura de capacidad, muestra No disponible si no hay dato válido. El script `tools/Read-BatteryManufactureDate.ps1` permite verificar el candidato SBS 0x1B a través de Acer WMI, aún no integrado en producción hasta confirmación física.
+- Sin nuevas dependencias ni actividad residente. MSVC y validación visual pendientes.
 
 ## Corrección de compilación (v0.5.48)
 

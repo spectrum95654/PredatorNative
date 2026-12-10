@@ -2,6 +2,7 @@
 #include "../common/color_picker_ids.h"
 
 101 ICON "app.ico"
+102 ICON "hardware_info.ico"
 
 IDD_COLOR_PICKER DIALOGEX 0, 0, 220, 270
 STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU

@@ -30,8 +30,8 @@ inline constexpr int calibration_note_y=telemetry_top+telemetry_count*telemetry_
 inline constexpr int calibration_buttons_y=calibration_note_y+24;
 inline constexpr int expanded_panel_height=calibration_buttons_y+28+margin;
 constexpr int panel_height(bool expanded) noexcept {return expanded?expanded_panel_height:collapsed_panel_height;}
-inline constexpr int section_gap=8, cpu_header_height=30, cpu_selector_y=40, cpu_note_y=78,
- cpu_field_y=102, cpu_field_step=34,cpu_apply_y=244,cpu_apply_height=28, info_height=30;
+inline constexpr int section_gap=10, cpu_header_height=30, cpu_selector_y=58, cpu_note_y=98,
+ cpu_field_y=144, cpu_field_step=38,cpu_apply_y=296,cpu_apply_height=28, info_height=30;
 constexpr int cpu_header_top(bool expanded) noexcept {return panel_height(expanded)-margin+section_gap;}
 constexpr int cpu_body_end(bool open) noexcept {return open?cpu_apply_y+cpu_apply_height:cpu_header_height;}
 constexpr int info_top(bool expanded,bool open) noexcept {return cpu_header_top(expanded)+cpu_body_end(open)+section_gap;}
@@ -45,11 +45,12 @@ struct RgbLayout {
 };
 constexpr RgbLayout rgb_layout(bool speed,bool direction,bool colors) noexcept {
  RgbLayout r{};
- r.brightness_label=speed?271:221;r.brightness=r.brightness_label+20;
+ r.speed_label=229;r.speed=249;
+ r.brightness_label=speed?285:229;r.brightness=r.brightness_label+20;
  int end=r.brightness+28;
  r.direction_label=end+8;r.direction=r.direction_label+20;
  if(direction)end=r.direction+28;
- r.divider=end+10;r.color_label=r.divider+8;r.picker=r.color_label+22;r.color=r.picker+34;
+ r.divider=end+12;r.color_label=r.divider+10;r.picker=r.color_label+24;r.color=r.picker+40;
  r.height=(colors?r.color+25:end)+margin;
  return r;
 }

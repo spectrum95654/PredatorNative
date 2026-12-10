@@ -5,7 +5,7 @@
 #include "predator/power_protocol.hpp"
 #include <cwchar>
 namespace hotkeys_model {
-namespace layout { inline constexpr int card_height=87,card_extra=card_height-63; }
+namespace layout { inline constexpr int card_height=96,card_extra=card_height-63; }
 // UI-only formatting of the recorded CA limits; no sensor queries or heap allocation.
 struct PowerReferenceText {std::array<wchar_t,64> cpu{},gpu{};};
 inline PowerReferenceText power_reference_text(predator::Profile p) noexcept {

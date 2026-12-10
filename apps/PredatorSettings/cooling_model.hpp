@@ -17,5 +17,5 @@ inline constexpr bool valid(Request r) noexcept {
  return r.channel<0||((r.mask&(1u<<r.channel))!=0&&(!r.expected||manual_mask(r.expected)==r.mask));
 }
 inline constexpr bool monitor(bool selected,bool minimized,bool closing) noexcept{return selected&&!minimized&&!closing;}
-inline constexpr int panel_height(bool manual) noexcept{return manual?306:203;}
+inline constexpr int panel_height(bool manual) noexcept{return manual?335:212;}
 }

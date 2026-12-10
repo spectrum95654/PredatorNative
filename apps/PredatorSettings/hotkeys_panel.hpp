@@ -48,22 +48,22 @@ public:
  void create(HWND h,HFONT f,HFONT title,int d,int y){parent=h;font=f;heading=title;dpi=d;top=y;
   control(L"STATIC",L"Perfiles de rendimiento",0,29,8,460,19,0,true);
   control(L"STATIC",L"Perfil actual",0,29,28,460,17);
-  current=control(L"BUTTON",L"Perfil actual",BS_OWNERDRAW,29,46,462,hotkeys_model::layout::card_height,profile_card,true);
+  current=control(L"BUTTON",L"Perfil actual",BS_OWNERDRAW,29,46,462,hotkeys_model::layout::card_height,profile_card);
   control(L"STATIC",L"Seleccionar perfil",0,29,116+card_extra,460,17);
   for(unsigned i=0;i<5;++i)tiles[i]=control(L"BUTTON",hotkeys_model::names[i],BS_OWNERDRAW|WS_TABSTOP,29+93*static_cast<int>(i),135+card_extra,90,47,tile+static_cast<int>(i));
   headers[0]=control(L"BUTTON",L"Ciclo de perfiles ▾",WS_TABSTOP,16,190+card_extra,488,30,section_cycle);
   section=0;for(unsigned i=0;i<5;++i)cycles[i]=control(L"BUTTON",hotkeys_model::names[i],BS_AUTOCHECKBOX|WS_TABSTOP,29,225+card_extra+24*static_cast<int>(i),462,23,cycle+static_cast<int>(i));
   section=-1;headers[1]=control(L"BUTTON",L"Teclas especiales ▾",WS_TABSTOP,16,228+card_extra,488,30,section_keys);
-  section=1;state_label=control(L"STATIC",L"Inactivo",SS_RIGHT,371,263+card_extra,120,18);control(L"STATIC",L"Estado",0,29,263+card_extra,310,18);
-  active_button=toggle(L"Habilitar teclas especiales",285+card_extra,active);startup_button=toggle(L"Iniciar con Windows",313+card_extra,startup);tray_button=toggle(L"Mostrar icono en la bandeja",341+card_extra,tray);
+  section=1;state_label=control(L"STATIC",L"Inactivo",SS_RIGHT,371,263+card_extra,120,18);control(L"STATIC",L"Estado del proceso",0,29,263+card_extra,310,18);
+  active_button=toggle(L"Activar Predator Hotkeys",285+card_extra,active);startup_button=toggle(L"Iniciar con Windows",313+card_extra,startup);tray_button=toggle(L"Mostrar icono en la bandeja",341+card_extra,tray);
   control(L"STATIC",L"Botón Predator",0,29,374+card_extra,460,18,0,true);action_combo=control(L"ComboBox",L"",CBS_DROPDOWNLIST|WS_TABSTOP,29,395+card_extra,462,120,action);
   for(auto s:{L"Abrir PredatorSense Native",L"Administrador de tareas",L"Sin acción"})SendMessageW(action_combo,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(s));
   section=-1;headers[2]=control(L"BUTTON",L"Indicadores OSD ▾",WS_TABSTOP,16,266+card_extra,488,30,section_osd);
   section=2;const wchar_t* labels[]={L"Perfiles de rendimiento",L"Bloqueo de mayúsculas",L"Bloqueo numérico",L"Micrófono",L"Panel táctil"};for(unsigned i=0;i<5;++i)osds[i]=toggle(labels[i],301+card_extra+26*static_cast<int>(i),osd+static_cast<int>(i));section=-1;
   layout();
  }
- int height()const{return 304+card_extra+(expanded[0]?125:0)+(expanded[1]?165:0)+(expanded[2]?135:0);}
- void layout(){const int base[]={190+card_extra,228+card_extra,266+card_extra},extra[]={125,165,135};int shift=0;for(int i=0;i<3;++i){SetWindowPos(headers[i],nullptr,px(16),px(top+base[i]+shift),0,0,SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE);const wchar_t* down[]={L"Ciclo de perfiles ▾",L"Teclas especiales ▾",L"Indicadores OSD ▾"};const wchar_t* up[]={L"Ciclo de perfiles ▴",L"Teclas especiales ▴",L"Indicadores OSD ▴"};SetWindowTextW(headers[i],expanded[i]?up[i]:down[i]);
+ int height()const{return 304+card_extra+(expanded[0]?125:0)+(expanded[1]?172:0)+(expanded[2]?135:0);}
+ void layout(){const int base[]={190+card_extra,228+card_extra,266+card_extra},extra[]={125,172,135};int shift=0;for(int i=0;i<3;++i){SetWindowPos(headers[i],nullptr,px(16),px(top+base[i]+shift),0,0,SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE);const wchar_t* down[]={L"Ciclo de perfiles ▾",L"Teclas especiales ▾",L"Indicadores OSD ▾"};const wchar_t* up[]={L"Ciclo de perfiles ▴",L"Teclas especiales ▴",L"Indicadores OSD ▴"};SetWindowTextW(headers[i],expanded[i]?up[i]:down[i]);
   for(auto c:sections[i]){RECT r{};GetWindowRect(c,&r);POINT pt{r.left,r.top};ScreenToClient(parent,&pt); // positions below are captured once, before first move
    if(!base_positions.count(c))base_positions[c]=pt;
    auto b=base_positions[c];SetWindowPos(c,nullptr,b.x,b.y+px(shift),0,0,SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE);ShowWindow(c,shown&&expanded[i]?SW_SHOW:SW_HIDE);}
@@ -78,16 +78,16 @@ public:
    if(idx>=0&&idx<5){
     // Four measured-reference lines with dedicated vertical padding.
     RECT profile=r;profile.right=profile.left+px(154);
-    dark_ui::profile_icon(dc,static_cast<int>((profile.left+profile.right)/2),static_cast<int>(r.top)+px(20),px(28),idx,dark_ui::blue,RGB(231,242,251));
-    profile.top=r.top+px(38);profile.bottom=r.top+px(57);dark_ui::label(dc,current,hotkeys_model::names[idx],profile,DT_CENTER|DT_TOP|DT_SINGLELINE,dark_ui::blue);
-    profile.top=r.top+px(58);profile.bottom=r.top+px(77);dark_ui::label(dc,current,L"Activo",profile,DT_CENTER|DT_TOP|DT_SINGLELINE,dark_ui::muted);
+    dark_ui::profile_icon(dc,static_cast<int>((profile.left+profile.right)/2),static_cast<int>(r.top)+px(24),px(28),idx,dark_ui::blue,RGB(231,242,251));
+    profile.top=r.top+px(43);profile.bottom=r.top+px(62);dark_ui::label(dc,current,hotkeys_model::names[idx],profile,DT_CENTER|DT_TOP|DT_SINGLELINE,dark_ui::blue);
+    profile.top=r.top+px(63);profile.bottom=r.top+px(82);dark_ui::label(dc,current,L"Activo",profile,DT_CENTER|DT_TOP|DT_SINGLELINE,dark_ui::muted);
     const auto power=hotkeys_model::power_card_text(observed->current,observed->hid_ac,observed->windows_ac);
-    RECT info{r.left+px(166),r.top+px(5),r.right-px(9),r.top+px(23)};
+    RECT info{r.left+px(166),r.top+px(10),r.right-px(10),r.top+px(28)};
     constexpr UINT flags=DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS;
     dark_ui::label(dc,current,power.source,info,flags,dark_ui::muted);
-    info.top=r.top+px(24);info.bottom=r.top+px(42);dark_ui::label(dc,current,(power.reference.cpu[0]||power.reference.gpu[0])?L"Límites medidos · no en vivo":L"Límites no verificados",info,flags,dark_ui::muted);
-    info.top=r.top+px(43);info.bottom=r.top+px(61);dark_ui::label(dc,current,power.reference.cpu[0]?power.reference.cpu.data():L"CPU: PL1/PL2 sin medir",info,flags,dark_ui::fg);
-    info.top=r.top+px(62);info.bottom=r.top+px(80);dark_ui::label(dc,current,power.reference.gpu[0]?power.reference.gpu.data():L"GPU: límite sin medir",info,flags,dark_ui::fg);
+    info.top=r.top+px(29);info.bottom=r.top+px(47);dark_ui::label(dc,current,(power.reference.cpu[0]||power.reference.gpu[0])?L"Límites medidos · no en vivo":L"Límites no verificados",info,flags,dark_ui::muted);
+    info.top=r.top+px(48);info.bottom=r.top+px(66);dark_ui::label(dc,current,power.reference.cpu[0]?power.reference.cpu.data():L"CPU: PL1/PL2 sin medir",info,flags,dark_ui::fg);
+    info.top=r.top+px(67);info.bottom=r.top+px(85);dark_ui::label(dc,current,power.reference.gpu[0]?power.reference.gpu.data():L"GPU: límite sin medir",info,flags,dark_ui::fg);
    }else dark_ui::label(dc,current,L"—",r,DT_CENTER|DT_VCENTER|DT_SINGLELINE,dark_ui::muted);
    return true;
   }
