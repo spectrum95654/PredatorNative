@@ -2,6 +2,8 @@
 [CmdletBinding()]
 param([string]$Exe = (Join-Path $PSScriptRoot 'PredatorSettings.exe'), [switch]$EnableResume)
 $ErrorActionPreference = 'Stop'
+$principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run this script as administrator, using the same Windows account that owns settings.ini.' }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
 if ([IO.Path]::GetFileName($Exe) -ne 'PredatorSettings.exe') { throw 'Select PredatorSettings.exe.' }
 $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
@@ -15,7 +17,7 @@ if ($EnableResume) {
 $xml = @"
 <Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>$sid</UserId><Delay>PT10S</Delay></LogonTrigger>$resume</Triggers>
-  <Principals><Principal id="User"><UserId>$sid</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
+  <Principals><Principal id="User"><UserId>$sid</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
   <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><AllowHardTerminate>true</AllowHardTerminate><StartWhenAvailable>false</StartWhenAvailable><Enabled>true</Enabled><ExecutionTimeLimit>PT2M</ExecutionTimeLimit></Settings>
   <Actions Context="User"><Exec><Command>$escaped</Command><Arguments>--restore</Arguments></Exec></Actions>
 </Task>

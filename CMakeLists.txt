@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(PredatorNative VERSION 0.5.14 LANGUAGES CXX)
+project(PredatorNative VERSION 0.5.15 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -114,3 +114,8 @@ target_link_libraries(predator_diag PRIVATE predator_profiles predator_buttons p
 add_executable(PredatorSettings WIN32 apps/PredatorSettings/main.cpp apps/PredatorSettings/settings_panel.cpp apps/PredatorRGB/rgb_preferences.cpp)
 target_include_directories(PredatorSettings PRIVATE apps/PredatorRGB)
 target_link_libraries(PredatorSettings PRIVATE predator_lighting predator_keyboard predator_config predator_mux predator_battery predator_usb predator_display predator_platform predator_wmi user32 gdi32 shell32 comdlg32 comctl32 dwmapi)
+
+# Require elevation for the Acer WMI configuration interface.
+if(MSVC)
+  target_link_options(PredatorSettings PRIVATE "/MANIFESTUAC:level='requireAdministrator' uiAccess='false'")
+endif()

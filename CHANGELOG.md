@@ -1,3 +1,11 @@
+# v0.5.15 — Tema oscuro nativo y permisos WMI
+
+- GDI y controles Win32: pestañas oscuras, contorno azul, selectores y campos redondeados, barras finas e interruptores azules; efectos dinámicos usan el ancho disponible.
+- Manifest de administrador para PredatorSettings; tarea RGB con HighestAvailable, registrar nuevamente con la misma cuenta.
+- Identificación explícita de acceso denegado y configuración de seguridad del enumerador WMI.
+- Lecturas iniciales de Sistema tras el temporizador, incluso si Sistema aún no está visible. No hay sondeo periódico.
+- Sin cambios en los comandos de hardware ni en la persistencia RGB al cerrar.
+
 # v0.5.14 — Persistencia RGB al cerrar
 
 - Carga inicial del INI; aplicación automática al hardware y cambios exitosos en RAM. Guardado atómico único al cierre normal si existen diferencias RGB efectivas, sin respaldo permanente.

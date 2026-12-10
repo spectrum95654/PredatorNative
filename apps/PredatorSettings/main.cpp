@@ -18,6 +18,7 @@
 #include "rgb_preferences.hpp"
 #include "rgb_queue.hpp"
 #include "settings_panel.hpp"
+#include "dark_ui.hpp"
 #include "predator/lighting.hpp"
 #include "predator/keyboard.hpp"
 #include "predator/platform.hpp"
@@ -34,7 +35,7 @@ struct Ui {
  Row keyboard{}; std::array<Row,2> aux{};
  std::array<HWND,4> zone_enabled{},zone_color{},zone_picker{};
  std::array<LedColor,6> committed_colors{};
- HWND timer{},timer_status{},system_button{},system_title{},direction_label{},zone_label{},devices{},color_hint{},aux_color_label{},brightness_label{},speed_label{};
+ HWND rgb_divider{},effect_label{},timer{},timer_status{},system_button{},system_title{},direction_label{},zone_label{},devices{},color_hint{},aux_color_label{},brightness_label{},speed_label{};
  std::vector<HWND> rgb_controls; bool hardware_page=false,collect_rgb_controls=false;
  int page=0; bool ready=false,updating=false,close_pending=false;
  rgb::EditQueue edits; unsigned failed_rgb=0;
@@ -53,7 +54,7 @@ void log_result(const std::filesystem::path& p,const std::string& message,const 
 void apply_lights(const HardwarePreferences& p){auto c=rgb::canonical_rgb(p);if(c.lights.empty())return;ComSession com;set_lights(c.lights);}
 int restore(const std::filesystem::path& file){try{OperationLock lock;if(!std::filesystem::exists(file))return 0;auto p=rgb::load_rgb_preferences(file);apply_lights(p);log_result(file,"RGB: OK (no color readback)");return 0;}catch(const std::exception& e){log_result(file,std::string("RGB ERROR (may be partial): ")+e.what());return 2;}catch(...){log_result(file,"ERROR: unknown failure");return 2;}}
 int px(int n){return MulDiv(n,ui.dpi,96);}
-HWND control(HWND parent,const wchar_t* cls,const wchar_t* text,DWORD style,int x,int y,int w,int h,int id=0,DWORD ex=0){auto hnd=CreateWindowExW(ex,cls,text,WS_CHILD|WS_VISIBLE|style,px(x),px(y),px(w),px(h),parent,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);if(!hnd)throw std::runtime_error("Cannot create control");SendMessageW(hnd,WM_SETFONT,reinterpret_cast<WPARAM>(ui.font),TRUE);if(ui.collect_rgb_controls)ui.rgb_controls.push_back(hnd);return hnd;}
+HWND control(HWND parent,const wchar_t* cls,const wchar_t* text,DWORD style,int x,int y,int w,int h,int id=0,DWORD ex=0){auto hnd=CreateWindowExW(ex,cls,text,WS_CHILD|WS_VISIBLE|dark_ui::style_for(cls,style),px(x),px(y),px(w),px(h),parent,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);if(!hnd)throw std::runtime_error("Cannot create control");SendMessageW(hnd,WM_SETFONT,reinterpret_cast<WPARAM>(ui.font),TRUE);dark_ui::attach(hnd,cls,style);if(ui.collect_rgb_controls)ui.rgb_controls.push_back(hnd);return hnd;}
 void add(HWND c,const wchar_t* s){SendMessageW(c,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(s));}
 void select(HWND c,int n){SendMessageW(c,CB_SETCURSEL,n,0);}
 int selected(HWND c){return static_cast<int>(SendMessageW(c,CB_GETCURSEL,0,0));}
@@ -86,7 +87,10 @@ void page_display(){
  auto show_row=[](Row& r,bool show){for(auto h:{r.enabled,r.effect,r.brightness,r.speed,r.brightness_value,r.speed_value})visible(h,show);visible(r.direction,show&&selected(r.effect)==4);visible(r.color,show&&(&r!=&ui.keyboard)&&selected(r.effect)==0);visible(r.picker,show&&(&r!=&ui.keyboard)&&selected(r.effect)==0);};
  show_row(ui.keyboard,ui.page==0);for(int i=0;i<2;++i)show_row(ui.aux[i],ui.page==i+1);
  auto& r=current_row();bool stat=selected(r.effect)==0;bool zones=ui.page==0&&stat;
- visible(ui.direction_label,selected(r.effect)==4);visible(ui.zone_label,zones);visible(ui.aux_color_label,ui.page!=0&&stat);visible(ui.color_hint,!stat);
+ visible(ui.direction_label,selected(r.effect)==4);visible(ui.zone_label,zones);visible(ui.aux_color_label,ui.page!=0&&stat);visible(ui.color_hint,false);visible(ui.rgb_divider,stat);
+ auto move=[&](HWND c,int x,int y,int w,int ht){if(c)SetWindowPos(c,nullptr,px(x),px(y),px(w),px(ht),SWP_NOZORDER|SWP_NOACTIVATE);};
+ const int width=stat?244:488;move(r.effect,16,157,width,250);move(r.speed,16,211,width-56,33);move(r.speed_value,16+width-48,211,48,24);move(r.brightness,16,266,width-56,28);move(r.brightness_value,16+width-48,266,48,24);move(r.direction,16,317,width,110);
+ SetWindowTextW(ui.speed_label,ui.page==0?L"Velocidad (1–9)":L"Velocidad (1–5)");
  for(size_t i=0;i<4;++i){visible(ui.zone_enabled[i],zones);visible(ui.zone_color[i],zones);visible(ui.zone_picker[i],zones);}
  InvalidateRect(GetParent(ui.devices),nullptr,TRUE);
 }
@@ -170,7 +174,7 @@ void make_row(HWND h,Row& r,const wchar_t* name,int id,bool keyboard){
  r.enabled=control(h,L"BUTTON",name,BS_AUTOCHECKBOX|WS_TABSTOP,16,115,244,24,id+10);
  r.effect=control(h,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP|WS_VSCROLL,16,157,244,250,id);
  for(size_t j=0;j<(keyboard?9u:4u);++j)add(r.effect,effect_names[j]);
- r.speed=control(h,TRACKBAR_CLASSW,L"",TBS_AUTOTICKS|WS_TABSTOP,16,211,194,33,400+id);
+ r.speed=control(h,TRACKBAR_CLASSW,L"",TBS_NOTICKS|WS_TABSTOP,16,211,194,33,400+id);
  slider_range(r.speed,1,rgb::speed_max(keyboard?LedTarget::Keyboard:LedTarget::Button));
  r.speed_value=control(h,L"EDIT",L"",ES_NUMBER|ES_CENTER|ES_AUTOHSCROLL|WS_TABSTOP,214,211,46,24,0,WS_EX_CLIENTEDGE);
  SendMessageW(r.speed_value,EM_SETLIMITTEXT,3,0);
@@ -184,12 +188,11 @@ void make_row(HWND h,Row& r,const wchar_t* name,int id,bool keyboard){
 
 }
 void draw_color(const DRAWITEMSTRUCT& d,HWND edit){
- auto dc=d.hDC;int dc_state=SaveDC(dc);RECT rc=d.rcItem;FillRect(dc,&rc,GetSysColorBrush(COLOR_BTNFACE));
- DrawEdge(dc,&rc,(d.itemState&ODS_SELECTED)?EDGE_SUNKEN:EDGE_RAISED,BF_RECT);
+ auto dc=d.hDC;int dc_state=SaveDC(dc);RECT rc=d.rcItem;FillRect(dc,&rc,dark_ui::brush());dark_ui::rounded(dc,rc,px(10),dark_ui::field,dark_ui::line);
  const int index=color_index(edit);LedColor c=index>=0?ui.committed_colors[index]:LedColor{255,255,255};
  RECT sw=rc;InflateRect(&sw,-px(5),-px(5));sw.right=sw.left+px(19);
- SetDCBrushColor(dc,RGB(c.r,c.g,c.b));FillRect(dc,&sw,reinterpret_cast<HBRUSH>(GetStockObject(DC_BRUSH)));FrameRect(dc,&sw,GetSysColorBrush(COLOR_3DSHADOW));
- rc.left=sw.right+px(4);SetBkMode(dc,TRANSPARENT);SetTextColor(dc,GetSysColor((d.itemState&ODS_DISABLED)?COLOR_GRAYTEXT:COLOR_BTNTEXT));auto old=SelectObject(dc,ui.font);DrawTextW(dc,L"Elegir",-1,&rc,DT_CENTER|DT_VCENTER|DT_SINGLELINE);SelectObject(dc,old);if(d.itemState&ODS_FOCUS)DrawFocusRect(dc,&d.rcItem);if(dc_state)RestoreDC(dc,dc_state);
+ SetDCBrushColor(dc,RGB(c.r,c.g,c.b));FillRect(dc,&sw,reinterpret_cast<HBRUSH>(GetStockObject(DC_BRUSH)));FrameRect(dc,&sw,dark_ui::field_brush());
+ rc.left=sw.right+px(4);SetBkMode(dc,TRANSPARENT);SetTextColor(dc,((d.itemState&ODS_DISABLED)?dark_ui::disabled:dark_ui::fg));auto old=SelectObject(dc,ui.font);DrawTextW(dc,L"Elegir",-1,&rc,DT_CENTER|DT_VCENTER|DT_SINGLELINE);SelectObject(dc,old);if(d.itemState&ODS_FOCUS)DrawFocusRect(dc,&d.rcItem);if(dc_state)RestoreDC(dc,dc_state);
 }
 void timer_display(){
  if(!ui.hardware_page){visible(ui.timer,false);visible(ui.timer_status,false);return;}
@@ -235,31 +238,31 @@ void finish_work(HWND h){
  if(ui.close_pending){finish_close(h);}else {sync_settings();arm_rgb(h);}
 }
 void draw_timer(const DRAWITEMSTRUCT& d){
- auto dc=d.hDC;int dc_state=SaveDC(dc);auto rc=d.rcItem;FillRect(dc,&rc,GetSysColorBrush(COLOR_WINDOW));
+ auto dc=d.hDC;int dc_state=SaveDC(dc);auto rc=d.rcItem;FillRect(dc,&rc,dark_ui::brush());
  const auto value=rgb::timer_switch_value(ui.timer_state,ui.work==Ui::Work::TimerRead||ui.work==Ui::Work::TimerWrite);
  if(!value){if(dc_state)RestoreDC(dc,dc_state);return;}
  bool on=*value;bool disabled=(d.itemState&ODS_DISABLED)!=0;
- COLORREF bg=on&&!disabled&&ui.timer_state?GetSysColor(COLOR_HIGHLIGHT):GetSysColor(COLOR_3DSHADOW);
+ COLORREF bg=on&&!disabled&&ui.timer_state?dark_ui::blue:dark_ui::line;
  SetDCBrushColor(dc,bg);auto old=SelectObject(dc,GetStockObject(DC_BRUSH));auto pen=SelectObject(dc,GetStockObject(NULL_PEN));
  int x=rc.left+px(4),y=rc.top+px(5),w=px(36),ht=px(20);
- RoundRect(dc,x,y,x+w,y+ht,ht,ht);SetDCBrushColor(dc,GetSysColor(COLOR_WINDOW));int k=on?x+w-px(16):x+px(4);Ellipse(dc,k,y+px(4),k+px(12),y+px(16));SelectObject(dc,old);SelectObject(dc,pen);
- SetBkMode(dc,TRANSPARENT);SetTextColor(dc,GetSysColor(disabled?COLOR_GRAYTEXT:COLOR_WINDOWTEXT));auto f=SelectObject(dc,ui.font);wchar_t label[64]{};GetWindowTextW(d.hwndItem,label,64);rc.left+=px(46);DrawTextW(dc,label,-1,&rc,DT_LEFT|DT_VCENTER|DT_SINGLELINE);SelectObject(dc,f);if(d.itemState&ODS_FOCUS)DrawFocusRect(dc,&d.rcItem);if(dc_state)RestoreDC(dc,dc_state);
+ RoundRect(dc,x,y,x+w,y+ht,ht,ht);SetDCBrushColor(dc,dark_ui::white);int k=on?x+w-px(16):x+px(4);Ellipse(dc,k,y+px(4),k+px(12),y+px(16));SelectObject(dc,old);SelectObject(dc,pen);
+ SetBkMode(dc,TRANSPARENT);SetTextColor(dc,(disabled?dark_ui::disabled:dark_ui::fg));auto f=SelectObject(dc,ui.font);wchar_t label[64]{};GetWindowTextW(d.hwndItem,label,64);rc.left+=px(46);DrawTextW(dc,label,-1,&rc,DT_LEFT|DT_VCENTER|DT_SINGLELINE);SelectObject(dc,f);if(d.itemState&ODS_FOCUS)DrawFocusRect(dc,&d.rcItem);if(dc_state)RestoreDC(dc,dc_state);
 }
 void make_ui(HWND h){
  ui.font=CreateFontW(-px(12),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
  ui.heading=CreateFontW(-px(16),0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
  if(!ui.font||!ui.heading)throw std::runtime_error("Cannot create font");
- title_font(control(h,L"STATIC",L"PredatorSettings V0.5.14 PHN16-73",0,16,10,382,24));
+ title_font(control(h,L"STATIC",L"PredatorSettings V0.5.15 PHN16-73",0,16,10,382,24));
  control(h,L"STATIC",L"By Abel Elias Ledo Amachi",0,16,36,382,18);
  ui.system_button=control(h,L"BUTTON",L"Sistema",BS_AUTOCHECKBOX|BS_PUSHLIKE|WS_TABSTOP,410,12,94,32,SYSTEM_PAGE);
  ui.system_title=control(h,L"STATIC",L"Configuración del sistema",0,16,76,380,24);visible(ui.system_title,false);
  control(h,L"STATIC",L"",SS_ETCHEDHORZ,16,61,488,2);
- ui.devices=control(h,WC_TABCONTROLW,L"",WS_TABSTOP|WS_CLIPSIBLINGS,16,69,488,34,DEVICES);
+ ui.devices=control(h,WC_TABCONTROLW,L"",WS_TABSTOP|WS_CLIPSIBLINGS|TCS_FIXEDWIDTH,16,69,488,34,DEVICES);
  for(auto n:{L"Teclado",L"Botón de perfiles",L"Logotipo exterior"}){TCITEMW item{};item.mask=TCIF_TEXT;item.pszText=const_cast<wchar_t*>(n);if(TabCtrl_InsertItem(ui.devices,TabCtrl_GetItemCount(ui.devices),&item)==-1)throw std::runtime_error("Cannot create device tab");}
- TabCtrl_SetCurSel(ui.devices,0);
+ TabCtrl_SetCurSel(ui.devices,0);TabCtrl_SetItemSize(ui.devices,px(159),px(30));
  ui.collect_rgb_controls=true;
- control(h,L"STATIC",L"",SS_ETCHEDVERT,272,115,2,226);
- control(h,L"STATIC",L"Efecto",0,16,138,244,18);
+ ui.rgb_divider=control(h,L"STATIC",L"",SS_ETCHEDVERT,272,115,2,226);
+ ui.effect_label=control(h,L"STATIC",L"Efecto",0,16,138,244,18);
  ui.speed_label=control(h,L"STATIC",L"Velocidad",0,16,191,244,18);
  ui.brightness_label=control(h,L"STATIC",L"Brillo (%)",0,16,246,244,18);
  ui.direction_label=control(h,L"STATIC",L"Dirección",0,16,297,244,18);
@@ -300,13 +303,13 @@ void show_page(HWND h,bool system,int page){
  timer_display();
 }
 LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{switch(msg){
- case WM_CTLCOLORSTATIC:{auto dc=reinterpret_cast<HDC>(w);SetBkMode(dc,TRANSPARENT);SetTextColor(dc,GetSysColor(IsWindowEnabled(reinterpret_cast<HWND>(l))?COLOR_WINDOWTEXT:COLOR_GRAYTEXT));return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_WINDOW));}
+ case WM_CTLCOLORSTATIC:case WM_CTLCOLOREDIT:case WM_CTLCOLORLISTBOX:case WM_CTLCOLORBTN:return dark_ui::colors(msg,w,l);
  case WM_CREATE:make_ui(h);return 0;
  case settings_panel::work_started_message:KillTimer(h,RGB_DEBOUNCE);timer_display();return 0;
  case WM_TIMER:if(w==RGB_DEBOUNCE){flush_rgb(h);return 0;}break;
  case WM_NOTIFY:{if(!ui.ready||ui.updating||ui.close_pending)break;auto header=reinterpret_cast<NMHDR*>(l);if(header&&header->hwndFrom==ui.devices&&header->code==TCN_SELCHANGE){int page=TabCtrl_GetCurSel(ui.devices);if(page>=0&&page<3)show_page(h,false,page);return 0;}break;}
  case WM_HSCROLL:{auto slider=reinterpret_cast<HWND>(l);int page=slider_page(slider);if(ui.ready&&!ui.updating&&!ui.close_pending&&page>=0&&IsWindowEnabled(slider)){auto& r=page==0?ui.keyboard:ui.aux[page-1];bool speed=slider==r.speed;auto& last=speed?r.last_speed:r.last_brightness;int next=slider_pos(slider);if(next!=last){last=next;set_num(speed?r.speed_value:r.brightness_value,static_cast<unsigned>(next));queue_rgb(h,page);}}return 0;}
- case WM_DRAWITEM:{auto& d=*reinterpret_cast<DRAWITEMSTRUCT*>(l);int id=static_cast<int>(d.CtlID);if(id==TIMER_SWITCH){draw_timer(d);return TRUE;}if(id>=PICK_ZONE&&id<PICK_ZONE+4){draw_color(d,ui.zone_color[id-PICK_ZONE]);return TRUE;}if(id>=PICK_AUX&&id<PICK_AUX+2){draw_color(d,ui.aux[id-PICK_AUX].color);return TRUE;}break;}
+ case WM_DRAWITEM:{auto& d=*reinterpret_cast<DRAWITEMSTRUCT*>(l);if(d.CtlType==ODT_COMBOBOX){dark_ui::draw_combo_item(d);return TRUE;}int id=static_cast<int>(d.CtlID);if(id==TIMER_SWITCH){draw_timer(d);return TRUE;}if(id>=PICK_ZONE&&id<PICK_ZONE+4){draw_color(d,ui.zone_color[id-PICK_ZONE]);return TRUE;}if(id>=PICK_AUX&&id<PICK_AUX+2){draw_color(d,ui.aux[id-PICK_AUX].color);return TRUE;}break;}
  case WM_CLOSE:if(ui.close_pending)return 0;commit_number(h,GetFocus());commit_color(h,GetFocus(),true);ui.close_pending=true;settings_panel::begin_close();KillTimer(h,RGB_DEBOUNCE);EnableWindow(h,FALSE);finish_close(h);return 0;
  case WM_COMMAND:{int id=LOWORD(w);auto code=HIWORD(w);auto source=reinterpret_cast<HWND>(l);
   if(!ui.ready||ui.updating||ui.close_pending)return 0;
@@ -323,7 +326,9 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{switch(msg){
   if(id==TIMER_SWITCH&&code==BN_CLICKED&&source==ui.timer&&ui.hardware_page&&!ui.busy()){if(auto requested=rgb::timer_switch_request(ui.timer_state,false))start_timer(h,requested);return 0;}break;}
  case WM_DESTROY:ui.ready=false;ui.close_pending=true;KillTimer(h,RGB_DEBOUNCE);if(ui.worker.joinable())ui.worker.join();settings_panel::join();PostQuitMessage(0);return 0;
  }}catch(const std::exception& e){log_result(ui.file,std::string("ERROR: ")+e.what(),L"last_apply.log");if(msg==WM_CREATE)return -1;if(ui.close_pending){ui.close_pending=false;settings_panel::cancel_close();EnableWindow(h,TRUE);timer_display();sync_settings();}SetWindowTextW(h,L"PredatorSettings — operación sin guardar");return 0;}return DefWindowProcW(h,msg,w,l);}
-int gui(HINSTANCE inst){Handle gate{CreateMutexW(nullptr,FALSE,L"Local\\PredatorSettings_GUI_PHN16_73")};if(!gate.h)throw std::runtime_error("Cannot create instance gate");if(GetLastError()==ERROR_ALREADY_EXISTS)return 0;ui.dpi=static_cast<int>(GetDpiForSystem());WNDCLASSW wc{};wc.lpfnWndProc=proc;wc.hInstance=inst;wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);wc.lpszClassName=L"PredatorSettings.Native";if(!RegisterClassW(&wc))throw std::runtime_error("RegisterClass failed");RECT rect{0,0,px(520),px(406)};DWORD style=WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX;AdjustWindowRectEx(&rect,style,FALSE,0);HWND h=CreateWindowExW(0,wc.lpszClassName,L"PredatorSettings",style,CW_USEDEFAULT,CW_USEDEFAULT,rect.right-rect.left,rect.bottom-rect.top,nullptr,nullptr,inst,nullptr);if(!h){if(ui.font)DeleteObject(ui.font);if(ui.heading)DeleteObject(ui.heading);return 2;}
+int gui(HINSTANCE inst){Handle gate{CreateMutexW(nullptr,FALSE,L"Local\\PredatorSettings_GUI_PHN16_73")};if(!gate.h)throw std::runtime_error("Cannot create instance gate");if(GetLastError()==ERROR_ALREADY_EXISTS)return 0;ui.dpi=static_cast<int>(GetDpiForSystem());WNDCLASSW wc{};wc.lpfnWndProc=proc;wc.hInstance=inst;wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.hbrBackground=dark_ui::brush();wc.lpszClassName=L"PredatorSettings.Native";if(!RegisterClassW(&wc))throw std::runtime_error("RegisterClass failed");RECT rect{0,0,px(520),px(406)};DWORD style=WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX;AdjustWindowRectEx(&rect,style,FALSE,0);HWND h=CreateWindowExW(0,wc.lpszClassName,L"PredatorSettings",style,CW_USEDEFAULT,CW_USEDEFAULT,rect.right-rect.left,rect.bottom-rect.top,nullptr,nullptr,inst,nullptr);if(!h){if(ui.font)DeleteObject(ui.font);if(ui.heading)DeleteObject(ui.heading);return 2;}
+ const BOOL dark=TRUE; (void)DwmSetWindowAttribute(h,20,&dark,sizeof(dark));
+ const COLORREF caption=dark_ui::field,caption_text=dark_ui::fg; (void)DwmSetWindowAttribute(h,35,&caption,sizeof(caption)); (void)DwmSetWindowAttribute(h,36,&caption_text,sizeof(caption_text));
  const DWM_WINDOW_CORNER_PREFERENCE corner=DWMWCP_ROUND;
  (void)DwmSetWindowAttribute(h,DWMWA_WINDOW_CORNER_PREFERENCE,&corner,sizeof(corner));
  ShowWindow(h,SW_SHOW);MSG m{};int exit_code=0;
