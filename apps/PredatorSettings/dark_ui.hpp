@@ -1,13 +1,13 @@
 #pragma once
 // Native controls retain their keyboard/mouse handling. Only presentation is
-// replaced; no timers, external renderer, or undocumented dark-mode APIs.
+// replaced; no timers, external renderer, or undocumented theme APIs.
 #include <windows.h>
 #include <commctrl.h>
 #include <windowsx.h>
 #include <algorithm>
 #include <string>
 namespace dark_ui {
-inline constexpr COLORREF bg=RGB(28,28,28), field=RGB(37,37,37), tab=RGB(8,8,8), line=RGB(66,66,66), fg=RGB(240,240,240), muted=RGB(165,165,165), disabled=RGB(118,118,118), blue=RGB(42,111,236), outline=RGB(77,144,213), white=RGB(255,255,255);
+inline constexpr COLORREF bg=RGB(255,255,255), field=RGB(255,255,255), tab=RGB(243,243,243), line=RGB(218,218,218), fg=RGB(35,35,35), muted=RGB(105,105,105), disabled=RGB(170,170,170), blue=RGB(0,120,215), outline=RGB(0,120,215), white=RGB(255,255,255);
 inline int scale(HWND h,int n){return MulDiv(n,static_cast<int>(GetDpiForWindow(h)),96);}
 inline HBRUSH brush(){static HBRUSH b=CreateSolidBrush(bg);return b;}
 inline HBRUSH field_brush(){static HBRUSH b=CreateSolidBrush(field);return b;}
@@ -16,8 +16,8 @@ inline void rounded(HDC dc,RECT r,int radius,COLORREF color,COLORREF border){int
 inline void label(HDC dc,HWND h,const wchar_t* str,RECT r,UINT flags,COLORREF c=fg){int s=SaveDC(dc);SetBkMode(dc,TRANSPARENT);SetTextColor(dc,c);if(auto f=SendMessageW(h,WM_GETFONT,0,0))SelectObject(dc,reinterpret_cast<HFONT>(f));DrawTextW(dc,str,-1,&r,flags|DT_NOPREFIX);RestoreDC(dc,s);}
 inline void dot(HDC dc,RECT r,COLORREF color,COLORREF border){int s=SaveDC(dc);SelectObject(dc,GetStockObject(DC_BRUSH));SelectObject(dc,GetStockObject(DC_PEN));SetDCBrushColor(dc,color);SetDCPenColor(dc,border);Ellipse(dc,r.left,r.top,r.right,r.bottom);RestoreDC(dc,s);}
 inline LRESULT colors(UINT msg,WPARAM w,LPARAM l){auto dc=reinterpret_cast<HDC>(w);auto h=reinterpret_cast<HWND>(l);bool edit=msg==WM_CTLCOLOREDIT||msg==WM_CTLCOLORLISTBOX; wchar_t cls[32]{};GetClassNameW(h,cls,32);if(lstrcmpiW(cls,L"Edit")==0)edit=true;SetTextColor(dc,IsWindowEnabled(h)?fg:disabled);SetBkColor(dc,edit?field:bg);SetBkMode(dc,edit?OPAQUE:TRANSPARENT);return reinterpret_cast<LRESULT>(edit?field_brush():brush());}
-enum Kind:UINT_PTR {Combo=1, Slider, Tabs, Check, Header, Divider, Edit};
-inline void draw_combo_item(const DRAWITEMSTRUCT& d){auto dc=d.hDC;auto r=d.rcItem;const bool sel=(d.itemState&ODS_SELECTED)!=0;fill(dc,r,sel?RGB(48,75,109):field);wchar_t s[256]{};if(d.itemID!=static_cast<UINT>(-1)&&SendMessageW(d.hwndItem,CB_GETLBTEXTLEN,d.itemID,0)<256)SendMessageW(d.hwndItem,CB_GETLBTEXT,d.itemID,reinterpret_cast<LPARAM>(s));r.left+=scale(d.hwndItem,9);label(dc,d.hwndItem,s,r,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS,(d.itemState&ODS_DISABLED)?disabled:fg);}
+enum Kind:UINT_PTR {Combo=1, Slider, Tabs, Divider, Edit};
+inline void draw_combo_item(const DRAWITEMSTRUCT& d){auto dc=d.hDC;auto r=d.rcItem;const bool sel=(d.itemState&ODS_SELECTED)!=0;fill(dc,r,sel?RGB(225,239,252):field);wchar_t s[256]{};if(d.itemID!=static_cast<UINT>(-1)&&SendMessageW(d.hwndItem,CB_GETLBTEXTLEN,d.itemID,0)<256)SendMessageW(d.hwndItem,CB_GETLBTEXT,d.itemID,reinterpret_cast<LPARAM>(s));r.left+=scale(d.hwndItem,9);label(dc,d.hwndItem,s,r,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS,(d.itemState&ODS_DISABLED)?disabled:fg);}
 inline LRESULT CALLBACK paint(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR kind,DWORD_PTR){
  if(m==WM_NCDESTROY){RemoveWindowSubclass(h,paint,kind);return DefSubclassProc(h,m,w,l);}
  if(kind==Edit){ // native text editing, with a thin rounded nonclient border
@@ -28,10 +28,8 @@ inline LRESULT CALLBACK paint(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR kind,DWOR
  if(m==WM_ERASEBKGND)return 1;
  if(m==WM_PAINT){PAINTSTRUCT ps{};auto dc=BeginPaint(h,&ps);RECT r{};GetClientRect(h,&r);fill(dc,r,bg);const bool enabled=IsWindowEnabled(h)!=FALSE;const auto ink=enabled?fg:disabled;const int p=scale(h,1);wchar_t s[256]{};GetWindowTextW(h,s,256);
   if(kind==Combo){rounded(dc,r,scale(h,22),field,GetFocus()==h?outline:line);int idx=static_cast<int>(SendMessageW(h,CB_GETCURSEL,0,0));if(idx>=0&&SendMessageW(h,CB_GETLBTEXTLEN,idx,0)<256)SendMessageW(h,CB_GETLBTEXT,idx,reinterpret_cast<LPARAM>(s));RECT tr=r;tr.left+=scale(h,10);tr.right-=scale(h,24);label(dc,h,s,tr,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS,ink);int x=r.right-scale(h,14),y=(r.top+r.bottom)/2;auto old=SelectObject(dc,GetStockObject(DC_PEN));SetDCPenColor(dc,ink);MoveToEx(dc,x-scale(h,4),y-scale(h,2),nullptr);LineTo(dc,x,y+scale(h,2));LineTo(dc,x+scale(h,5),y-scale(h,3));SelectObject(dc,old);}
-  else if(kind==Slider){RECT thumb{},channel{};SendMessageW(h,TBM_GETTHUMBRECT,0,reinterpret_cast<LPARAM>(&thumb));SendMessageW(h,TBM_GETCHANNELRECT,0,reinterpret_cast<LPARAM>(&channel));int x=(thumb.left+thumb.right)/2,y=(thumb.top+thumb.bottom)/2;int left=channel.left,right=channel.right;RECT bar{left,y-scale(h,2),right,y+scale(h,2)};rounded(dc,bar,scale(h,4),line,line);bar.right=(std::max)(left,(std::min)(right,x));if(bar.right>bar.left)rounded(dc,bar,scale(h,4),enabled?fg:disabled,enabled?fg:disabled);int rad=scale(h,8);dot(dc,{x-rad,y-rad,x+rad,y+rad},tab,GetFocus()==h?outline:line);}
-  else if(kind==Tabs){int cur=TabCtrl_GetCurSel(h);for(int i=0;i<TabCtrl_GetItemCount(h);++i){RECT t{};if(!TabCtrl_GetItemRect(h,i,&t))continue;InflateRect(&t,-p,-p);TCITEMW item{};item.mask=TCIF_TEXT;item.pszText=s;item.cchTextMax=256;TabCtrl_GetItem(h,i,&item);rounded(dc,t,scale(h,9),i==cur?field:tab,i==cur?outline:line);label(dc,h,s,t,DT_CENTER|DT_VCENTER|DT_SINGLELINE,ink);}}
-  else if(kind==Header){bool on=SendMessageW(h,BM_GETCHECK,0,0)==BST_CHECKED;rounded(dc,r,scale(h,9),on?field:tab,on||GetFocus()==h?outline:line);label(dc,h,s,r,DT_CENTER|DT_VCENTER|DT_SINGLELINE,ink);}
-  else if(kind==Check){bool on=SendMessageW(h,BM_GETCHECK,0,0)==BST_CHECKED;int y=(r.bottom-r.top-scale(h,14))/2;RECT b{r.left+scale(h,2),y,r.left+scale(h,16),y+scale(h,14)};rounded(dc,b,scale(h,4),on&&enabled?blue:field,on&&enabled?blue:line);if(on)label(dc,h,L"✓",b,DT_CENTER|DT_VCENTER|DT_SINGLELINE,white);r.left+=scale(h,22);label(dc,h,s,r,DT_LEFT|DT_VCENTER|DT_SINGLELINE,ink);if(GetFocus()==h)DrawFocusRect(dc,&r);}
+  else if(kind==Slider){RECT thumb{},channel{};SendMessageW(h,TBM_GETTHUMBRECT,0,reinterpret_cast<LPARAM>(&thumb));SendMessageW(h,TBM_GETCHANNELRECT,0,reinterpret_cast<LPARAM>(&channel));int x=(thumb.left+thumb.right)/2,y=(thumb.top+thumb.bottom)/2;int left=channel.left,right=channel.right;RECT bar{left,y-scale(h,2),right,y+scale(h,2)};rounded(dc,bar,scale(h,4),line,line);bar.right=(std::max)(left,(std::min)(right,x));if(bar.right>bar.left)rounded(dc,bar,scale(h,4),enabled?RGB(225,225,225):RGB(245,245,245),enabled?RGB(225,225,225):RGB(245,245,245));int rad=scale(h,8);dot(dc,{x-rad,y-rad,x+rad,y+rad},white,GetFocus()==h?outline:line);}
+  else if(kind==Tabs){int cur=TabCtrl_GetCurSel(h);for(int i=0;i<TabCtrl_GetItemCount(h);++i){RECT t{};if(!TabCtrl_GetItemRect(h,i,&t))continue;InflateRect(&t,-p,-p);TCITEMW item{};item.mask=TCIF_TEXT;item.pszText=s;item.cchTextMax=256;TabCtrl_GetItem(h,i,&item);rounded(dc,t,scale(h,9),tab,i==cur?outline:line);label(dc,h,s,t,DT_CENTER|DT_VCENTER|DT_SINGLELINE,ink);}}
   else if(kind==Divider){fill(dc,r,line);}
   EndPaint(h,&ps);return 0;
  }
@@ -40,5 +38,5 @@ inline LRESULT CALLBACK paint(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR kind,DWOR
  return result;
 }
 inline DWORD style_for(const wchar_t* cls,DWORD style){if(lstrcmpiW(cls,L"ComboBox")==0)return style|CBS_OWNERDRAWFIXED|CBS_HASSTRINGS;return style;}
-inline void attach(HWND h,const wchar_t* cls,DWORD style){UINT_PTR k=0;if(lstrcmpiW(cls,L"ComboBox")==0){k=Combo;SendMessageW(h,CB_SETITEMHEIGHT,-1,scale(h,25));SendMessageW(h,CB_SETITEMHEIGHT,0,scale(h,26));}else if(lstrcmpiW(cls,TRACKBAR_CLASSW)==0)k=Slider;else if(lstrcmpiW(cls,WC_TABCONTROLW)==0)k=Tabs;else if(lstrcmpiW(cls,L"Button")==0&&(style&BS_TYPEMASK)==BS_AUTOCHECKBOX)k=(style&BS_PUSHLIKE)?Header:Check;else if(lstrcmpiW(cls,L"Static")==0&&((style&SS_TYPEMASK)==SS_ETCHEDHORZ||(style&SS_TYPEMASK)==SS_ETCHEDVERT))k=Divider;else if(lstrcmpiW(cls,L"Edit")==0&&!(style&ES_MULTILINE))k=Edit;if(k){SetWindowSubclass(h,paint,k,0);if(k==Edit){SetWindowLongPtrW(h,GWL_EXSTYLE,GetWindowLongPtrW(h,GWL_EXSTYLE)&~WS_EX_CLIENTEDGE);SetWindowPos(h,nullptr,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_FRAMECHANGED);}}}
+inline void attach(HWND h,const wchar_t* cls,DWORD style){UINT_PTR k=0;if(lstrcmpiW(cls,L"ComboBox")==0){k=Combo;SendMessageW(h,CB_SETITEMHEIGHT,-1,scale(h,25));SendMessageW(h,CB_SETITEMHEIGHT,0,scale(h,26));}else if(lstrcmpiW(cls,TRACKBAR_CLASSW)==0)k=Slider;else if(lstrcmpiW(cls,WC_TABCONTROLW)==0)k=Tabs;else if(lstrcmpiW(cls,L"Static")==0&&((style&SS_TYPEMASK)==SS_ETCHEDHORZ||(style&SS_TYPEMASK)==SS_ETCHEDVERT))k=Divider;else if(lstrcmpiW(cls,L"Edit")==0&&!(style&ES_MULTILINE))k=Edit;if(k){SetWindowSubclass(h,paint,k,0);if(k==Edit){SetWindowLongPtrW(h,GWL_EXSTYLE,GetWindowLongPtrW(h,GWL_EXSTYLE)&~WS_EX_CLIENTEDGE);SetWindowPos(h,nullptr,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_FRAMECHANGED);}}}
 }

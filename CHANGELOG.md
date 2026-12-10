@@ -1,3 +1,11 @@
+# v0.5.16 — Interfaz clara unificada sin logs
+
+- Cuatro pestañas Win32: Teclado, Botón de perfiles, Logotipo exterior y Sistema. GDI claro, selectores y deslizadores a ancho completo; cuatro colores en una fila.
+- Eliminadas casillas de dispositivo y zona; cada edición aplica el dispositivo completo, sin modificar preferencias de dispositivos no editados. Brillo cero o negro para apagar.
+- Sistema muestra únicamente selectores, switches y salud; conserva estado confirmado durante escrituras, oculta estados desconocidos y no presenta textos de progreso ni diagnóstico.
+- Eliminados todos los archivos de registro y trazas de PredatorSettings, incluido --restore. No se borran archivos de versiones anteriores. Se mantiene settings.ini con guardado atómico al cierre.
+- Sin cambios en protocolos, elevación, tarea RGB ni requisitos de alimentación.
+
 # v0.5.15 — Tema oscuro nativo y permisos WMI
 
 - GDI y controles Win32: pestañas oscuras, contorno azul, selectores y campos redondeados, barras finas e interruptores azules; efectos dinámicos usan el ancho disponible.
