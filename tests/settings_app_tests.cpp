@@ -1,6 +1,7 @@
 #include "settings_model.hpp"
 #include "cooling_model.hpp"
 #include "predator/battery.hpp"
+#include "predator/sensors.hpp"
 #include <cmath>
 #include <stdexcept>
 #include <iostream>
@@ -18,6 +19,7 @@ int main(){
  check(cooling::valid({Mode::Manual,10,0,1,2,0xc1}));check(!cooling::valid({Mode::Manual,10,0,1,2,0xc3}));
  check(cooling::valid({Mode::Manual,0,0,-1,2,0xc3}));check(cooling::valid({Mode::Auto,0,0,-1,0,0x43}));check(!cooling::valid({Mode::Manual,0,0,-1,0,0x43}));check(!cooling::valid({Mode::Manual,0,0,-1,4,0x43}));check(cooling::panel_height(true)>cooling::panel_height(false));
  check(cooling::monitor(true,false,false));check(!cooling::monitor(false,false,false));check(!cooling::monitor(true,true,false));check(!cooling::monitor(true,false,true));
+ std::atomic<bool> sample{false};check(sensor_read_allowed());check(!sensor_read_allowed(&sample));sample.store(true);check(sensor_read_allowed(&sample));sample.store(false);check(!sensor_read_allowed(&sample));
  BatteryRefresh refresh;check(!refresh.take(true,true,false,false));
  refresh.request(false);check(!refresh.take(true,true,false,false));
  refresh.request(true);refresh.request(true);

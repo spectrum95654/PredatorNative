@@ -148,3 +148,7 @@ Tres módulos nativos con iconos GDI. Cooling lee el modo y las consignas al ent
 ## v0.5.28: PredatorCooling
 
 Paneles CPU/GPU independientes con temperatura y RPM destacadas y controles manuales de 0–100 %, paso 1. Se reconocen las combinaciones WMI 0x43 (CPU manual), 0xC1 (GPU manual) y 0xC3 (ambos manuales); los interruptores Automático son independientes. Ambos en automático se representa como modo Automático global (0x41). El estado y las consignas se consultan junto con los sensores únicamente en Cooling visible y no minimizado. El usuario confirmó 0 % en ambos manuales y 10 % en el modo mixto mediante PredatorSense y relectura WMI; las escrituras nuevas desde PredatorSettings y su comportamiento térmico siguen pendientes de ensayo físico. Las protecciones de escritura existentes y la independencia de perfiles/RGB se conservan.
+
+## v0.5.29: monitorización acotada
+
+Las lecturas de RPM y temperatura de PredatorCooling se inician únicamente con el módulo seleccionado y la ventana visible y no minimizada. Al salir se cancela la pasada entre llamadas WMI; las llamadas ya iniciadas pueden terminar. Las comprobaciones de seguridad de escrituras aceptadas siguen activas.

@@ -1,6 +1,6 @@
-# PredatorCooling — módulo de PredatorSettings v0.5.28
+# PredatorCooling — módulo de PredatorSettings v0.5.29
 
-PHN16-73 / BIOS V1.28. Reutiliza predator_fans y predator_sensors. No crea un ejecutable independiente. La entrada al módulo consulta modo y consignas y sensores, sin escribir. Se rearman las lecturas 1000 ms después de cada operación, solo mientras el módulo está visible y la ventana no está minimizada. Al salir se cancela el temporizador; una consulta en curso puede terminar. No se acumulan consultas ni hay hilos residentes. El modo, porcentajes, temperaturas y RPM se reconsultan durante ese muestreo; no se redibujan los valores si no han cambiado.
+PHN16-73 / BIOS V1.28. Reutiliza predator_fans y predator_sensors. No crea un ejecutable independiente. La entrada al módulo consulta modo y consignas y sensores, sin escribir. Se rearman las lecturas 1000 ms después de cada operación, solo mientras el módulo está visible y la ventana no está minimizada. Al salir, ocultar, minimizar o cerrar se cancela el temporizador y se invalida la pasada de sensores mediante una bandera atómica. Antes de cada solicitud de temperatura/RPM se vuelve a comprobar la bandera; una llamada WMI ya iniciada puede terminar, pero sus resultados cancelados no se muestran. Un cambio de ventilación previamente aceptado puede completar su escritura y sus guardas térmicas y relecturas de configuración, sin iniciar otra pasada de telemetría fuera del módulo. No se acumulan consultas ni hay hilos residentes. El modo, porcentajes, temperaturas y RPM se reconsultan durante ese muestreo; no se redibujan los valores si no han cambiado.
 
 ## Controles y modos
 

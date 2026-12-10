@@ -1,4 +1,4 @@
-# Iluminación RGB en PredatorSettings — v0.5.28
+# Iluminación RGB en PredatorSettings — v0.5.29
 
 Autor: Abel Elias Ledo Amachi. PHN16-73, BIOS V1.28, Windows AMD64. La suite mantiene 26 bibliotecas estáticas y el diagnóstico original. PredatorSettings unifica RGB y configuración del equipo; Cooling y Hotkeys aún no tienen ejecutables definitivos. No se crean servicios ni controladores, ni se depende de los otros ejecutables.
 

@@ -1,3 +1,8 @@
+# v0.5.29
+
+- PredatorCooling: cancelar la pasada de sensores al salir del módulo, ocultar, minimizar o cerrar; verificar la cancelación antes de cada lectura WMI de temperatura/RPM. No mostrar una pasada cancelada. Mantener las guardas térmicas y relecturas de las escrituras aceptadas.
+- Sin cambios visuales, de protocolos, persistencia ni frecuencia de muestreo.
+
 # v0.5.28 — PredatorCooling: paneles y modos independientes
 
 - Paneles CPU/GPU con temperatura y RPM destacadas, controles 0–100 % (paso 1) e interruptores Automático independientes.
