@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(PredatorNative VERSION 0.5.54 LANGUAGES CXX)
+project(PredatorNative VERSION 0.5.55 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -96,7 +96,8 @@ if(PREDATOR_BUILD_DIAGNOSTICS)
 endif()
 
 enable_language(RC)
-add_executable(PredatorSenseNative WIN32 apps/PredatorSettings/app.rc apps/common/color_picker.cpp apps/PredatorSettings/main.cpp apps/PredatorSettings/hotkeys_host.cpp apps/PredatorSettings/hotkeys_task.cpp apps/common/task_scheduler.cpp apps/PredatorSettings/settings_panel.cpp apps/PredatorSettings/hardware_info.cpp apps/PredatorSettings/hardware_info_data.cpp apps/PredatorRGB/rgb_preferences.cpp)
+configure_file(apps/common/version.rc.in generated/version.rc @ONLY)
+add_executable(PredatorSenseNative WIN32 "${CMAKE_CURRENT_BINARY_DIR}/generated/version.rc" apps/PredatorSettings/app.rc apps/common/color_picker.cpp apps/PredatorSettings/main.cpp apps/PredatorSettings/hotkeys_host.cpp apps/PredatorSettings/hotkeys_task.cpp apps/common/task_scheduler.cpp apps/PredatorSettings/settings_panel.cpp apps/PredatorSettings/hardware_info.cpp apps/PredatorSettings/hardware_info_data.cpp apps/PredatorRGB/rgb_preferences.cpp)
 target_include_directories(PredatorSenseNative PRIVATE apps/PredatorRGB apps/PredatorSettings "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(PredatorSenseNative PRIVATE predator_controller predator_lighting predator_keyboard predator_config predator_mux predator_battery predator_usb predator_display predator_fans predator_sensors predator_platform predator_wmi user32 gdi32 shell32 comctl32 dwmapi taskschd advapi32 powrprof uuid setupapi)
 
@@ -109,7 +110,7 @@ endif()
 add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/setup-$<CONFIG>.rc"
   COMMAND ${CMAKE_COMMAND} "-DAPP=$<TARGET_FILE:PredatorSenseNative>" "-DICON=${CMAKE_CURRENT_SOURCE_DIR}/apps/PredatorSettings/app.ico" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/setup-$<CONFIG>.rc" -P "${CMAKE_CURRENT_SOURCE_DIR}/apps/Installer/embed.cmake"
   DEPENDS PredatorSenseNative "${CMAKE_CURRENT_SOURCE_DIR}/apps/Installer/embed.cmake" "${CMAKE_CURRENT_SOURCE_DIR}/apps/PredatorSettings/app.ico" VERBATIM)
-add_executable(PredatorSenseNative_Setup_x64 WIN32 apps/Installer/setup.cpp apps/common/task_scheduler.cpp "${CMAKE_CURRENT_BINARY_DIR}/setup-$<CONFIG>.rc")
+add_executable(PredatorSenseNative_Setup_x64 WIN32 "${CMAKE_CURRENT_BINARY_DIR}/generated/version.rc" apps/Installer/setup.cpp apps/common/task_scheduler.cpp "${CMAKE_CURRENT_BINARY_DIR}/setup-$<CONFIG>.rc")
 add_dependencies(PredatorSenseNative_Setup_x64 PredatorSenseNative)
 target_include_directories(PredatorSenseNative_Setup_x64 PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(PredatorSenseNative_Setup_x64 PRIVATE user32 gdi32 comctl32 shell32 ole32 oleaut32 taskschd advapi32 uuid)

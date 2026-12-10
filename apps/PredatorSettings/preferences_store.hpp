@@ -18,8 +18,9 @@ inline Settings read_backup(const std::filesystem::path& p){return preferences_m
 inline void write_unlocked(const std::filesystem::path& p,const Settings& s){auto content=preferences_model::encode(s);if(!p.parent_path().empty())std::filesystem::create_directories(p.parent_path());auto tmp=p;tmp+=L".tmp";try{std::ofstream out(tmp,std::ios::binary|std::ios::trunc);out<<content;out.close();if(!out||!MoveFileExW(tmp.c_str(),p.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))throw std::runtime_error("Settings save");}catch(...){std::error_code ec;std::filesystem::remove(tmp,ec);throw;}}
 inline Settings load_unlocked(){auto p=path();return std::filesystem::exists(p)?read_backup(p):Settings{};}
 inline Settings load(){Lock l;return load_unlocked();}
-inline void save_lighting(const rgb::Preferences& p){Lock l;auto s=load_unlocked();s.lighting=p;write_unlocked(path(),s);}
 inline void save_hotkeys(hotkeys_model::Preferences p){Lock l;auto s=load_unlocked();s.hotkeys=p;write_unlocked(path(),s);}
-inline void save_all(const Settings& s){Lock l;write_unlocked(path(),s);}
+// Import and reset preserve the local desktop position.
+inline void save_all(const Settings& s){Lock l;auto next=s;next.window=load_unlocked().window;write_unlocked(path(),next);}
+inline void save_gui(const rgb::Preferences& lighting,std::optional<preferences_model::WindowPosition> pos,bool lighting_changed){Lock l;auto s=load_unlocked();if(lighting_changed)s.lighting=lighting;s.window=pos;write_unlocked(path(),s);}
 inline void write_backup(const std::filesystem::path& p,const Settings& s){Lock l;write_unlocked(p,s);}
 }

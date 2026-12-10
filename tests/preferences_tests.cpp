@@ -11,5 +11,9 @@ int main(){
  edited=saved;edited.lighting.muted=false;check(hotkeys_model::encode(decode(encode(edited)).hotkeys)==hotkeys_model::encode(s.hotkeys));
  auto crlf=encoded;for(size_t pos=0;(pos=crlf.find('\n',pos))!=std::string::npos;pos+=2)crlf.insert(pos,1,'\r');check(encode(decode(crlf))==encoded);
  reject([&]{decode("");});reject([&]{decode("rgb_version=2\n");});reject([&]{decode(encoded+"[RGB]\n");});reject([&]{decode(encoded+"[Other]\n");});reject([&]{decode(encoded.substr(0,encoded.find("[Hotkeys]")));});reject([&]{auto bad=encoded;bad.replace(bad.find("config_version=3"),16,"config_version=2");decode(bad);});reject([&]{decode(encoded+"tray=1\n");});reject([&]{decode(std::string(9217,'x'));});
+ s.window=WindowPosition{-1200,42};auto with_window=encode(s);check(decode(with_window).window==s.window);check(!decode(encoded).window);
+ check(clamp_position({-1500,900},-1280,0,0,720,520,400)==WindowPosition{-1280,320});
+ check(clamp_position({100,100},0,0,300,200,520,400)==WindowPosition{0,0});
+ reject([&]{decode(encoded+"[Window]\nx=1\n");});reject([&]{decode(encoded+"[Window]\nx=1\ny=2\nx=3\n");});reject([&]{decode(encoded+"[Window]\nx=99999999999\ny=2\n");});
  std::cout<<"Unified settings: round trip, empty RGB, section preservation, strict validation\n";
 }

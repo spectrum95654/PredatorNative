@@ -1,3 +1,12 @@
+# v0.5.55
+
+- OSD: los cinco iconos de perfil se componen sobre el fondo oscuro real (30,30,30), sin recuadro blanco; GDI existente.
+- Créditos: ventana emergente propiedad de la GUI, sin activación ni borde de sistema; región redondeada y dibujo explícito de nombre, correo y tres líneas restantes en su DC independiente. No cambia el tamaño ni la distribución. Cierre con botón, fuera, Escape o movimiento. Validación visual pendiente.
+- Botón Predator: restaura y solicita primer plano; si Windows lo deniega, intenta elevar una sola vez sin mantener topmost y reintenta el foco, con aviso en barra de tareas si sigue denegado. Sin hooks ni inyección de teclas.
+- Guarda posición local al cierre normal en sección opcional `[Window]` del INI común; coordenadas negativas admitidas, reajuste al área visible y conservación al importar/restaurar. Pruebas portables de serialización y límites. Los INI v0.5.54 sin sección son válidos, sin migración ni búsqueda de archivos antiguos.
+- Añade versión PE a ambos ejecutables, generada por CMake, y verificación en GitHub Actions. No se afirma que un binario anterior estuviera mal compilado; se facilita verificarlo.
+- Brillo del teclado tras temporizador: investigación pendiente. `--keyboard-info` consulta brillo EC y temporizador una vez; no modifica brillo ni firmware ni incorpora actividad residente. No se toca el brillo RGB ni las tramas de escritura hasta confirmar comportamiento físico.
+
 # v0.5.54
 
 - Batería usa el mismo botón Win32, texto centrado y flechas que Procesador y Preferencias; elimina dibujo especial.

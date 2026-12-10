@@ -25,6 +25,9 @@ jobs:
       - name: Verify AMD64 executables
         shell: pwsh
         run: |
+          $header = Get-Content -LiteralPath build/generated/predator_version.hpp | Select-String '^#define PREDATOR_VERSION_W L"([0-9]+\.[0-9]+\.[0-9]+)"$'
+          if (-not $header) { throw "Version header missing" }
+          $expected = $header.Matches[0].Groups[1].Value + '.0'
           foreach ($name in @('PredatorSenseNative','PredatorSenseNative_Setup_x64')) {
             $exe = Get-Item -LiteralPath "build/Release/$name.exe" -ErrorAction Stop
             $bytes = [IO.File]::ReadAllBytes($exe.FullName)
@@ -32,6 +35,7 @@ jobs:
             $pe = [BitConverter]::ToInt32($bytes,60)
             if ($pe -lt 0 -or $pe -gt ($bytes.Length-26)) { throw "Invalid PE offset: $name" }
             if ([BitConverter]::ToUInt32($bytes,$pe) -ne 0x4550 -or [BitConverter]::ToUInt16($bytes,($pe+4)) -ne 0x8664 -or [BitConverter]::ToUInt16($bytes,($pe+24)) -ne 0x20B) { throw "Expected AMD64 PE32+: $name" }
+            if ($exe.VersionInfo.FileVersion -ne $expected -or $exe.VersionInfo.ProductVersion -ne $expected) { throw "Unexpected executable version: $name" }
             Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256
           }
       - name: Package portable and installer
