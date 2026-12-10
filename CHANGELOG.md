@@ -1,3 +1,18 @@
+# v0.5.23 — Límite de carga fuera del desplegable
+
+- Sistema muestra el límite del 80 % justo después de Carga USB apagado, independientemente de la expansión. Batería contiene únicamente las trece filas de lectura. Altura cliente 405/703 px a 96 DPI. Sin cambios de protocolo ni persistencia.
+
+# v0.5.22 — Batería desplegable en Sistema
+
+- Sección Batería contraída por defecto, con límite de carga al 80 % y 13 filas informativas; ancho fijo, altura dinámica.
+- Consulta puntual nativa de estado, capacidades, tensión, potencia y fabricante; corriente y porcentaje calculados. Se rechazan unidades relativas y valores desconocidos. Salud WMI y temperatura WMI alternativa se conservan.
+- Sin sondeo, registros, nuevas dependencias ni cambios al INI.
+
+# v0.5.21 — Temperatura de batería mediante WMI Acer
+
+- Conserva ciclos y temperatura nativos; si BatteryTemperature no está disponible, consulta BatteryControl.GetBattInfoInterface (batería 1, índice 0x08). Requiere ReturnValue TRUE y temperatura válida. El usuario confirmó 2963 (23,15 °C) en PHN16-73; no se realizan escrituras.
+- Sin cambios visuales (salvo versión), logs, sondeo ni dependencias nuevas. La temperatura desconocida sigue mostrándose como —.
+
 # v0.5.20 — Corrección de compilación MSVC
 
 - Incluye winioctl.h antes de poclass.h en src/battery.cpp para las macros IOCTL de batería con WIN32_LEAN_AND_MEAN. Sin cambios funcionales ni visuales.

@@ -1,4 +1,4 @@
-# PredatorSettings — v0.5.20
+# PredatorSettings — v0.5.23
 
 Autor: Abel Elias Ledo Amachi. Acer Predator Helios Neo 16 PHN16-73, BIOS V1.28; Windows AMD64, C++17 / Win32 / MSVC /MT. Aplicación unificada con iluminación RGB. No se utiliza PredatorSense, OpenRGB, ni otras aplicaciones PredatorNative como intermediarios.
 
@@ -38,3 +38,11 @@ Ciclos y temperatura se consultan mediante SetupAPI y los IOCTL de consulta de b
 ## v0.5.18: animación POST y altura
 
 GetGamingMiscSetting(0x06) devuelve 0 o 0x100; SetGamingMiscSetting usa 0x0006/0x0106. La desactivación de la animación se confirmó físicamente en el equipo del usuario; la reactivación y persistencia deben verificarse. No se utiliza 0x11 ni se altera NVRAM directamente. El ajuste no se guarda en INI ni se restaura al inicio. Altura lógica del cliente: 273 para efectos sin parámetros adicionales, 352 para Onda, 376 para Estático y 446 para Sistema. Escalado DPI existente y ajuste de posición cuando cabe en el área de trabajo. No se añade desplazamiento para pantallas excepcionalmente pequeñas.
+
+## v0.5.21: temperatura de batería alternativa
+
+Se conserva BatteryInformation para ciclos y BatteryTemperature como primera lectura. Si la temperatura nativa no está disponible, se usa BatteryControl.GetBattInfoInterface en la instancia APGe activa, con uBatteryNo=1 y uBatteryInfoIndex=0x08 (UInt32), ReturnValue booleano verdadero y uReturn en décimas de kelvin. La consulta PowerShell del usuario devolvió 2963 (23,15 °C). No se enmascaran bits altos ni se aceptan valores fuera de rango. Un fallo de WMI no invalida los ciclos ya obtenidos. Sin escritura, sondeo, logs ni cambios de persistencia. La integración en el ejecutable queda pendiente de prueba MSVC y física.
+
+## v0.5.23: sección desplegable Batería
+
+Dentro de Sistema, el encabezado Batería permite expandir y contraer únicamente las trece filas informativas. El límite del 80 % permanece visible después de Carga USB apagado, independientemente de la expansión (si se confirmó su estado). No se añade una pestaña ni se persiste la expansión. Altura cliente lógica: 405 px contraída y 703 px expandida; ancho 520 px. Las consultas se hacen una vez al abrir la aplicación. Se añaden IOCTL_BATTERY_QUERY_STATUS (Timeout=0) y BatteryManufactureName a la misma sesión de lectura de batería, sin cambiar el método WMI alternativo de temperatura. Se muestran energía y capacidades en Wh, tensión en V, potencia con signo en W y corriente calculada con signo en A. Se omiten magnitudes energéticas relativas y sentinelas desconocidos. CA indica alimentación externa según BATTERY_POWER_ON_LINE, no distingue adaptador convencional de USB-C PD. No se cambia ningún protocolo de escritura ni persistencia RGB. Valores no disponibles: —. No hay refresco periódico. Sin scroll para áreas de trabajo excepcionalmente pequeñas.

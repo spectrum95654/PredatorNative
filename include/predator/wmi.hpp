@@ -18,6 +18,7 @@ public:
  std::vector<WmiObject> query(const std::wstring& wql) const;
  IWbemServices* services() const noexcept {return svc_.Get();}
  BatteryLimit battery_limit() const;
+ std::optional<double> battery_temperature() const;
  void battery_set_limit(bool enabled) const;
  uint64_t acer_call(const wchar_t* cls,const wchar_t* method,uint64_t value,bool write=false,const wchar_t* output=L"gmOutput") const;
 };

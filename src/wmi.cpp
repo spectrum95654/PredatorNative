@@ -29,6 +29,27 @@ void put_zeros(IWbemClassObject* obj,const wchar_t* name,unsigned n){Var v;v.v.v
 std::vector<uint8_t> bytes(IWbemClassObject* obj,const wchar_t* name,unsigned expected){Var v;hr_check(obj->Get(name,0,&v.v,nullptr,nullptr),"Battery array output");if(v.v.vt!=(VT_ARRAY|VT_UI1)||!v.v.parray||SafeArrayGetDim(v.v.parray)!=1)throw std::runtime_error("Battery output array type");LONG lo=0,hi=0;hr_check(SafeArrayGetLBound(v.v.parray,1,&lo),"array lower");hr_check(SafeArrayGetUBound(v.v.parray,1,&hi),"array upper");if(hi<lo||static_cast<unsigned long>(hi-lo+1)!=expected)throw std::runtime_error("Battery output length");std::vector<uint8_t> out;for(LONG i=lo;i<=hi;++i){BYTE b=0;hr_check(SafeArrayGetElement(v.v.parray,&i,&b),"array element");out.push_back(b);}return out;}
 WmiObject battery_input(IWbemServices* svc,const wchar_t* method,bool write){WmiObject def,sig,in;hr_check(svc->GetObject(Bstr(L"BatteryControl"),0,nullptr,def.GetAddressOf(),nullptr),"Battery class");hr_check(def->GetMethod(method,0,sig.GetAddressOf(),nullptr),"Battery method");if(!sig)throw std::runtime_error("Battery signature missing");signature(sig.Get(),L"uBatteryNo",CIM_UINT8);signature(sig.Get(),write?L"uFunctionMask":L"uFunctionQuery",CIM_UINT8);signature(sig.Get(),write?L"uReservedIn":L"uReserved",CIM_UINT8|CIM_FLAG_ARRAY);if(write)signature(sig.Get(),L"uFunctionStatus",CIM_UINT8);hr_check(sig->BeginEnumeration(WBEM_FLAG_NONSYSTEM_ONLY),"Battery signature enumerate");unsigned count=0;for(;;){BSTR name=nullptr;auto hr=sig->Next(0,&name,nullptr,nullptr,nullptr);SysFreeString(name);if(hr==WBEM_S_NO_MORE_DATA)break;hr_check(hr,"Battery signature next");++count;}hr_check(sig->EndEnumeration(),"Battery signature end");if(count!=(write?4u:3u))throw std::runtime_error("Battery signature count");hr_check(sig->SpawnInstance(0,in.GetAddressOf()),"Battery input instance");put_byte(in.Get(),L"uBatteryNo",1);put_byte(in.Get(),write?L"uFunctionMask":L"uFunctionQuery",1);put_zeros(in.Get(),write?L"uReservedIn":L"uReserved",write?5:2);return in;}
 }
+std::optional<double> Wmi::battery_temperature() const {
+ auto path=battery_path(*this);
+ WmiObject def,sig,in,out;
+ hr_check(svc_->GetObject(Bstr(L"BatteryControl"),0,nullptr,def.GetAddressOf(),nullptr),"Battery class");
+ hr_check(def->GetMethod(L"GetBattInfoInterface",0,sig.GetAddressOf(),nullptr),"Battery temperature method");
+ if(!sig)throw std::runtime_error("Battery temperature signature missing");
+ signature(sig.Get(),L"uBatteryNo",CIM_UINT32);
+ signature(sig.Get(),L"uBatteryInfoIndex",CIM_UINT32);
+ hr_check(sig->SpawnInstance(0,in.GetAddressOf()),"Battery temperature input");
+ Var number,index;
+ number.v.vt=VT_I4;number.v.lVal=1;
+ index.v.vt=VT_I4;index.v.lVal=0x08;
+ hr_check(in->Put(L"uBatteryNo",0,&number.v,0),"Battery number");
+ hr_check(in->Put(L"uBatteryInfoIndex",0,&index.v,0),"Battery information index");
+ hr_check(svc_->ExecMethod(Bstr(path.c_str()),Bstr(L"GetBattInfoInterface"),0,nullptr,in.Get(),out.GetAddressOf(),nullptr),"Battery temperature read");
+ if(!out)return std::nullopt;
+ Var ret;
+ hr_check(out->Get(L"ReturnValue",0,&ret.v,nullptr,nullptr),"Battery temperature status");
+ if(ret.v.vt!=VT_BOOL||ret.v.boolVal!=VARIANT_TRUE)return std::nullopt;
+ return acer_battery_temperature_c(true,wmi_number(out.Get(),L"uReturn"));
+}
 BatteryLimit Wmi::battery_limit() const {auto path=battery_path(*this);auto in=battery_input(svc_.Get(),L"GetBatteryHealthControlStatus",false);WmiObject out;hr_check(svc_->ExecMethod(Bstr(path.c_str()),Bstr(L"GetBatteryHealthControlStatus"),0,nullptr,in.Get(),out.GetAddressOf(),nullptr),"Battery read");if(!out)throw std::runtime_error("Battery output missing");auto ret=bytes(out.Get(),L"uReturn",2);auto st=bytes(out.Get(),L"uFunctionStatus",5);auto flags=wmi_number(out.Get(),L"uFunctionList");if(ret[0]||ret[1]||!(flags&1)||flags>255||st[0]>1)throw std::runtime_error("Battery response not supported");BatteryLimit b{static_cast<unsigned>(flags),{}};for(unsigned i=0;i<5;++i)b.status[i]=st[i];return b;}
 void Wmi::battery_set_limit(bool enabled) const {
 auto path=battery_path(*this);auto in=battery_input(svc_.Get(),L"SetBatteryHealthControl",true);put_byte(in.Get(),L"uFunctionStatus",enabled?1:0);WmiObject out;hr_check(svc_->ExecMethod(Bstr(path.c_str()),Bstr(L"SetBatteryHealthControl"),0,nullptr,in.Get(),out.GetAddressOf(),nullptr),"Battery write");if(!out)throw std::runtime_error("Battery write output missing");if(wmi_number(out.Get(),L"uReturn")!=0||wmi_number(out.Get(),L"uReservedOut")!=0)throw std::runtime_error("Battery firmware returned error");}

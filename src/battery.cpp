@@ -20,9 +20,8 @@ struct BatteryHandle {HANDLE h;~BatteryHandle(){if(h!=INVALID_HANDLE_VALUE)Close
 template<class Input,class Output> bool battery_query(HANDLE h,DWORD code,Input& in,Output& out){
  DWORD bytes=0;return DeviceIoControl(h,code,&in,static_cast<DWORD>(sizeof(in)),&out,static_cast<DWORD>(sizeof(out)),&bytes,nullptr)&&bytes==sizeof(out);
 }
-}
-BatteryTelemetry read_battery_telemetry(){
- OperationLock lock;require_supported_machine();BatteryTelemetry result;unsigned internal=0;
+BatteryTelemetry read_native_battery_telemetry(){
+ BatteryTelemetry result;unsigned internal=0;
  BatteryDevices dev{SetupDiGetClassDevsW(&battery_interface,nullptr,nullptr,DIGCF_PRESENT|DIGCF_DEVICEINTERFACE)};
  if(dev.h==INVALID_HANDLE_VALUE)return result;
  for(DWORD i=0;;++i){
@@ -42,8 +41,33 @@ BatteryTelemetry read_battery_telemetry(){
   if(!(info.Capabilities&BATTERY_SYSTEM_BATTERY)||(info.Capabilities&BATTERY_IS_SHORT_TERM))continue;
   if(++internal!=1)return {};
   result.cycles=battery_cycle_count(info.CycleCount);
+  const bool absolute=(info.Capabilities&BATTERY_CAPACITY_RELATIVE)==0;
+  result.designed_mwh=battery_capacity(info.DesignedCapacity,absolute);
+  result.full_mwh=battery_capacity(info.FullChargedCapacity,absolute);
+  BATTERY_WAIT_STATUS wait_status{};wait_status.BatteryTag=tag;wait_status.Timeout=0;
+  BATTERY_STATUS status{};
+  if(battery_query(handle.h,IOCTL_BATTERY_QUERY_STATUS,wait_status,status)){
+   result.remaining_mwh=battery_capacity(status.Capacity,absolute);
+   result.voltage_mv=battery_voltage(status.Voltage);
+   result.rate_mw=battery_rate(status.Rate,absolute);
+   result.ac_online=(status.PowerState&BATTERY_POWER_ON_LINE)!=0;
+   const bool charge=(status.PowerState&BATTERY_CHARGING)!=0,discharge=(status.PowerState&BATTERY_DISCHARGING)!=0;
+   if(!(charge&&discharge))result.flow=charge?BatteryFlow::Charging:discharge?BatteryFlow::Discharging:BatteryFlow::Idle;
+  }
+  query.InformationLevel=BatteryManufactureName;wchar_t maker[128]{};DWORD written=0;
+  if(DeviceIoControl(handle.h,IOCTL_BATTERY_QUERY_INFORMATION,&query,sizeof(query),maker,sizeof(maker),&written,nullptr)&&written>=sizeof(wchar_t)&&written<=sizeof(maker)&&written%sizeof(wchar_t)==0&&maker[written/sizeof(wchar_t)-1]==L'\0')result.manufacturer=maker;
   query.InformationLevel=BatteryTemperature;ULONG raw=0;
   if(battery_query(handle.h,IOCTL_BATTERY_QUERY_INFORMATION,query,raw))result.temperature_c=battery_temperature_c(raw);
+ }
+ return result;
+}
+}
+BatteryTelemetry read_battery_telemetry(){
+ OperationLock lock;require_supported_machine();
+ BatteryTelemetry result=read_native_battery_telemetry();
+ if(!result.temperature_c){
+  try{Wmi w(L"ROOT\\WMI");result.temperature_c=w.battery_temperature();}
+  catch(const std::exception&){/* Optional telemetry; preserve native cycles. */}
  }
  return result;
 }

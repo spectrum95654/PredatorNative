@@ -15,12 +15,28 @@ int main(){
  check(layout::client_height(false,false,false)==273);
  check(layout::client_height(false,false,true)==352);
  check(layout::client_height(false,true,false)==376);
- check(layout::client_height(true)==446);
- check(layout::panel_height>=layout::telemetry_top+2*layout::telemetry_step+layout::telemetry_height);
+ check(layout::client_height(true)==405);
+ check(layout::client_height(true,false,false,true)==703);
+ check(layout::battery_limit_y>=107+9);
+ check(layout::battery_limit_y+30<=layout::overdrive_y);
+ check(layout::overdrive_y+30<=layout::timer_y);
+ check(layout::timer_y+30<=layout::post_y);
+ check(layout::post_y+30<=layout::battery_header_y);
+ check(layout::battery_header_y+layout::battery_header_height<layout::telemetry_top);
+ check(layout::panel_height(true)>=layout::telemetry_top+(layout::telemetry_count-1)*layout::telemetry_step+layout::telemetry_height);
+ check(layout::client_height(false,false,false,true)==273);
+ check(battery_capacity(0,true)==0);check(!battery_capacity(123,false));check(!battery_capacity(0xffffffffu,true));
+ check(!battery_voltage(0));check(!battery_voltage(0xffffffffu));check(battery_voltage(16420)==16420);
+ check(!battery_rate((std::numeric_limits<int32_t>::min)(),true));check(!battery_rate(100,false));check(battery_rate(0,true)==0);
+ BatteryTelemetry b;b.voltage_mv=16000;b.rate_mw=-24000;b.full_mwh=90000;b.remaining_mwh=45000;
+ check(battery_current_a(b)==-1.5);check(battery_charge_percent(b)==50.0);b.remaining_mwh=91000;check(!battery_charge_percent(b));b.voltage_mv.reset();check(!battery_current_a(b));
 
  check(battery_cycle_count(16)==16);check(!battery_cycle_count(0));check(!battery_cycle_count(0xffffffffu));
  check(!battery_temperature_c(0));check(!battery_temperature_c(0xffffffffu));check(!battery_temperature_c(1000));
  check(std::abs(*battery_temperature_c(2982)-25.05)<0.001);
+ auto acer_temp=acer_battery_temperature_c(true,2963);check(acer_temp.has_value());check(std::abs(*acer_temp-23.15)<0.001);
+ check(!acer_battery_temperature_c(false,2963));check(!acer_battery_temperature_c(true,0));
+ check(!acer_battery_temperature_c(true,0xffffffffULL));check(!acer_battery_temperature_c(true,0x100000b93ULL));
  for(int i=0;i<3;++i){auto m=mux_mode(i);check(mux_index(m)==i);check(mux_command(m)==static_cast<unsigned>((i+1)*256+2));}
  for(int i=0;i<4;++i){auto u=usb_mode(i);check(usb_index(u)==i);check(usb_index(decode_usb(usb_command(u)&~255ULL))==i);}
  check(!usb_mode(0).enabled&&usb_mode(0).cutoff==30);check(usb_index({false,10})==0);check(usb_index({false,20})==0);

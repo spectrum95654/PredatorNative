@@ -82,7 +82,7 @@ void sync_keyboard(){UiUpdate update;auto& r=ui.keyboard;sync_row(r);bool stat=s
 void timer_display();
 void fit_window(HWND h){
  const int effect=selected(current_row().effect);
- const int height=px(settings::layout::client_height(ui.hardware_page,effect==0,effect==4));
+ const int height=px(settings::layout::client_height(ui.hardware_page,effect==0,effect==4,settings_panel::battery_expanded()));
  RECT client{},window{};if(!GetClientRect(h,&client)||!GetWindowRect(h,&window))return;
  if(client.bottom-client.top==height)return;
  const int outer_height=height+(window.bottom-window.top)-(client.bottom-client.top);
@@ -247,7 +247,7 @@ void make_ui(HWND h){
  ui.font=CreateFontW(-px(12),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
  ui.heading=CreateFontW(-px(13),0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
  if(!ui.font||!ui.heading)throw std::runtime_error("Cannot create font");
- title_font(control(h,L"STATIC",L"PredatorSettings V0.5.20 PHN16-73",0,16,10,382,24));
+ title_font(control(h,L"STATIC",L"PredatorSettings V0.5.23 PHN16-73",0,16,10,382,24));
  control(h,L"STATIC",L"By Abel Elias Ledo Amachi",0,16,36,382,18);
  control(h,L"STATIC",L"",SS_ETCHEDHORZ,16,61,488,2);
  ui.devices=control(h,WC_TABCONTROLW,L"",WS_TABSTOP|WS_CLIPSIBLINGS|TCS_FIXEDWIDTH,16,69,488,34,DEVICES);
@@ -273,8 +273,8 @@ void make_ui(HWND h){
  // Timer belongs to System, not any RGB page.
  ui.collect_rgb_controls=false;
  auto panel=settings_panel::create(h,ui.font,ui.dpi);
- control(panel,L"STATIC",L"Apagar teclado tras 30 s de inactividad",0,16,186,410,24);
- ui.timer=control(panel,L"BUTTON",L"",BS_OWNERDRAW|WS_TABSTOP,456,181,48,30,TIMER_SWITCH);
+ control(panel,L"STATIC",L"Apagar teclado tras 30 s de inactividad",0,16,settings::layout::timer_y,410,24);
+ ui.timer=control(panel,L"BUTTON",L"",BS_OWNERDRAW|WS_TABSTOP,456,settings::layout::timer_y-5,48,30,TIMER_SWITCH);
  visible(ui.timer,false);EnableWindow(ui.timer,FALSE);
  {OperationLock lock;ui.saved=rgb::load_rgb_preferences(ui.file);ui.initial=ui.saved;populate(ui.saved);}
  page_display();
@@ -293,6 +293,7 @@ void show_page(HWND h,bool system,int page){
 LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{switch(msg){
  case WM_CTLCOLORSTATIC:case WM_CTLCOLOREDIT:case WM_CTLCOLORLISTBOX:case WM_CTLCOLORBTN:return dark_ui::colors(msg,w,l);
  case WM_CREATE:make_ui(h);return 0;
+ case settings_panel::layout_changed_message:if(ui.hardware_page)fit_window(h);return 0;
  case settings_panel::work_started_message:KillTimer(h,RGB_DEBOUNCE);timer_display();return 0;
  case WM_TIMER:if(w==RGB_DEBOUNCE){flush_rgb(h);return 0;}break;
  case WM_NOTIFY:{if(!ui.ready||ui.updating||ui.close_pending)break;auto header=reinterpret_cast<NMHDR*>(l);if(header&&header->hwndFrom==ui.devices&&header->code==TCN_SELCHANGE){int page=TabCtrl_GetCurSel(ui.devices);if(page>=0&&page<4)show_page(h,page==3,page);return 0;}break;}
