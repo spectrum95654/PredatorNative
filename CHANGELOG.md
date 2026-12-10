@@ -1,3 +1,10 @@
+## v0.5.46 — Información ampliada del equipo
+
+- Ventana Win32 de cinco categorías con iconos GDI suaves, lista con desplazamiento y copia de la categoría visible.
+- Consultas bajo demanda: SMBIOS (BIOS/EC/placa/RAM/OEM), topología CPU, registro/SetupAPI GPU, WMI de almacenamiento y MUX solo lectura. No hay telemetría de GPU ni consultas SMART detalladas; valores ausentes se muestran como no disponibles.
+- Worker temporal único, resultados descartados al cerrar. Sin procesos, hilos residentes ni temporizadores adicionales. Sin cambios en protocolos de control o INI.
+- Parser SMBIOS portable con pruebas de truncamiento, campos opcionales, tamaño y velocidad extendidos. MSVC y validación en Windows pendientes.
+
 ## v0.5.45 — Tarjeta ampliada y controles suavizados
 
 - Aumenta tarjeta de perfil de 63 a 87 DIP y desplaza el resto del panel 24 DIP; separa fuente, referencia, CPU y GPU.
