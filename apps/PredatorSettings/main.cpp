@@ -226,17 +226,24 @@ void start_timer(HWND h,std::optional<unsigned> requested){
 }
 bool cooling_visible(HWND h){return ui.ready&&cooling::monitor(ui.cooling_page,IsIconic(h)!=FALSE,ui.close_pending);}
 void arm_cooling(HWND h,UINT delay=1000){KillTimer(h,COOLING_TICK);if(cooling_visible(h))SetTimer(h,COOLING_TICK,delay,nullptr);}
-void cooling_enable(bool blocked){ui.cooling.blocked=blocked;auto& c=ui.cooling;EnableWindow(c.modes,!blocked&&c.state&&cooling::recognized(c.state->behavior));for(int i=0;i<2;++i){EnableWindow(c.sliders[i],!blocked&&c.manual_values());EnableWindow(c.edits[i],!blocked&&c.manual_values());}}
+void cooling_enable(bool blocked){ui.cooling.enable(blocked);}
 void start_cooling(HWND h,std::optional<cooling::Request> request,bool full){
  if(ui.busy())return;KillTimer(h,COOLING_TICK);KillTimer(h,RGB_DEBOUNCE);
  ui.work=request?Ui::Work::CoolingWrite:Ui::Work::CoolingRead;cooling_enable(request.has_value()||full);sync_settings();timer_display();
- try{ui.worker=std::thread([request,full]{Ui::WorkResult result;result.fans_read=full||request.has_value();
+ try{ui.worker=std::thread([request]{Ui::WorkResult result;result.fans_read=true;
   try{ComSession com;OperationLock lock;
-   if(request){try{if(!cooling::valid(*request))throw std::invalid_argument("Invalid fan request");auto old=read_fans();if(!cooling::recognized(old.behavior))throw std::runtime_error("Unknown fan behavior");
+   if(request){try{if(!cooling::valid(*request))throw std::invalid_argument("Invalid fan request");auto old=read_fans();if(!cooling::recognized(old.behavior)||(request->expected&&old.behavior!=request->expected))throw std::runtime_error("Fan behavior changed");
     if(request->mode==cooling::Mode::Auto)set_fans(FanMode::Auto);
     else if(request->mode==cooling::Mode::Maximum){if(old.behavior!=0x82){if(old.behavior!=0x41)set_fans(FanMode::Auto);set_fans(FanMode::MaxBoth);}}
-    else if(request->channel>=0){if(old.behavior!=0xc3||!cooling::percent(old.cpu_percent)||!cooling::percent(old.gpu_percent))throw std::runtime_error("Manual mode no longer confirmed");set_manual_fans(ManualFan::Both,request->channel==0?request->cpu:old.cpu_percent,request->channel==1?request->gpu:old.gpu_percent);}
-    else {if(old.behavior!=0xc3&&old.behavior!=0x41)set_fans(FanMode::Auto);set_manual_fans(ManualFan::Both,request->cpu,request->gpu);}
+    else {
+     const auto mask=request->mask;const auto target=cooling::manual_behavior(mask);
+     const auto channel=mask==1?ManualFan::Cpu:mask==2?ManualFan::Gpu:ManualFan::Both;
+     if(request->channel>=0&&(old.behavior!=target||!cooling::percent(old.cpu_percent)||!cooling::percent(old.gpu_percent)))throw std::runtime_error("Manual mode no longer confirmed");
+     const unsigned c=request->channel==0?request->cpu:cooling::percent(old.cpu_percent)?old.cpu_percent:request->cpu;
+     const unsigned g=request->channel==1?request->gpu:cooling::percent(old.gpu_percent)?old.gpu_percent:request->gpu;
+     if(old.behavior!=target&&old.behavior!=0x41)set_fans(FanMode::Auto);
+     set_manual_fans(channel,c,g);
+    }
    }catch(...){}}
    if(result.fans_read){try{result.fans=read_fans();}catch(...){}}
    try{result.sensors=read_sensors(true,false);}catch(...){}
@@ -261,7 +268,7 @@ void finish_work(HWND h){
  if(!ui.worker.joinable())return;
  ui.worker.join();auto work=ui.work;auto result=std::move(ui.result);ui.work=Ui::Work::Idle;
  if(work==Ui::Work::CoolingRead||work==Ui::Work::CoolingWrite){
-  if(result.fans_read)ui.cooling.observe(result.fans);ui.cooling.readings(result.sensors);cooling_enable(ui.cooling_pending.has_value());if(ui.cooling_page)fit_window(h);
+  if(result.fans_read)ui.cooling.observe(result.fans,work==Ui::Work::CoolingWrite);ui.cooling.readings(result.sensors);cooling_enable(ui.cooling_pending.has_value());if(ui.cooling_page)fit_window(h);
  }else ui.saved=std::move(result.saved);
  if(work==Ui::Work::RGB){ui.failed_rgb=(ui.failed_rgb&~result.succeeded)|result.failed;rgb_title(h);}
  else if(work==Ui::Work::TimerRead||work==Ui::Work::TimerWrite)ui.timer_state=result.timer_observed;
@@ -283,7 +290,7 @@ void make_ui(HWND h){
  ui.font=CreateFontW(-px(12),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
  ui.heading=CreateFontW(-px(13),0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
  if(!ui.font||!ui.heading)throw std::runtime_error("Cannot create font");
- title_font(control(h,L"STATIC",L"PredatorSettings V0.5.27 PHN16-73",0,16,10,382,24));
+ title_font(control(h,L"STATIC",L"PredatorSettings V0.5.28 PHN16-73",0,16,10,382,24));
  control(h,L"STATIC",L"By Abel Elias Ledo Amachi",0,16,36,382,18);
  control(h,L"STATIC",L"",SS_ETCHEDHORZ,16,61,488,2);
  const wchar_t* modules[]={L"PredatorRGB",L"PredatorCooling",L"Sistema"};
@@ -375,7 +382,7 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{switch(msg){
   if(id==200&&code==CBN_SELCHANGE){sync_keyboard();page_display();queue_rgb(h,0);return 0;}
   if(id>=201&&id<=202&&code==CBN_SELCHANGE){sync_row(ui.aux[id-201]);page_display();queue_rgb(h,id-200);return 0;}
   if(code==CBN_SELCHANGE&&source==ui.keyboard.direction){queue_rgb(h,0);return 0;}
-  if(code==BN_CLICKED){if(id>=MODULE&&id<MODULE+3){show_page(h,id-MODULE,ui.page);return 0;}if(id>=PICK_ZONE&&id<PICK_ZONE+4){choose_color(h,ui.zone_color[id-PICK_ZONE]);return 0;}if(id>=PICK_AUX&&id<PICK_AUX+2){choose_color(h,ui.aux[id-PICK_AUX].color);return 0;}}
+  if(code==BN_CLICKED){if(id>=cooling_panel::auto_id&&id<cooling_panel::auto_id+2&&source==ui.cooling.autos[id-cooling_panel::auto_id]){queue_cooling(h,ui.cooling.request_auto(id-cooling_panel::auto_id));return 0;}if(id>=MODULE&&id<MODULE+3){show_page(h,id-MODULE,ui.page);return 0;}if(id>=PICK_ZONE&&id<PICK_ZONE+4){choose_color(h,ui.zone_color[id-PICK_ZONE]);return 0;}if(id>=PICK_AUX&&id<PICK_AUX+2){choose_color(h,ui.aux[id-PICK_AUX].color);return 0;}}
   if(id==TIMER_SWITCH&&code==BN_CLICKED&&source==ui.timer&&ui.hardware_page&&!ui.busy()){if(auto requested=rgb::timer_switch_request(ui.timer_state,false))start_timer(h,requested);return 0;}break;}
  case WM_DESTROY:KillTimer(h,COOLING_TICK);ui.ready=false;ui.close_pending=true;stop_battery_events(h);KillTimer(h,RGB_DEBOUNCE);if(ui.worker.joinable())ui.worker.join();settings_panel::join();PostQuitMessage(0);return 0;
  }}catch(const std::exception&){if(msg==WM_CREATE)return -1;if(ui.close_pending){ui.close_pending=false;settings_panel::cancel_close();EnableWindow(h,TRUE);timer_display();sync_battery_events(h);sync_settings();}SetWindowTextW(h,L"PredatorSettings — operación sin guardar");return 0;}return DefWindowProcW(h,msg,w,l);}

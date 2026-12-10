@@ -1,3 +1,12 @@
+# v0.5.28 — PredatorCooling: paneles y modos independientes
+
+- Paneles CPU/GPU con temperatura y RPM destacadas, controles 0–100 % (paso 1) e interruptores Automático independientes.
+- Reconocimiento de 0x43, 0xC1 y 0xC3 como Personalizado. Ambos automáticos se representa mediante 0x41.
+- Relectura del modo/consignas durante el muestreo visible; no se sobrescriben controles si el estado no cambió. Se rechazan operaciones sobre un modo que cambió externamente.
+- Se conservan la secuencia de escritura validada, guardas CA/carga/Equilibrado/temperatura, recuperación AUTO existente, y la ausencia de persistencia de Cooling.
+- 0 % y 10 % confirmados por usuario mediante PredatorSense y WMI, no mediante escritura de esta versión.
+- Sin logs, servicios, dependencias adicionales ni cambios a RGB o Sistema. 12 pruebas portables; MSVC y hardware pendientes.
+
 # v0.5.27 — Tres módulos y PredatorCooling
 
 - Navegación principal PredatorRGB / PredatorCooling / Sistema, botones nativos con iconos GDI; subpestañas RGB conservadas.

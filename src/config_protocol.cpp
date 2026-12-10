@@ -24,7 +24,7 @@ void validate_keyboard_write_ack(const Report& r){
  // Retain compatibility with a state-shaped reply. Neither form proves application.
  (void)decode_keyboard(r);
 }
-uint64_t fan_speed_command(ManualFan f,unsigned p){if(p<50||p>100||(f!=ManualFan::Cpu&&f!=ManualFan::Gpu))throw std::invalid_argument("Fan channel or percentage");return (p<<8)|(f==ManualFan::Cpu?1:4);}
+uint64_t fan_speed_command(ManualFan f,unsigned p){if(p>100||(f!=ManualFan::Cpu&&f!=ManualFan::Gpu))throw std::invalid_argument("Fan channel or percentage");return (p<<8)|(f==ManualFan::Cpu?1:4);}
 uint64_t fan_manual_command(ManualFan f){switch(f){case ManualFan::Cpu:return 0x30001;case ManualFan::Gpu:return 0xc00008;case ManualFan::Both:return 0xc30009;}throw std::invalid_argument("Fan channel");}
 unsigned fan_manual_expected(ManualFan f){switch(f){case ManualFan::Cpu:return 0x43;case ManualFan::Gpu:return 0xc1;case ManualFan::Both:return 0xc3;}throw std::invalid_argument("Fan channel");}
 }

@@ -1,4 +1,4 @@
-# PredatorNative v0.5.27
+# PredatorNative v0.5.28
 
 Bibliotecas C++17 / Win32 para Acer Predator Helios Neo 16 PHN16-73 (BIOS V1.28), AMD64 exclusivamente. Aplicación Win32 unificada PredatorSettings (módulos PredatorRGB, PredatorCooling y Sistema); PredatorHotkeys sigue pendiente. Sin servicio propio, drivers adicionales ni dependencia del software de usuario Acer. Restauración RGB autónoma mediante tarea opcional; los ajustes del equipo son exclusivamente manuales. PowerShell se utiliza para compilación/diagnóstico y registro opcional de tareas, no es dependencia de las bibliotecas. Desde v0.5.1 no existe detección de servicios ni procesos Acer en producción. Los registros históricos conservan las condiciones originales de ensayo.
 
@@ -144,3 +144,7 @@ En v0.5.24 la lectura WMI alternativa de temperatura admite la ausencia de Retur
 ## v0.5.27: PredatorCooling integrado
 
 Tres módulos nativos con iconos GDI. Cooling lee el modo y las consignas al entrar, lee temperaturas y RPM de CPU/GPU cada segundo después de finalizar la consulta anterior, solo mientras está seleccionado y la ventana no está minimizada. Sin sondeo de ventiladores al abrir en RGB. Ajustes Automático, Máximo y Personalizado (50–100 %); edición numérica al confirmar y barra al soltar o mediante teclado. Los cambios de modo y consigna conservan las protecciones de ensayo (modelo/BIOS, CA y batería >=50 %, perfil Equilibrado y guardas térmicas manuales). Los cambios de modo pasan por AUTO cuando el protocolo existente lo exige. No se implementan curvas ni se modifica el perfil. La edición de consignas dentro del mismo modo manual requiere validación física; no hay restauración de ventiladores al iniciar. Ver [PredatorCooling](docs/PREDATOR_COOLING.md).
+
+## v0.5.28: PredatorCooling
+
+Paneles CPU/GPU independientes con temperatura y RPM destacadas y controles manuales de 0–100 %, paso 1. Se reconocen las combinaciones WMI 0x43 (CPU manual), 0xC1 (GPU manual) y 0xC3 (ambos manuales); los interruptores Automático son independientes. Ambos en automático se representa como modo Automático global (0x41). El estado y las consignas se consultan junto con los sensores únicamente en Cooling visible y no minimizado. El usuario confirmó 0 % en ambos manuales y 10 % en el modo mixto mediante PredatorSense y relectura WMI; las escrituras nuevas desde PredatorSettings y su comportamiento térmico siguen pendientes de ensayo físico. Las protecciones de escritura existentes y la independencia de perfiles/RGB se conservan.

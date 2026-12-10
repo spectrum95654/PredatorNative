@@ -11,8 +11,12 @@ template<class F> void reject(F f){try{f();}catch(const std::exception&){return;
 int main(){
  using cooling::Mode;
  check(cooling::mode(0x41)==Mode::Auto);check(cooling::mode(0x82)==Mode::Maximum);check(cooling::mode(0xc3)==Mode::Manual);
- check(!cooling::mode(0x43));check(cooling::recognized(0x43));check(cooling::recognized(0xc1));check(cooling::recognized(0x42));check(cooling::recognized(0x81));check(!cooling::recognized(0xff));
- check(cooling::valid({Mode::Manual,50,100}));check(!cooling::valid({Mode::Manual,49,100}));check(!cooling::valid({Mode::Manual,50,101}));check(cooling::valid({Mode::Auto}));check(cooling::valid({Mode::Maximum}));check(cooling::valid({Mode::Manual,75,90,0}));check(!cooling::valid({Mode::Manual,75,90,2}));check(!cooling::valid({Mode::Auto,75,90,0}));
+ check(cooling::mode(0x43)==Mode::Manual);check(cooling::mode(0xc1)==Mode::Manual);check(cooling::recognized(0x43));check(cooling::recognized(0xc1));check(cooling::recognized(0x42));check(cooling::recognized(0x81));check(!cooling::recognized(0xff));
+ check(cooling::valid({Mode::Manual,50,100}));check(cooling::valid({Mode::Manual,49,100}));check(cooling::valid({Mode::Manual,0,0}));check(!cooling::valid({Mode::Manual,50,101}));check(cooling::valid({Mode::Auto}));check(cooling::valid({Mode::Maximum}));check(cooling::valid({Mode::Manual,75,90,0}));check(!cooling::valid({Mode::Manual,75,90,2}));check(!cooling::valid({Mode::Auto,75,90,0}));
+ for(unsigned m=0;m<4;++m)check(cooling::manual_mask(cooling::manual_behavior(m))==m);
+ check(cooling::valid({Mode::Manual,0,10,0,1,0x43}));check(!cooling::valid({Mode::Manual,0,10,1,1,0x43}));
+ check(cooling::valid({Mode::Manual,10,0,1,2,0xc1}));check(!cooling::valid({Mode::Manual,10,0,1,2,0xc3}));
+ check(cooling::valid({Mode::Manual,0,0,-1,2,0xc3}));check(cooling::valid({Mode::Auto,0,0,-1,0,0x43}));check(!cooling::valid({Mode::Manual,0,0,-1,0,0x43}));check(!cooling::valid({Mode::Manual,0,0,-1,4,0x43}));check(cooling::panel_height(true)>cooling::panel_height(false));
  check(cooling::monitor(true,false,false));check(!cooling::monitor(false,false,false));check(!cooling::monitor(true,true,false));check(!cooling::monitor(true,false,true));
  BatteryRefresh refresh;check(!refresh.take(true,true,false,false));
  refresh.request(false);check(!refresh.take(true,true,false,false));
