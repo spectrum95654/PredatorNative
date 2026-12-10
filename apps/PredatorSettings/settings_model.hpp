@@ -18,13 +18,13 @@ struct BatteryRefresh {
 };
 // Logical client geometry at 96 DPI. Combo dropdown lists are not part of the closed page height.
 namespace layout {
-inline constexpr int width=520, panel_top=105, margin=14;
+inline constexpr int width=520, panel_top=131, margin=14, rgb_offset=60;
 inline constexpr int battery_limit_y=116,overdrive_y=151,timer_y=186,post_y=221,battery_header_y=256,battery_header_height=30;
 inline constexpr int telemetry_top=300, telemetry_step=22, telemetry_height=20,telemetry_count=13;
 inline constexpr int collapsed_panel_height=battery_header_y+battery_header_height+margin;
 inline constexpr int expanded_panel_height=telemetry_top+(telemetry_count-1)*telemetry_step+telemetry_height+margin;
 constexpr int panel_height(bool expanded) noexcept {return expanded?expanded_panel_height:collapsed_panel_height;}
-constexpr int rgb_height(bool static_effect,bool wave) noexcept {return (static_effect?362:wave?338:259)+margin;}
+constexpr int rgb_height(bool static_effect,bool wave) noexcept {return (static_effect?362:wave?338:259)+margin+rgb_offset;}
 constexpr int client_height(bool system,bool static_effect=false,bool wave=false,bool expanded=false) noexcept {return system?panel_top+panel_height(expanded):rgb_height(static_effect,wave);}
 }
 

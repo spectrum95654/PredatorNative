@@ -16,6 +16,15 @@ inline void rounded(HDC dc,RECT r,int radius,COLORREF color,COLORREF border){int
 inline void label(HDC dc,HWND h,const wchar_t* str,RECT r,UINT flags,COLORREF c=fg){int s=SaveDC(dc);SetBkMode(dc,TRANSPARENT);SetTextColor(dc,c);if(auto f=SendMessageW(h,WM_GETFONT,0,0))SelectObject(dc,reinterpret_cast<HFONT>(f));DrawTextW(dc,str,-1,&r,flags|DT_NOPREFIX);RestoreDC(dc,s);}
 inline void dot(HDC dc,RECT r,COLORREF color,COLORREF border){int s=SaveDC(dc);SelectObject(dc,GetStockObject(DC_BRUSH));SelectObject(dc,GetStockObject(DC_PEN));SetDCBrushColor(dc,color);SetDCPenColor(dc,border);Ellipse(dc,r.left,r.top,r.right,r.bottom);RestoreDC(dc,s);}
 inline LRESULT colors(UINT msg,WPARAM w,LPARAM l){auto dc=reinterpret_cast<HDC>(w);auto h=reinterpret_cast<HWND>(l);bool edit=msg==WM_CTLCOLOREDIT||msg==WM_CTLCOLORLISTBOX; wchar_t cls[32]{};GetClassNameW(h,cls,32);if(lstrcmpiW(cls,L"Edit")==0)edit=true;SetTextColor(dc,IsWindowEnabled(h)?fg:disabled);SetBkColor(dc,edit?field:bg);SetBkMode(dc,edit?OPAQUE:TRANSPARENT);return reinterpret_cast<LRESULT>(edit?field_brush():brush());}
+// Small monochrome vector icons; all geometry is drawn with native GDI.
+inline void module_icon(HDC dc,int cx,int cy,int size,int index){
+ const int saved=SaveDC(dc);SetMapMode(dc,MM_ANISOTROPIC);SetWindowExtEx(dc,24,24,nullptr);SetViewportExtEx(dc,size,size,nullptr);SetViewportOrgEx(dc,cx-size/2,cy-size/2,nullptr);
+ auto pen=CreatePen(PS_SOLID,2,fg);SelectObject(dc,pen);SelectObject(dc,GetStockObject(NULL_BRUSH));
+ if(index==0){POINT a[]={{19,12},{21,9},{19,5},{15,3},{10,3},{5,6},{3,11},{4,16},{8,20},{12,21},{14,18},{12,15},{14,12},{19,12}};Polyline(dc,a,static_cast<int>(sizeof(a)/sizeof(a[0])));for(auto p:{POINT{8,9},POINT{13,7},POINT{17,9},POINT{7,14}})Ellipse(dc,p.x-1,p.y-1,p.x+2,p.y+2);}
+ else if(index==1){Ellipse(dc,9,9,15,15);POINT a[]={{12,9},{11,5},{14,2},{18,4},{19,7},{15,11}};POINT b[]={{15,12},{19,11},{22,14},{20,18},{17,19},{13,15}};POINT c[]={{12,15},{13,19},{10,22},{6,20},{5,17},{9,13}};POINT d[]={{9,12},{5,13},{2,10},{4,6},{7,5},{11,9}};for(auto p:{a,b,c,d})Polyline(dc,p,6);}
+ else {POINT a[]={{9,3},{15,3},{16,6},{19,6},{21,10},{19,12},{21,14},{19,18},{16,18},{15,21},{9,21},{8,18},{5,18},{3,14},{5,12},{3,10},{5,6},{8,6},{9,3}};Polyline(dc,a,17);Ellipse(dc,9,9,15,15);}
+ RestoreDC(dc,saved);DeleteObject(pen);
+}
 enum Kind:UINT_PTR {Combo=1, Slider, Tabs, Divider, Edit};
 inline void draw_combo_item(const DRAWITEMSTRUCT& d){auto dc=d.hDC;auto r=d.rcItem;const bool sel=(d.itemState&ODS_SELECTED)!=0;fill(dc,r,sel?RGB(225,239,252):field);wchar_t s[256]{};if(d.itemID!=static_cast<UINT>(-1)&&SendMessageW(d.hwndItem,CB_GETLBTEXTLEN,d.itemID,0)<256)SendMessageW(d.hwndItem,CB_GETLBTEXT,d.itemID,reinterpret_cast<LPARAM>(s));r.left+=scale(d.hwndItem,9);label(dc,d.hwndItem,s,r,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS,(d.itemState&ODS_DISABLED)?disabled:fg);}
 inline LRESULT CALLBACK paint(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR kind,DWORD_PTR){

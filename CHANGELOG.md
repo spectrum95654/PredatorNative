@@ -1,3 +1,12 @@
+# v0.5.27 — Tres módulos y PredatorCooling
+
+- Navegación principal PredatorRGB / PredatorCooling / Sistema, botones nativos con iconos GDI; subpestañas RGB conservadas.
+- Ventiladores Auto, Máximo y Personalizado, lectura de CPU/GPU y RPM únicamente en Cooling visible; pausa al minimizar o cambiar de módulo.
+- Consignas 50–100 %, relectura tras cambio; conserva guardas existentes, cambio entre modos a través de AUTO cuando corresponde, actualización dentro del mismo modo manual pendiente de validación física.
+- Sin cambio de perfil, curvas propias, persistencia Cooling, logs ni ejecutables residentes. --restore permanece exclusivo de RGB.
+- Altura adaptable y un turno de trabajo temporal compartido.
+- 12 pruebas portables; MSVC y hardware pendientes.
+
 # v0.5.26 — Telemetría de batería solo al desplegar
 
 - Los seis ajustes de Sistema se leen al abrir y se verifican individualmente al modificarlos. Sin consulta inicial de telemetría.

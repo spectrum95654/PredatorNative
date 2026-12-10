@@ -1,4 +1,4 @@
-# PredatorSettings — v0.5.26
+# PredatorSettings — v0.5.27
 
 Autor: Abel Elias Ledo Amachi. Acer Predator Helios Neo 16 PHN16-73, BIOS V1.28; Windows AMD64, C++17 / Win32 / MSVC /MT. Aplicación unificada con iluminación RGB. No se utiliza PredatorSense, OpenRGB, ni otras aplicaciones PredatorNative como intermediarios.
 
@@ -19,13 +19,13 @@ Seleccionar el valor deseado (MUX/USB) o pulsar el interruptor (batería/Overdri
 
 ## Restricciones y arquitectura
 
-Se preserva el guard de PHN16-73/V1.28 y el requisito conservador existente de CA y batería >=50 % antes de escribir; seleccionar NVIDIA requiere que su adaptador esté disponible. Este guard no mide potencia del cargador. El ejecutable solicita elevación mediante UAC. Se conservan los protocolos existentes y se añade únicamente el selector POST 0x06 ya observado en el equipo; no se introducen escrituras exploratorias. Los ajustes se conservan en el hardware según su persistencia; MUX, batería, USB, Overdrive y animación POST no se restauran desde un INI; el temporizador también se gestiona exclusivamente desde el hardware. El apartado Sistema no registra nuevas tareas ni servicios. El modo --restore se limita a RGB. Todas las operaciones RGB y de Configuración comparten un único turno de ejecución, con un hilo temporal MTA con espera Win32 bloqueante por mensajes o finalización; no hay consultas periódicas ni hilo permanente. El cierre espera una operación en curso, sin cancelarla a mitad de una escritura. Las llamadas WMI síncronas existentes pueden demorar según el proveedor; no se garantiza un límite estricto de finalización de ExecMethod. El mutex global existente serializa transacciones entre procesos, incluido el modo --restore.
+Se preserva el guard de PHN16-73/V1.28 y el requisito conservador existente de CA y batería >=50 % antes de escribir; seleccionar NVIDIA requiere que su adaptador esté disponible. Este guard no mide potencia del cargador. El ejecutable solicita elevación mediante UAC. Se conservan los protocolos existentes y se añade únicamente el selector POST 0x06 ya observado en el equipo; no se introducen escrituras exploratorias. Los ajustes se conservan en el hardware según su persistencia; MUX, batería, USB, Overdrive y animación POST no se restauran desde un INI; el temporizador también se gestiona exclusivamente desde el hardware. El apartado Sistema no registra nuevas tareas ni servicios. El modo --restore se limita a RGB. Todas las operaciones RGB, Cooling y de Configuración comparten un único turno de ejecución, con un hilo temporal MTA con espera Win32 bloqueante por mensajes o finalización; no hay hilo permanente; solo Cooling visible programa lecturas periódicas de sensores. El cierre espera una operación en curso, sin cancelarla a mitad de una escritura. Las llamadas WMI síncronas existentes pueden demorar según el proveedor; no se garantiza un límite estricto de finalización de ExecMethod. El mutex global existente serializa transacciones entre procesos, incluido el modo --restore.
 
 ## Validación
 
 12 suites portables Release; consultar TEST_RESULTS.txt para resultados. La suite settings_app cubre conversiones de selección a protocolos MUX/USB, estado desconocido, índices fuera de rango, operaciones redundantes, ocupación y capacidad no compatible. No ejecuta Win32 ni WMI; queda pendiente compilar con MSVC en Actions y comprobar lectura y cambios físicos en PHN16-73. Ejecutar con alimentación adecuada. Probar primero lectura y cambios de batería, USB y Overdrive; comprobar MUX solo si se desea cambiarlo y reiniciar manualmente cuando corresponda.
 
-Sistema es la cuarta pestaña. El temporizador HID se consulta antes de mostrar la ventana, y su interruptor aparece únicamente con un valor confirmado. La primera lectura de Sistema comienza tras el temporizador inicial, aunque la pestaña siga oculta. No hay botón Releer ni sondeo periódico. Cambiar entre pestañas no modifica ajustes del equipo.
+Sistema es un módulo principal desde v0.5.27. El temporizador HID se consulta antes de mostrar la ventana, y su interruptor aparece únicamente con un valor confirmado. La primera lectura de Sistema comienza tras el temporizador inicial, aunque la pestaña siga oculta. No hay botón Releer ni sondeo periódico. Cambiar entre pestañas no modifica ajustes del equipo.
 
 ## v0.5.16: presentación y persistencia
 
@@ -58,3 +58,7 @@ En v0.5.25 se conservaba la lectura inicial, eliminada en v0.5.26. Al expandir B
 ## v0.5.26: telemetría bajo demanda
 
 Al abrir se leen solo los seis ajustes persistentes (incluido el temporizador y límite de carga), con verificación individual de las escrituras. La telemetría se consulta únicamente cuando Sistema está activo y Batería expandida. Las suscripciones AC/DC y porcentaje y el temporizador de agrupación se cancelan al contraer, cambiar de pestaña o cerrar. Las peticiones pendientes se descartan; una llamada de hardware ya iniciada puede finalizar sin generar otra. Al reabrir el desplegable se solicita una instantánea nueva.
+
+## v0.5.27: navegación por módulos
+
+Tres botones nativos con iconos monocromáticos GDI y fondo azul suave al seleccionar. Sistema conserva sus controles y la sección Batería; no lee telemetría al minimizar. Altura lógica de Sistema: 431 px contraída / 729 px expandida. PredatorRGB conserva tres subpestañas y el INI de cierre; PredatorCooling usa un panel separado. --restore sigue siendo exclusivamente RGB.

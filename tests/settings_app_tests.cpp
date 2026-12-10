@@ -1,4 +1,5 @@
 #include "settings_model.hpp"
+#include "cooling_model.hpp"
 #include "predator/battery.hpp"
 #include <cmath>
 #include <stdexcept>
@@ -8,6 +9,11 @@ using namespace predator::settings;
 void check(bool ok){if(!ok)throw std::runtime_error("settings test failed");}
 template<class F> void reject(F f){try{f();}catch(const std::exception&){return;}throw std::runtime_error("invalid setting accepted");}
 int main(){
+ using cooling::Mode;
+ check(cooling::mode(0x41)==Mode::Auto);check(cooling::mode(0x82)==Mode::Maximum);check(cooling::mode(0xc3)==Mode::Manual);
+ check(!cooling::mode(0x43));check(cooling::recognized(0x43));check(cooling::recognized(0xc1));check(cooling::recognized(0x42));check(cooling::recognized(0x81));check(!cooling::recognized(0xff));
+ check(cooling::valid({Mode::Manual,50,100}));check(!cooling::valid({Mode::Manual,49,100}));check(!cooling::valid({Mode::Manual,50,101}));check(cooling::valid({Mode::Auto}));check(cooling::valid({Mode::Maximum}));check(cooling::valid({Mode::Manual,75,90,0}));check(!cooling::valid({Mode::Manual,75,90,2}));check(!cooling::valid({Mode::Auto,75,90,0}));
+ check(cooling::monitor(true,false,false));check(!cooling::monitor(false,false,false));check(!cooling::monitor(true,true,false));check(!cooling::monitor(true,false,true));
  BatteryRefresh refresh;check(!refresh.take(true,true,false,false));
  refresh.request(false);check(!refresh.take(true,true,false,false));
  refresh.request(true);refresh.request(true);
@@ -21,11 +27,11 @@ int main(){
  check(!decode_post_animation(0));check(decode_post_animation(0x100));
  for(auto raw:{2ULL,0x101ULL,0x200ULL,0xff00ULL,0x10000ULL})reject([raw]{decode_post_animation(raw);});
  check(!valid(Field::PostAnimation,2));
- check(layout::client_height(false,false,false)==273);
- check(layout::client_height(false,false,true)==352);
- check(layout::client_height(false,true,false)==376);
- check(layout::client_height(true)==405);
- check(layout::client_height(true,false,false,true)==703);
+ check(layout::client_height(false,false,false)==333);
+ check(layout::client_height(false,false,true)==412);
+ check(layout::client_height(false,true,false)==436);
+ check(layout::client_height(true)==431);
+ check(layout::client_height(true,false,false,true)==729);
  check(layout::battery_limit_y>=107+9);
  check(layout::battery_limit_y+30<=layout::overdrive_y);
  check(layout::overdrive_y+30<=layout::timer_y);
@@ -33,7 +39,7 @@ int main(){
  check(layout::post_y+30<=layout::battery_header_y);
  check(layout::battery_header_y+layout::battery_header_height<layout::telemetry_top);
  check(layout::panel_height(true)>=layout::telemetry_top+(layout::telemetry_count-1)*layout::telemetry_step+layout::telemetry_height);
- check(layout::client_height(false,false,false,true)==273);
+ check(layout::client_height(false,false,false,true)==333);
  check(battery_capacity(0,true)==0);check(!battery_capacity(123,false));check(!battery_capacity(0xffffffffu,true));
  check(!battery_voltage(0));check(!battery_voltage(0xffffffffu));check(battery_voltage(16420)==16420);
  check(!battery_rate((std::numeric_limits<int32_t>::min)(),true));check(!battery_rate(100,false));check(battery_rate(0,true)==0);

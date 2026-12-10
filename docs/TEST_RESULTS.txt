@@ -1,3 +1,5 @@
+PredatorNative v0.5.27 — Release Linux: 12/12 portable suites passed; settings_app covers cooling mode mapping, recognized partial modes, manual percentage/channel validation, visible/minimized/closing monitor predicate and updated geometry. Win32/GDI, WMI and modified manual fan path not compiled or tested physically here; MSVC and hardware pending.
+
 PredatorNative v0.5.26 — Release Linux: 12/12 portable suites passed. BatteryRefresh rejects hidden requests, coalesces visible requests, defers while unavailable or busy, and cancels pending work on hide or close. Win32 GUI/subscriptions not compiled or tested here; MSVC and physical validation pending.
 
 PredatorNative v0.5.25 — Release Linux: 12/12 portable suites passed. BatteryRefresh coalesces duplicate requests, defers when hidden, unavailable, busy or closing, and consumes a pending request once. Win32 power notifications and UI not compiled or tested here; MSVC and physical charger reconnection pending.

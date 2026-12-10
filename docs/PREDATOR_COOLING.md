@@ -1,0 +1,14 @@
+# PredatorCooling — módulo de PredatorSettings v0.5.27
+
+PHN16-73 / BIOS V1.28. Usa las bibliotecas existentes predator_fans y predator_sensors. No crea un ejecutable independiente. La entrada al módulo consulta el modo y las consignas; no escribe. Los sensores CPU/GPU (temperatura y RPM) se consultan con un temporizador de una sola ejecución rearmado 1000 ms después de cada operación, únicamente mientras el módulo está seleccionado y la ventana no está minimizada. Al salir se cancela el temporizador; una consulta ya iniciada puede terminar. No se acumulan consultas, no hay hilos residentes. El modo se vuelve a leer al regresar al módulo y después de cada escritura; no se sondea continuamente. Cero/valor no válido se trata según la biblioteca existente. Si no hay lectura aparece —. Los modos parciales conocidos no se presentan como un modo de ambos ventiladores; se permite seleccionar un modo de ambos.
+
+## Controles
+
+- Automático (0x41), Máximo (0x82), Personalizado ambos (0xC3). Los dos controles de consigna 50–100 % aparecen únicamente con manual confirmado. Si las consignas no son válidas se deshabilitan; para entrar en manual se utiliza la consigna válida leída o 100 % como valor conservador si no está disponible. Una edición de canal conserva la consigna reconsultada del otro canal y exige que ambos sigan en manual. La barra confirma al terminar el arrastre o ajustar con teclado; los campos numéricos al pulsar Enter o perder el foco.
+- Escrituras explícitas y relectura. Las transiciones que lo requieren pasan por AUTO utilizando el protocolo ya validado. Al modificar una consigna en manual se verifica el modo y los porcentajes, sin volver a establecer el modo. Se conserva la recuperación AUTO de mejor esfuerzo si falla una escritura manual. Esta adaptación de la operación manual en el mismo modo no se ha probado físicamente.
+- Mantiene la envolvente de ensayos del puerto: alimentación CA, carga >=50 %, perfil Equilibrado para cualquier escritura; temperatura CPU válida <80 °C y GPU <80 °C cuando disponible para manual. No cambia el perfil automáticamente ni implementa curvas o límites térmicos de software. Las protecciones propias del firmware siguen a cargo del EC. La lectura no requiere Equilibrado. Si se rechaza un cambio se restaura la presentación mediante relectura, sin logs.
+- No guarda configuraciones Cooling en settings.ini ni las restaura en arranque o suspensión. No se ha comprobado la persistencia de ventiladores para todos los modos. La tarea RGB queda sin cambios.
+
+## Validación pendiente
+
+Compilación MSVC y prueba física: entrar en Cooling sin modificar nada; comprobar temperaturas y RPM; probar Auto/Máximo y manual en Equilibrado con CA y carga >=50 %, temperaturas de ensayo adecuadas; comprobar cambio de una sola consigna y retorno a AUTO. Verificar que cambiar módulo o minimizar detiene nuevas lecturas. No atribuir medidas de consumo de v0.5.26 a esta versión sin medir de nuevo.
