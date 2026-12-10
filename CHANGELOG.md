@@ -1,3 +1,9 @@
+## v0.5.47 — Fecha de fabricación de batería
+
+- Fecha de fabricación en Sistema → Batería (AAAA-MM-DD), consulta Win32 del mismo dispositivo y tag, respaldo WMI en la consulta de salud existente.
+- Validación de calendario gregoriano, fecha ausente o inválida no se inventa; una fila adicional de 22 DIP. Sin cambios de calibración, control, INI ni actividad residente.
+- Pruebas portables de fechas y geometría; MSVC y hardware pendientes.
+
 ## v0.5.46 — Información ampliada del equipo
 
 - Ventana Win32 de cinco categorías con iconos GDI suaves, lista con desplazamiento y copia de la categoría visible.

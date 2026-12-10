@@ -23,7 +23,8 @@ namespace layout {
 inline constexpr int width=520, panel_top=131, margin=14, rgb_offset=60;
 inline constexpr int mux_y=4, usb_y=64, combo_offset=21, combo_closed_height=32;
 inline constexpr int battery_limit_y=132,overdrive_y=167,timer_y=202,post_y=237,battery_header_y=274,battery_header_height=30;
-inline constexpr int telemetry_top=battery_header_y+44, telemetry_step=22, telemetry_height=20,telemetry_count=14;
+inline constexpr int telemetry_top=battery_header_y+44, telemetry_step=22, telemetry_height=20,telemetry_count=15;
+inline constexpr unsigned manufacture_date_index=13,calibration_index=14;
 inline constexpr int collapsed_panel_height=battery_header_y+battery_header_height+margin;
 inline constexpr int calibration_note_y=telemetry_top+telemetry_count*telemetry_step+4;
 inline constexpr int calibration_buttons_y=calibration_note_y+24;

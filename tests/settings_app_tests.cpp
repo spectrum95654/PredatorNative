@@ -114,7 +114,7 @@ int main(){
  check(direct.divider>direct.brightness+28&&direct.color>direct.picker+32);
  check(wave.direction>wave.brightness+28);
  check(layout::system_height(false)==449);
- check(layout::system_height(true)==827);
+ check(layout::system_height(true)==849);
  check(layout::viewport_height(805,600)==600);
  check(layout::viewport_height(400,600)==400);
  check(layout::scroll_limit(674,469)==205);
@@ -129,6 +129,25 @@ int main(){
  check(layout::battery_header_y+layout::battery_header_height<layout::telemetry_top);
  check(layout::panel_height(true)>=layout::telemetry_top+(layout::telemetry_count-1)*layout::telemetry_step+layout::telemetry_height);
 
+ check(layout::telemetry_count==15&&layout::manufacture_date_index==13&&layout::calibration_index==14);
+ check(layout::calibration_note_y>=layout::telemetry_top+layout::telemetry_count*layout::telemetry_step);
+ check(battery_manufacture_date(2025,7,16)==L"2025-07-16");
+ check(battery_manufacture_date(2024,2,29)==L"2024-02-29");
+ check(battery_manufacture_date(2000,2,29)==L"2000-02-29");
+ check(battery_manufacture_date(2100,2,29).empty());
+ check(battery_manufacture_date(2025,2,29).empty());
+ check(battery_manufacture_date(2025,4,31).empty());
+ check(battery_manufacture_date(0,0,0).empty());
+ check(battery_manufacture_date(65535,255,255).empty());
+ check(battery_manufacture_date(2025,0,16).empty());
+ check(battery_manufacture_date(2025,13,16).empty());
+ check(battery_manufacture_date(2025,7,0).empty());
+ check(battery_manufacture_date_wmi(L"20250716000000.000000+000")==L"2025-07-16");
+ check(battery_manufacture_date_wmi(L"20250716******.******+***")==L"2025-07-16");
+ check(battery_manufacture_date_wmi(L"20250229000000.000000+000").empty());
+ check(battery_manufacture_date_wmi(L"********000000.000000+000").empty());
+ check(battery_manufacture_date_wmi(L"20250716000000.000000:000").empty());
+ check(battery_manufacture_date_wmi(L"20250716").empty());
  check(battery_capacity(0,true)==0);check(!battery_capacity(123,false));check(!battery_capacity(0xffffffffu,true));
  check(!battery_voltage(0));check(!battery_voltage(0xffffffffu));check(battery_voltage(16420)==16420);
  check(!battery_rate((std::numeric_limits<int32_t>::min)(),true));check(!battery_rate(100,false));check(battery_rate(0,true)==0);
