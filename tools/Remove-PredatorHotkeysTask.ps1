@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$Exe = (Join-Path $PSScriptRoot 'PredatorSettings.exe'))
+param([string]$Exe = (Join-Path $PSScriptRoot 'PredatorSenseNative.exe'))
 $ErrorActionPreference = 'Stop'
 $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $name = "PredatorHotkeys-$sid"

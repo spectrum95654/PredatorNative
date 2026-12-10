@@ -5,7 +5,9 @@
 #include <commctrl.h>
 #include <windowsx.h>
 #include <algorithm>
+#include <initializer_list>
 #include <string>
+#include "../common/rounded_checkbox.hpp"
 namespace dark_ui {
 inline constexpr COLORREF bg=RGB(255,255,255), field=RGB(255,255,255), tab=RGB(243,243,243), line=RGB(218,218,218), fg=RGB(35,35,35), muted=RGB(105,105,105), disabled=RGB(170,170,170), blue=RGB(0,120,215), outline=RGB(0,120,215), white=RGB(255,255,255);
 inline int scale(HWND h,int n){return MulDiv(n,static_cast<int>(GetDpiForWindow(h)),96);}
@@ -17,13 +19,27 @@ inline void label(HDC dc,HWND h,const wchar_t* str,RECT r,UINT flags,COLORREF c=
 inline void dot(HDC dc,RECT r,COLORREF color,COLORREF border){int s=SaveDC(dc);SelectObject(dc,GetStockObject(DC_BRUSH));SelectObject(dc,GetStockObject(DC_PEN));SetDCBrushColor(dc,color);SetDCPenColor(dc,border);Ellipse(dc,r.left,r.top,r.right,r.bottom);RestoreDC(dc,s);}
 inline LRESULT colors(UINT msg,WPARAM w,LPARAM l){auto dc=reinterpret_cast<HDC>(w);auto h=reinterpret_cast<HWND>(l);bool edit=msg==WM_CTLCOLOREDIT||msg==WM_CTLCOLORLISTBOX; wchar_t cls[32]{};GetClassNameW(h,cls,32);if(lstrcmpiW(cls,L"Edit")==0)edit=true;SetTextColor(dc,IsWindowEnabled(h)?fg:disabled);SetBkColor(dc,edit?field:bg);SetBkMode(dc,edit?OPAQUE:TRANSPARENT);return reinterpret_cast<LRESULT>(edit?field_brush():brush());}
 // Small monochrome vector icons; all geometry is drawn with native GDI.
-inline void module_icon(HDC dc,int cx,int cy,int size,int index){
+inline void module_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg){
  const int saved=SaveDC(dc);SetMapMode(dc,MM_ANISOTROPIC);SetWindowExtEx(dc,24,24,nullptr);SetViewportExtEx(dc,size,size,nullptr);SetViewportOrgEx(dc,cx-size/2,cy-size/2,nullptr);
- auto pen=CreatePen(PS_SOLID,2,fg);SelectObject(dc,pen);SelectObject(dc,GetStockObject(NULL_BRUSH));
- if(index==0){POINT a[]={{19,12},{21,9},{19,5},{15,3},{10,3},{5,6},{3,11},{4,16},{8,20},{12,21},{14,18},{12,15},{14,12},{19,12}};Polyline(dc,a,static_cast<int>(sizeof(a)/sizeof(a[0])));for(auto p:{POINT{8,9},POINT{13,7},POINT{17,9},POINT{7,14}})Ellipse(dc,p.x-1,p.y-1,p.x+2,p.y+2);}
- else if(index==1){Ellipse(dc,9,9,15,15);POINT a[]={{12,9},{11,5},{14,2},{18,4},{19,7},{15,11}};POINT b[]={{15,12},{19,11},{22,14},{20,18},{17,19},{13,15}};POINT c[]={{12,15},{13,19},{10,22},{6,20},{5,17},{9,13}};POINT d[]={{9,12},{5,13},{2,10},{4,6},{7,5},{11,9}};for(auto p:{a,b,c,d})Polyline(dc,p,6);}
- else if(index==3){RoundRect(dc,2,5,22,19,3,3);for(int y:{9,12})for(int x:{6,10,14,18}){MoveToEx(dc,x,y,nullptr);LineTo(dc,x+1,y);}MoveToEx(dc,7,16,nullptr);LineTo(dc,17,16);}
- else {POINT a[]={{9,3},{15,3},{16,6},{19,6},{21,10},{19,12},{21,14},{19,18},{16,18},{15,21},{9,21},{8,18},{5,18},{3,14},{5,12},{3,10},{5,6},{8,6},{9,3}};Polyline(dc,a,17);Ellipse(dc,9,9,15,15);}
+ auto pen=CreatePen(PS_SOLID,2,ink);SelectObject(dc,pen);SelectObject(dc,GetStockObject(NULL_BRUSH));
+ auto line=[&](int x,int y,int a,int b){MoveToEx(dc,x,y,nullptr);LineTo(dc,a,b);};
+ if(index==0){RoundRect(dc,2,5,22,19,4,4);for(int y:{9,12})for(int x:{5,9,13,17})line(x,y,x+2,y);line(7,16,17,16);}
+ else if(index==1){Ellipse(dc,10,10,14,14);POINT a[]={{12,10},{7,7},{7,3},{12,2},{16,5},{14,10}};POINT b[]={{14,12},{17,7},{21,7},{22,12},{19,16},{14,14}};POINT c[]={{12,14},{17,17},{17,21},{12,22},{8,19},{10,14}};POINT d[]={{10,12},{7,17},{3,17},{2,12},{5,8},{10,10}};for(auto p:{a,b,c,d})Polyline(dc,p,6);}
+ else if(index==3){Arc(dc,2,3,22,23,3,19,21,19);line(12,15,18,9);Ellipse(dc,11,14,13,16);line(5,12,7,12);line(12,6,12,8);line(19,12,21,12);}
+ else {POINT a[]={{9,3},{15,3},{16,6},{19,6},{21,10},{19,12},{21,14},{19,18},{16,18},{15,21},{9,21},{8,18},{5,18},{3,14},{5,12},{3,10},{5,6},{8,6},{9,3}};Polyline(dc,a,19);Ellipse(dc,9,9,15,15);}
+ RestoreDC(dc,saved);DeleteObject(pen);
+}
+// Icons from the approved mock-up: leaf, crescent, balance, lightning, flame.
+inline void profile_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg){
+ const int saved=SaveDC(dc);SetMapMode(dc,MM_ANISOTROPIC);SetWindowExtEx(dc,24,24,nullptr);SetViewportExtEx(dc,size,size,nullptr);SetViewportOrgEx(dc,cx-size/2,cy-size/2,nullptr);
+ auto pen=CreatePen(PS_SOLID,2,ink);SelectObject(dc,pen);SelectObject(dc,GetStockObject(NULL_BRUSH));
+ auto line=[&](int x,int y,int a,int b){MoveToEx(dc,x,y,nullptr);LineTo(dc,a,b);};
+ auto curve=[&](int x,int y,std::initializer_list<POINT> p){MoveToEx(dc,x,y,nullptr);PolyBezierTo(dc,p.begin(),static_cast<DWORD>(p.size()));};
+ if(index==0){curve(4,20,{{1,14},{5,7},{11,5},{15,4},{19,5},{22,2},{22,10},{19,18},{13,20},{9,22},{6,22},{4,20}});curve(3,23,{{6,16},{10,13},{16,10}});}
+ else if(index==1){curve(20,15,{{18,21},{10,23},{5,18},{0,13},{4,4},{11,3},{8,8},{11,15},{16,16},{18,17},{19,16},{20,15}});}
+ else if(index==2){line(12,3,12,21);line(5,21,19,21);line(3,6,21,6);line(5,6,1,15);line(5,6,9,15);curve(1,15,{{2,19},{8,19},{9,15}});line(19,6,15,15);line(19,6,23,15);curve(15,15,{{16,19},{22,19},{23,15}});}
+ else if(index==3){POINT p[]={{13,2},{3,14},{10,14},{9,22},{21,10},{13,10},{13,2}};Polyline(dc,p,7);}
+ else {curve(12,2,{{13,7},{18,8},{20,13},{25,22},{9,26},{5,18},{1,13},{6,9},{8,7},{7,12},{10,12},{12,9},{14,7},{13,4},{12,2}});curve(12,13,{{12,15},{17,17},{15,20},{14,22},{10,23},{9,20},{7,17},{10,15},{12,13}});}
  RestoreDC(dc,saved);DeleteObject(pen);
 }
 enum Kind:UINT_PTR {Combo=1, Slider, Tabs, Divider, Edit};
@@ -48,5 +64,5 @@ inline LRESULT CALLBACK paint(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR kind,DWOR
  return result;
 }
 inline DWORD style_for(const wchar_t* cls,DWORD style){if(lstrcmpiW(cls,L"ComboBox")==0)return style|CBS_OWNERDRAWFIXED|CBS_HASSTRINGS;return style;}
-inline void attach(HWND h,const wchar_t* cls,DWORD style){UINT_PTR k=0;if(lstrcmpiW(cls,L"ComboBox")==0){k=Combo;SendMessageW(h,CB_SETITEMHEIGHT,-1,scale(h,25));SendMessageW(h,CB_SETITEMHEIGHT,0,scale(h,26));}else if(lstrcmpiW(cls,TRACKBAR_CLASSW)==0)k=Slider;else if(lstrcmpiW(cls,WC_TABCONTROLW)==0)k=Tabs;else if(lstrcmpiW(cls,L"Static")==0&&((style&SS_TYPEMASK)==SS_ETCHEDHORZ||(style&SS_TYPEMASK)==SS_ETCHEDVERT))k=Divider;else if(lstrcmpiW(cls,L"Edit")==0&&!(style&ES_MULTILINE))k=Edit;if(k){SetWindowSubclass(h,paint,k,0);if(k==Edit){SetWindowLongPtrW(h,GWL_EXSTYLE,GetWindowLongPtrW(h,GWL_EXSTYLE)&~WS_EX_CLIENTEDGE);SetWindowPos(h,nullptr,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_FRAMECHANGED);}}}
+inline void attach(HWND h,const wchar_t* cls,DWORD style){if(lstrcmpiW(cls,L"Button")==0&&(style&BS_TYPEMASK)==BS_AUTOCHECKBOX){rounded_checkbox::attach(h);return;}UINT_PTR k=0;if(lstrcmpiW(cls,L"ComboBox")==0){k=Combo;SendMessageW(h,CB_SETITEMHEIGHT,-1,scale(h,25));SendMessageW(h,CB_SETITEMHEIGHT,0,scale(h,26));}else if(lstrcmpiW(cls,TRACKBAR_CLASSW)==0)k=Slider;else if(lstrcmpiW(cls,WC_TABCONTROLW)==0)k=Tabs;else if(lstrcmpiW(cls,L"Static")==0&&((style&SS_TYPEMASK)==SS_ETCHEDHORZ||(style&SS_TYPEMASK)==SS_ETCHEDVERT))k=Divider;else if(lstrcmpiW(cls,L"Edit")==0&&!(style&ES_MULTILINE))k=Edit;if(k){SetWindowSubclass(h,paint,k,0);if(k==Edit){SetWindowLongPtrW(h,GWL_EXSTYLE,GetWindowLongPtrW(h,GWL_EXSTYLE)&~WS_EX_CLIENTEDGE);SetWindowPos(h,nullptr,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_FRAMECHANGED);}}}
 }

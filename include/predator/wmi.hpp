@@ -13,6 +13,9 @@ void hr_check(HRESULT hr,const char* operation);
 struct ComSession { ComSession();~ComSession();ComSession(const ComSession&)=delete;ComSession& operator=(const ComSession&)=delete; };
 class Wmi {
  ComPtr<IWbemServices> svc_;
+ // One class definition per short-lived COM session; never cache active instance or state.
+ mutable std::wstring cached_class_;
+ mutable WmiObject cached_def_;
 public:
  explicit Wmi(const wchar_t* ns);
  std::vector<WmiObject> query(const std::wstring& wql) const;

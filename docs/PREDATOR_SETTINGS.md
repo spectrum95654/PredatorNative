@@ -1,3 +1,5 @@
+> Desde v0.5.33 el ejecutable y objetivo de compilación se llaman `PredatorSenseNative.exe` y `PredatorSenseNative`. Las referencias anteriores a PredatorSettings y recursos OSD de Acer son históricas; v0.5.33 usa OSD propios. Actualizar las tareas existentes al nuevo ejecutable.
+
 # PredatorSettings — v0.5.31
 
 Autor: Abel Elias Ledo Amachi. Acer Predator Helios Neo 16 PHN16-73, BIOS V1.28; Windows AMD64, C++17 / Win32 / MSVC /MT. Aplicación unificada con iluminación RGB. No se utiliza PredatorSense, OpenRGB, ni otras aplicaciones PredatorNative como intermediarios.

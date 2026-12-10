@@ -1,3 +1,50 @@
+## v0.5.37 — Directo y Estático independientes
+
+- Tramas A4 de teclado, botón y tapa corregidas según el registro Acer del 10/12/2026: Directo y Estático comparten modo físico 02; máscaras y parámetro de dirección diferenciados.
+- Respiración personalizable solo en botón; Neón multicolor; OPMODE 06 eliminado de la UI, restauración y codificador de escritura.
+- Preferencias RGB v2: modo activo y memoria por dispositivo y modo, sin migración del INI anterior. No hay escrituras de arranque de GUI ni restauración de preferencias ausentes/legadas.
+- Se conservan los cuatro reportes de Directo del teclado, las guardas, las esperas y el trabajador temporal. Se omiten lotes idénticos solo si se aplicaron correctamente en esta sesión. Los demás efectos de teclado mantienen el protocolo anterior; validación física pendiente.
+- Doce suites portables superadas; MSVC y comprobación física pendientes. Sin cambios a Cooling, perfiles, teclas, Sistema o instalador, salvo versión.
+
+## v0.5.36 — Optimización de esperas, carga diferida y cierre
+
+- Finalización de trabajadores mediante `MsgWaitForMultipleObjectsEx`, incluidos Rendimiento, bandeja, instalación y guardado RGB. El cierre normal no hace `join` de trabajadores aún activos desde la ventana.
+- Suscripciones y escucha de perfiles: solicitud de parada y reanudación diferida hasta que el trabajador anterior termina; sin solapamiento de lectores HID.
+- Sistema y temporizador de teclado consultados bajo demanda; Batería y Procesador crean controles en la primera expansión. Procesador usa el trabajador existente de Sistema.
+- Lecturas WMI semisíncronas con presupuesto de espera y caché local de definición de clase; instancia activa y firma de cada método siguen verificándose.
+- Verificación dirigida de ventiladores, reutilización del evento HID durante espera, y cierre sin guardado si el RGB no cambió.
+- Se mantienen pruebas aisladas, protocolos, guardas y retardos de escritura. Compilación Win32/MSVC y pruebas físicas pendientes.
+
+## v0.5.35 — Revisión de estructura y controles nativos
+
+- Casillas redondeadas GDI compartidas, escalado DPI en instalador.
+- Pruebas y diagnóstico optativos; OSD PNG histórico, catálogo de recursos, telemetría de referencia y dispatcher de diagnóstico aislados de producción.
+- Tareas programadas compartidas, versión centralizada, corrección de redeclaración en desinstalador, control de fallo de temporizador, menos redibujados y reintentos HID explícitamente acotados.
+- Diagnóstico histórico de ciclo completo vuelve a usar la política CA de cinco perfiles; producción conserva ciclo por máscara y alimentación.
+- Sin cambios en comandos HID/WMI, guardas, preferencias ni frecuencias de monitorización de producción. 12/12 pruebas portables; Windows y MSVC pendientes.
+
+## v0.5.34 — Instalador nativo
+
+- Instalador Win32 x64 con ejecutable embebido; tareas independientes de RGB y Hotkeys, accesos directos y desinstalación.
+- Workflow genera Setup y ZIP portable; preferencias conservadas.
+- Sin cambios a protocolos de hardware, monitorización u OSD.
+- Pruebas portables 12/12; instalación Windows pendiente.
+
+# v0.5.33
+
+- Nombre y objetivo CMake PredatorSenseNative; icono ICO integrado y compartido con bandeja. Créditos en menú desplegable. Pestañas Rendimiento, Refrigeración, Iluminación y Sistema; Rendimiento inicial y tres secciones plegables.
+- OSD propios GDI para cinco perfiles y ocho estados de teclas, arriba centrados, referencia 178x128 / 2 % / 1 s (margen y duración exactos pendientes). Sin recursos gráficos externos en producción.
+- Procesador (Windows): mínimo, máximo, EPP y siete modos de impulso, CA/batería y clases 0/1, lectura a demanda, escritura explícita validada con relectura y reversión de mejor esfuerzo. Boost común. Información del equipo a demanda.
+- Se conservan protocolos de hardware, intervalo Cooling 1 s, preferencias, tareas y separación de procesos. Actualizar las rutas de tareas existentes al nuevo EXE. No se cambia automáticamente política de CPU al cambiar perfil.
+- Pendientes: MSVC, comprobación física, clases de eficiencia, OSD exacto, persistencia tras suspensión, Copilot, sonido POST, MHz e instalador definitivo.
+
+# v0.5.32
+
+- PredatorHotkeys: perfil actual, selección directa y filtro de perfiles del botón físico, con iconos propios GDI (hoja, luna, balanza, rayo y llama).
+- Bandeja nativa `Shell_NotifyIconW`, recuperación `TaskbarCreated`, selección de perfil, apertura y salida; se conserva una sola instancia residente.
+- Interruptores de escucha, inicio de sesión mediante Task Scheduler, bandeja y OSD independientes; botón Predator configurable. Preferencias independientes de RGB, actualización por mensajes sin sondeo continuo.
+- Se mantienen las guardas de perfil, orden del ciclo, RGB/Cooling/Sistema independientes y monitorización de Cooling de v0.5.31. Pruebas portables 12/12; MSVC y hardware pendientes.
+
 # v0.5.31
 
 - Cooling: intervalo fijo de 1 s; eliminado el selector.

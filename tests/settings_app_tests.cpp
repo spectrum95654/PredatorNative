@@ -1,3 +1,5 @@
+#include "hotkeys_model.hpp"
+#include "cpu_power_model.hpp"
 #include "settings_model.hpp"
 #include "cooling_model.hpp"
 #include "predator/battery.hpp"
@@ -10,6 +12,14 @@ using namespace predator::settings;
 void check(bool ok){if(!ok)throw std::runtime_error("settings test failed");}
 template<class F> void reject(F f){try{f();}catch(const std::exception&){return;}throw std::runtime_error("invalid setting accepted");}
 int main(){
+ using predator::Profile;
+ using CpuValues=std::array<std::optional<unsigned>,4>;CpuValues old{5,100,25,2},low{5,10,80,0};check(cpu_power_model::valid(old,low));check(cpu_power_model::order(old,low)[0]==0);check(cpu_power_model::order(low,CpuValues{90,100,25,2})[0]==1);check(!cpu_power_model::valid(old,CpuValues{50,10,80,0}));check(!cpu_power_model::valid(old,CpuValues{0,0,80,0}));check(!cpu_power_model::valid(old,CpuValues{5,100,101,0}));check(!cpu_power_model::valid(old,CpuValues{5,100,80,7}));check(!cpu_power_model::valid(old,CpuValues{5,100,std::nullopt,0}));check(cpu_power_model::valid(CpuValues{5,100,std::nullopt,2},CpuValues{5,10,std::nullopt,0}));
+ for(unsigned mask=1;mask<=31;++mask){for(unsigned i=0;i<5;++i){auto before=static_cast<Profile>(i);auto got=predator::next_available_profile(before,1,1,100,mask);auto c=predator::next_ac_profile(before);std::optional<Profile> expected;for(int n=0;n<4;++n){if(mask&predator::profile_bit(*c)){expected=c;break;}c=predator::next_ac_profile(*c);}check(got==expected);if(got)check(*got!=before);}}
+ check(!predator::next_available_profile(Profile::Eco,1,1,100,0));check(!predator::next_available_profile(Profile::Eco,1,1,100,32));
+ check(predator::next_available_profile(Profile::Balanced,1,1,100,1)==Profile::Turbo);
+ check(!predator::next_available_profile(Profile::Balanced,1,1,49,1));check(!predator::next_available_profile(Profile::Balanced,4,1,100,1));
+ hotkeys_model::Preferences hot;check(hotkeys_model::valid(hot));hot.osd=2;check(hotkeys_model::osd_enabled(hot,predator::OsdState::CapsOn));check(!hotkeys_model::osd_enabled(hot,predator::OsdState::NumOn));hot.profiles=0;check(!hotkeys_model::valid(hot));
+
  using cooling::Mode;
  check(cooling::mode(0x41)==Mode::Auto);check(cooling::mode(0x82)==Mode::Maximum);check(cooling::mode(0xc3)==Mode::Manual);
  check(cooling::mode(0x43)==Mode::Manual);check(cooling::mode(0xc1)==Mode::Manual);check(cooling::recognized(0x43));check(cooling::recognized(0xc1));check(cooling::recognized(0x42));check(cooling::recognized(0x81));check(!cooling::recognized(0xff));

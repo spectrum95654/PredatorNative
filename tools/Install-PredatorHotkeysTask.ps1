@@ -1,11 +1,11 @@
 [CmdletBinding()]
-param([string]$Exe = (Join-Path $PSScriptRoot 'PredatorSettings.exe'))
+param([string]$Exe = (Join-Path $PSScriptRoot 'PredatorSenseNative.exe'))
 $ErrorActionPreference = 'Stop'
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = [Security.Principal.WindowsPrincipal]::new($identity)
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Ejecute como administrador con la cuenta habitual de Windows.' }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
-if ([IO.Path]::GetFileName($Exe) -ne 'PredatorSettings.exe') { throw 'Seleccione PredatorSettings.exe.' }
+if ([IO.Path]::GetFileName($Exe) -ne 'PredatorSenseNative.exe') { throw 'Seleccione PredatorSenseNative.exe.' }
 $sid = $identity.User.Value
 $name = "PredatorHotkeys-$sid"
 $escaped = [Security.SecurityElement]::Escape($Exe)

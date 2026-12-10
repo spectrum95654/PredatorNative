@@ -38,11 +38,6 @@ void valid_hardware(const HardwarePreferences& p){
  if(p.fans){auto f=*p.fans;if(static_cast<unsigned>(f.mode)>6||f.cpu_percent<50||f.cpu_percent>100||f.gpu_percent<50||f.gpu_percent>100)throw std::invalid_argument("Invalid fan preference");}
  if(p.lights.size()>6)throw std::invalid_argument("Too many light preferences");
  unsigned masks[3]{};for(const auto& l:p.lights){led_effect(l);unsigned i=l.target==LedTarget::Keyboard?0:l.target==LedTarget::Button?1:2;if(masks[i]&l.mask)throw std::invalid_argument("Overlapping light preferences");masks[i]|=l.mask;}
- for(size_t i=0;i<p.rgb_brightness.size();++i)if(p.rgb_brightness[i]){
-  if(*p.rgb_brightness[i]>100)throw std::invalid_argument("Invalid RGB brightness preference");
-  bool found=false;for(const auto& l:p.lights){unsigned j=l.target==LedTarget::Keyboard?0:l.target==LedTarget::Button?1:2;if(j==i&&l.effect==LedEffect::OperatingMode)found=true;}
-  if(!found)throw std::invalid_argument("RGB brightness preference without OperatingMode");
- }
  if(p.keyboard_timeout)keyboard_write(0,*p.keyboard_timeout);
  if(p.usb)usb_command(*p.usb);
  if(p.mux)mux_command(*p.mux);
@@ -55,7 +50,6 @@ std::string encode_hardware_preferences(const HardwarePreferences& p){
  if(p.profile)s<<"profile="<<static_cast<unsigned>(*p.profile)<<'\n';
  if(p.fans)s<<"fans="<<static_cast<unsigned>(p.fans->mode)<<','<<p.fans->cpu_percent<<','<<p.fans->gpu_percent<<'\n';
  for(auto& l:p.lights)s<<"light="<<static_cast<unsigned>(l.target)<<','<<l.mask<<','<<static_cast<unsigned>(l.effect)<<','<<l.brightness<<','<<l.speed<<','<<l.direction<<','<<unsigned(l.color.r)<<','<<unsigned(l.color.g)<<','<<unsigned(l.color.b)<<'\n';
- for(size_t i=0;i<p.rgb_brightness.size();++i)if(p.rgb_brightness[i])s<<"rgb_brightness="<<i<<','<<*p.rgb_brightness[i]<<'\n';
  if(p.keyboard_timeout)s<<"keyboard_timeout="<<*p.keyboard_timeout<<'\n';
  if(p.battery_limit)s<<"battery_limit="<<*p.battery_limit<<'\n';
  if(p.usb)s<<"usb="<<p.usb->enabled<<','<<p.usb->cutoff<<'\n';
@@ -70,7 +64,6 @@ HardwarePreferences decode_hardware_preferences(std::string_view text){
  else if(k=="profile"&&!p.profile){auto n=numbers(v,1)[0];if(n>4)throw std::runtime_error("Profile");p.profile=static_cast<Profile>(n);}
  else if(k=="fans"&&!p.fans){auto n=numbers(v,3);if(n[0]>6)throw std::runtime_error("Fan mode");p.fans=FanPreference{static_cast<FanPreferenceMode>(n[0]),n[1],n[2]};}
  else if(k=="light"&&p.lights.size()<6){auto n=numbers(v,9);if(n[0]>255||n[2]>255||n[6]>255||n[7]>255||n[8]>255)throw std::runtime_error("LED byte out of range");p.lights.push_back({static_cast<LedTarget>(n[0]),n[1],static_cast<LedEffect>(n[2]),n[3],n[4],n[5],{static_cast<uint8_t>(n[6]),static_cast<uint8_t>(n[7]),static_cast<uint8_t>(n[8])}});}
- else if(k=="rgb_brightness"){auto n=numbers(v,2);if(n[0]>=p.rgb_brightness.size()||n[1]>100||p.rgb_brightness[n[0]])throw std::runtime_error("Invalid or duplicate RGB brightness");p.rgb_brightness[n[0]]=n[1];}
  else if(k=="keyboard_timeout"&&!p.keyboard_timeout)p.keyboard_timeout=numbers(v,1)[0];
  else if(k=="battery_limit"&&!p.battery_limit)p.battery_limit=boolean(numbers(v,1)[0]);
  else if(k=="overdrive"&&!p.overdrive)p.overdrive=boolean(numbers(v,1)[0]);

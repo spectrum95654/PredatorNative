@@ -12,7 +12,8 @@ void frame(std::ostream* trace,const char* prefix,const Report& r){if(!trace)ret
 template<class Decode> auto request(HidCollection& h,Report tx,const char* stage,std::ostream* trace,Decode decode){
  note(trace,stage);frame(trace,"TX",tx);h.send_feature(tx);note(trace,"SetFeature: OK");
  constexpr DWORD delays[]={20,40,60};
- for(unsigned i=0;;++i){Sleep(delays[i]);try{auto rx=h.receive_feature();frame(trace,"RX",rx);return decode(rx);}catch(const std::runtime_error& e){note(trace,e.what());if(i==2)throw std::runtime_error(std::string(stage)+": "+e.what());}}
+ for(unsigned i=0;i<sizeof(delays)/sizeof(delays[0]);++i){Sleep(delays[i]);try{auto rx=h.receive_feature();frame(trace,"RX",rx);return decode(rx);}catch(const std::runtime_error& e){note(trace,e.what());if(i+1==sizeof(delays)/sizeof(delays[0]))throw std::runtime_error(std::string(stage)+": "+e.what());}}
+ throw std::runtime_error(std::string(stage)+": no valid response");
 }
 void init_keyboard(HidCollection& h,std::ostream* trace){request(h,keyboard_init(),"Timer init",trace,[](const Report& r){validate_keyboard_init(r);return true;});Sleep(20);}
 KeyboardState read_timer(HidCollection& h,std::ostream* trace){return request(h,keyboard_read(),"Timer read",trace,decode_keyboard);}

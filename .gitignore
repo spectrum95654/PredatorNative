@@ -4,3 +4,6 @@ out/
 *.user
 *.suo
 local_assets/
+
+portable/
+dist/

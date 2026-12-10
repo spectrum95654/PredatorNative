@@ -1,28 +1,36 @@
 #pragma once
-#include "predator/config.hpp"
+#include "predator/lighting_protocol.hpp"
 #include <array>
-#include <string_view>
+#include <filesystem>
 #include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
 namespace rgb {
 using namespace predator;
-struct Zone { bool enabled=false; LedSettings light; };
-using Zones=std::array<Zone,6>;
-constexpr bool has_direction(LedEffect effect) noexcept { return effect==LedEffect::Wave; }
-constexpr unsigned speed_max(LedTarget target) noexcept {return target==LedTarget::Keyboard?9u:5u;}
-constexpr bool has_speed(LedEffect effect) noexcept {return effect!=LedEffect::Static&&effect!=LedEffect::OperatingMode;}
+inline constexpr std::array<LedEffect,9> effects{LedEffect::Direct,LedEffect::Static,LedEffect::Breathing,LedEffect::Neon,LedEffect::Wave,LedEffect::Shifting,LedEffect::Zoom,LedEffect::Meteor,LedEffect::Twinkling};
+constexpr bool has_direction(LedEffect e) noexcept {return e==LedEffect::Wave;}
+constexpr bool has_speed(LedEffect e) noexcept {return e!=LedEffect::Direct&&e!=LedEffect::Static&&e!=LedEffect::OperatingMode;}
+constexpr unsigned speed_max(LedTarget t) noexcept {return t==LedTarget::Keyboard?9u:5u;}
 constexpr bool same_color(LedColor a,LedColor b) noexcept {return a.r==b.r&&a.g==b.g&&a.b==b.b;}
-std::optional<LedColor> parse_hex_color(std::wstring_view text) noexcept;
-std::optional<unsigned> parse_slider_value(std::wstring_view text,unsigned lo,unsigned hi) noexcept;
-constexpr size_t target_index(LedTarget target) noexcept {return target==LedTarget::Keyboard?0u:target==LedTarget::Button?1u:2u;}
-unsigned editor_brightness(const HardwarePreferences&,const LedSettings&) noexcept;
-Zones empty_zones();
-Zones expand(const HardwarePreferences&);
-HardwarePreferences collect(const Zones&,std::optional<unsigned> timeout);
-HardwarePreferences canonical_rgb(const HardwarePreferences&);
-void validate_rgb(const HardwarePreferences&);
-HardwarePreferences replace_target(const HardwarePreferences& saved,const HardwarePreferences& desired,LedTarget target);
-// Legacy timer metadata is ignored; only RGB is persisted by the editor.
-HardwarePreferences load_rgb_preferences(const std::filesystem::path&);
-bool save_rgb_on_close(const std::filesystem::path&,const HardwarePreferences& initial,const HardwarePreferences& applied);
-bool same_target(const HardwarePreferences& saved,const HardwarePreferences& desired,LedTarget target);
+constexpr size_t target_index(LedTarget t) noexcept {return t==LedTarget::Keyboard?0u:t==LedTarget::Button?1u:2u;}
+constexpr LedTarget target_at(size_t i) noexcept {return i==0?LedTarget::Keyboard:i==1?LedTarget::Button:LedTarget::Lid;}
+constexpr unsigned color_count(LedTarget t,LedEffect e) noexcept {return e==LedEffect::Direct?(t==LedTarget::Keyboard?4u:1u):e==LedEffect::Static||(t==LedTarget::Button&&e==LedEffect::Breathing)?1u:0u;}
+size_t mode_index(LedEffect);
+struct Mode {LedEffect effect=LedEffect::Direct;unsigned brightness=50,speed=0,direction=0;std::array<LedColor,4> colors{};};
+struct Device {std::optional<LedEffect> active;std::array<std::optional<Mode>,effects.size()> modes;};
+struct Preferences {std::array<Device,3> devices;};
+Mode default_mode(LedTarget,LedEffect);
+std::vector<LedSettings> reports(LedTarget,const Mode&);
+std::vector<LedSettings> active_reports(const Preferences&);
+Mode remembered(const Preferences&,LedTarget,LedEffect);
+void remember(Preferences&,LedTarget,const Mode&,bool activate);
+std::optional<LedColor> parse_hex_color(std::wstring_view) noexcept;
+std::optional<unsigned> parse_slider_value(std::wstring_view,unsigned,unsigned) noexcept;
+std::string encode(const Preferences&);
+Preferences decode(std::string_view);
+Preferences load_rgb_preferences(const std::filesystem::path&);
+bool preferences_changed(const Preferences&,const Preferences&);
+bool save_rgb_on_close(const std::filesystem::path&,const Preferences&,const Preferences&);
+bool same_target(const Preferences&,LedTarget,const Mode&);
 }

@@ -36,5 +36,5 @@ void set_lights(const std::vector<LedSettings>& settings){
  for(size_t i=0;i<reports.size();++i){require_ac50();e.send(led_select(settings[i].target));e.send(reports[i]);}
 }
 void set_light(const LedSettings& settings){set_lights({settings});}
-void set_static_light(LedTarget t,unsigned mask,unsigned brightness,LedColor color){set_light({t,mask,LedEffect::Static,brightness,0,0,color});}
+void set_static_light(LedTarget t,unsigned mask,unsigned brightness,LedColor color){set_light({t,mask,LedEffect::Direct,brightness,0,0,color});}
 }

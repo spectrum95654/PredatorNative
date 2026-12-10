@@ -27,11 +27,15 @@ constexpr bool profile_write_allowed(Profile p,uint8_t hid_ac,uint8_t windows_ac
  if(p==Profile::Eco&&hid_ac!=1)return battery>=30&&battery<=100;
  return true;
 }
-constexpr std::optional<Profile> next_available_profile(Profile current,uint8_t hid_ac,uint8_t windows_ac,uint8_t battery) noexcept {
+constexpr unsigned all_profiles_mask=0x1f;
+constexpr unsigned profile_bit(Profile p) noexcept {return static_cast<unsigned>(p)<5?1u<<static_cast<unsigned>(p):0u;}
+constexpr bool valid_profile_mask(unsigned mask) noexcept {return mask!=0&&(mask&~all_profiles_mask)==0;}
+constexpr std::optional<Profile> next_available_profile(Profile current,uint8_t hid_ac,uint8_t windows_ac,uint8_t battery,unsigned mask=all_profiles_mask) noexcept {
+ if(!valid_profile_mask(mask))return {};
  auto candidate=next_ac_profile(current);
  for(unsigned n=0;n<4&&candidate;++n){
   if(*candidate==current)return std::nullopt;
-  if(profile_write_allowed(*candidate,hid_ac,windows_ac,battery))return candidate;
+  if((mask&profile_bit(*candidate))&&profile_write_allowed(*candidate,hid_ac,windows_ac,battery))return candidate;
   candidate=next_ac_profile(*candidate);
  }
  return std::nullopt;

@@ -1,11 +1,11 @@
 # Run as the intended Windows user (elevated if needed). No service or resident helper.
 [CmdletBinding()]
-param([string]$Exe = (Join-Path $PSScriptRoot 'PredatorSettings.exe'), [switch]$EnableResume)
+param([string]$Exe = (Join-Path $PSScriptRoot 'PredatorSenseNative.exe'), [switch]$EnableResume)
 $ErrorActionPreference = 'Stop'
 $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run this script as administrator, using the same Windows account that owns settings.ini.' }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
-if ([IO.Path]::GetFileName($Exe) -ne 'PredatorSettings.exe') { throw 'Select PredatorSettings.exe.' }
+if ([IO.Path]::GetFileName($Exe) -ne 'PredatorSenseNative.exe') { throw 'Select PredatorSenseNative.exe.' }
 $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $name = "PredatorRGB-Restore-$sid"
 $escaped = [Security.SecurityElement]::Escape($Exe)

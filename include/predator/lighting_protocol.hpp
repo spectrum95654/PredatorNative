@@ -9,8 +9,9 @@ struct LedCaps { LedTarget target; unsigned zones; std::uint32_t modes; };
 LedReport led_select(LedTarget target);
 LedCaps parse_led_caps(const LedReport&,LedTarget);
 void validate_led_targets(const LedReport&);
-// Device firmware effect IDs, distinct from Acer software mode IDs.
-enum class LedEffect : std::uint8_t { Static=2, Breathing=4, Neon=5, OperatingMode=6, Wave=7, Shifting=8, Zoom=9, Meteor=10, Twinkling=11 };
+// Logical modes. Direct is a software-only ID; both Direct and Static use wire ID 0x02.
+// 0x06 (Operating Mode) is historical and deliberately not writable.
+enum class LedEffect : std::uint8_t { Static=2, Breathing=4, Neon=5, OperatingMode=6, Wave=7, Shifting=8, Zoom=9, Meteor=10, Twinkling=11, Direct=12 };
 struct LedSettings { LedTarget target; unsigned mask; LedEffect effect; unsigned brightness,speed,direction; LedColor color; };
 bool led_supports(const LedCaps&,LedEffect) noexcept;
 LedReport led_effect(const LedSettings&);

@@ -16,6 +16,8 @@ Report HidCollection::receive_feature(){if(button_)throw std::logic_error("Wrong
 Report HidCollection::exchange(Report tx,DWORD settle_ms){send_feature(tx);Sleep(settle_ms);return receive_feature();}
 bool HidCollection::wait_profile_button(DWORD timeout,HANDLE stop){
  if(!button_)throw std::logic_error("Wrong HID collection");
+ struct Event{HANDLE h;~Event(){if(h)CloseHandle(h);}} event{CreateEventW(nullptr,TRUE,FALSE,nullptr)};
+ if(!event.h)throw std::runtime_error("CreateEvent failed");
  const ULONGLONG start=GetTickCount64();
  bool first=true;
  for(;;){
@@ -24,20 +26,20 @@ bool HidCollection::wait_profile_button(DWORD timeout,HANDLE stop){
   if(!first&&timeout!=INFINITE&&elapsed>=timeout)return false;
   first=false;
   const DWORD remaining=timeout==INFINITE?INFINITE:(elapsed>=timeout?0:static_cast<DWORD>(timeout-elapsed));
-  OVERLAPPED ov{};ov.hEvent=CreateEventW(nullptr,TRUE,FALSE,nullptr);
-  if(!ov.hEvent)throw std::runtime_error("CreateEvent failed");
+  OVERLAPPED ov{};ov.hEvent=event.h;ResetEvent(event.h);
   uint8_t buf[3]{};DWORD n=0;
   BOOL ok=ReadFile(h_,buf,static_cast<DWORD>(sizeof(buf)),nullptr,&ov);
   if(!ok&&GetLastError()==ERROR_IO_PENDING){
    HANDLE handles[]={ov.hEvent,stop};auto wait=WaitForMultipleObjects(stop?2:1,handles,FALSE,remaining);
    if(wait!=WAIT_OBJECT_0){
-    CancelIoEx(h_,&ov);GetOverlappedResult(h_,&ov,&n,TRUE);CloseHandle(ov.hEvent);
+    // CancelIoEx only requests cancellation. Drain the outstanding read before
+    // releasing the OVERLAPPED and its stack buffer, even on driver errors.
+    CancelIoEx(h_,&ov);GetOverlappedResult(h_,&ov,&n,TRUE);
     if(wait==WAIT_TIMEOUT||(stop&&wait==WAIT_OBJECT_0+1))return false;
     throw std::runtime_error("HID wait failed");
    }
    ok=GetOverlappedResult(h_,&ov,&n,FALSE);
   }else if(ok){ok=GetOverlappedResult(h_,&ov,&n,FALSE);}
-  CloseHandle(ov.hEvent);
   if(!ok||n==0)throw std::runtime_error("HID input read failed");
   if(is_profile_button_report(buf,n))return true;
   // Unrelated report: continue waiting with the original deadline.

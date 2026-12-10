@@ -1,3 +1,27 @@
+# Iluminación RGB — v0.5.37
+
+Esta sección sustituye las indicaciones RGB históricas de abajo. Ejecutable: `PredatorSenseNative.exe`.
+
+| Efecto | Teclado | Botón | Tapa |
+|---|---|---|---|
+| Directo | 4 colores | 1 color | 1 color |
+| Estático | 1 color global | 1 color | 1 color |
+| Respiración | Automático | 1 color | Automático |
+| Neón | Automático | Automático | Automático |
+| Onda, Desplazamiento, Zoom, Meteoro, Destellos | Automático | No | No |
+
+OPMODE no se admite ni debe probarse. Velocidad solo en efectos dinámicos; dirección editable solo en Onda. Brillo disponible en todos los efectos. Los cinco efectos de teclado no recapturados conservan sus parámetros físicos anteriores. Directo/Estático emplean 02, pero con máscaras/parámetros diferentes; ver [evidencia](RGB_CAPTURE_v0.5.37.md).
+
+**Preferencias:** `%LOCALAPPDATA%\PredatorNative\RGB\settings.ini` pasa a `rgb_version=2`. No se migra el formato anterior (`hardware_version=1` se ignora). Se recuerda cada modo aplicado correctamente, y solo se restaura el activo por dispositivo. La GUI no transmite RGB al abrir. Sin INI no se restaura nada. Los cambios se agrupan en 300 ms, se aplican por dispositivo y se guardan al cierre normal si son efectivos. No se añade ningún proceso residente. Si falla una escritura, el hardware puede haber recibido parte del lote; se conserva la última preferencia confirmada por el transporte, sin afirmar relectura del color.
+
+**Validación física:** con el servicio RGB de Acer detenido y alimentación admitida por las guardas originales, probar Directo con cuatro colores, Estático global y regreso a Directo; repetir en botón/tapa; probar Respiración del botón y efectos multicolor; cerrar/reabrir y ejecutar `--restore`. No probar 06. Confirmar que cambiar de perfil no altera las preferencias RGB. La compilación MSVC y las pruebas físicas de esta versión están pendientes.
+
+---
+
+## Archivo histórico (versiones anteriores, no instrucciones vigentes)
+
+> Desde v0.5.33 el ejecutable y objetivo de compilación se llaman `PredatorSenseNative.exe` y `PredatorSenseNative`. Las referencias anteriores a PredatorSettings y recursos OSD de Acer son históricas; v0.5.33 usa OSD propios. Actualizar las tareas existentes al nuevo ejecutable.
+
 # Iluminación RGB en PredatorSettings — v0.5.31
 
 Autor: Abel Elias Ledo Amachi. PHN16-73, BIOS V1.28, Windows AMD64. La suite mantiene 26 bibliotecas estáticas y el diagnóstico original. PredatorSettings unifica RGB y configuración del equipo; Cooling y Hotkeys aún no tienen ejecutables definitivos. No se crean servicios ni controladores, ni se depende de los otros ejecutables.

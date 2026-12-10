@@ -1,23 +1,25 @@
-# PredatorNative v0.5.28
+# PredatorSense Native v0.5.37
 
-Bibliotecas C++17 / Win32 para Acer Predator Helios Neo 16 PHN16-73 (BIOS V1.28), AMD64 exclusivamente. Aplicación Win32 unificada PredatorSettings (módulos PredatorRGB, PredatorCooling y Sistema); PredatorHotkeys sigue pendiente. Sin servicio propio, drivers adicionales ni dependencia del software de usuario Acer. Restauración RGB autónoma mediante tarea opcional; los ajustes del equipo son exclusivamente manuales. PowerShell se utiliza para compilación/diagnóstico y registro opcional de tareas, no es dependencia de las bibliotecas. Desde v0.5.1 no existe detección de servicios ni procesos Acer en producción. Los registros históricos conservan las condiciones originales de ensayo.
+Bibliotecas C++17 / Win32 para Acer Predator Helios Neo 16 PHN16-73 (BIOS V1.28), AMD64 exclusivamente. Aplicación Win32 unificada PredatorSense Native (Rendimiento, Refrigeración, Iluminación y Sistema). Sin servicio propio, drivers adicionales ni dependencia del software de usuario Acer. Restauración RGB autónoma mediante tarea opcional; los ajustes del equipo son exclusivamente manuales. PowerShell se utiliza para compilación/diagnóstico y registro opcional de tareas, no es dependencia de las bibliotecas. Desde v0.5.1 no existe detección de servicios ni procesos Acer en producción. Los registros históricos conservan las condiciones originales de ensayo.
 
 ## Compilar en GitHub
 
-Subir todo el contenido de este directorio, incluyendo `.github/workflows/build.yml`, a la raíz del repositorio. Actions > Build PredatorSettings x64. El workflow compila PredatorSettings y sus dependencias, verifica AMD64 PE32+ y publica un solo artefacto: `PredatorSettings-v0.5.24-x64` con PredatorSettings.exe. Las demás bibliotecas y el diagnóstico se conservan en el código fuente. No instala nada ni realiza pruebas de hardware en CI.
+Subir todo el contenido de este directorio, incluyendo `.github/workflows/build.yml`, a la raíz del repositorio. Actions > Build PredatorSenseNative x64. El workflow compila PredatorSenseNative y el instalador, verifica ambos AMD64 PE32+ y publica `PredatorSenseNative-v0.5.37-x64` con el instalador EXE y el ZIP portable. Las demás bibliotecas y el diagnóstico se conservan en el código fuente. No instala nada ni realiza pruebas de hardware en CI.
 
 Compilación local equivalente (Visual Studio 2022, CMake):
 
 ```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release --target PredatorSettings --parallel
+cmake --build build --config Release --target PredatorSenseNative_Setup_x64 --parallel
 ```
 
-Actions ejecuta las doce suites portables antes de compilar los ejecutables. Las pruebas se pueden ejecutar también sin Windows con `-DPREDATOR_PROTOCOL_TESTS_ONLY=ON`. Esas suites no validan el transporte Windows.
+Actions ejecuta las doce suites portables antes de compilar los ejecutables. Las pruebas se pueden ejecutar también sin Windows con `-DPREDATOR_PROTOCOL_TESTS_ONLY=ON`. Esas suites no validan el transporte Windows. La compilación normal excluye las pruebas y el diagnóstico. Para construir el diagnóstico histórico, configure con `-DPREDATOR_BUILD_DIAGNOSTICS=ON` y compile `--target predator_diag`; para habilitar pruebas adicionales, configure con `-DPREDATOR_BUILD_TESTS=ON`.
 
 ## PredatorSettings — iluminación RGB
 
-`PredatorSettings.exe` abre el editor Win32 con teclado estático por zonas o efecto dinámico global, botón y tapa; `PredatorSettings.exe --restore` aplica preferencias guardadas y finaliza.  Carga automática de preferencias al abrir; aplicación automática por dispositivo tras 300 ms sin cambios; preferencias RGB en RAM y guardado único al cierre si hay cambios efectivos, sin botón Aplicar; operaciones HID y temporizador serializadas en un hilo temporal, sin bloquear la GUI durante la comunicación; selector de color nativo, dirección exclusiva de Onda, cabecera con créditos y ventana con esquinas nativas de Windows 11. Color editable exclusivamente en Estático para los seis elementos. Brillo 0–100 mediante barra para los tres elementos (salvo Operating Mode), incluido el botón de perfiles tras la nueva observación del usuario con OpenRGB. Brillo y velocidad editables también por teclado (Enter o perder foco; fuera de rango se restaura el valor anterior). Velocidad por barra: teclado 1–9, botón y tapa 1–5. Color negro 000000 para apagar en Estático; la respuesta física al brillo del botón debe comprobarse en PredatorSettings. Zonas numeradas 01–04, máscaras sin cambios. Altura automática según pestaña y efecto, ancho fijo de 520 px lógicos. Tres módulos principales con iconos GDI: PredatorRGB (tres pestañas de iluminación), PredatorCooling y Sistema; selectores y barras a ancho completo, cuatro zonas de color en una fila, sin casillas de activación, Segoe UI 12/13 px. Operating Mode experimental. Temporizador en Sistema, interruptor de 0/30 s con lectura inicial, operación asíncrona, reconocimiento de respuesta de escritura FF y relectura obligatoria; sin cuadros de confirmación/error de aplicación, sin barra de estado ni generación de archivos de registro (incluido --restore). Ver [manual, condiciones y pruebas](docs/PREDATOR_RGB.md). Inicio de sesión mediante tarea opcional; suspensión experimental deshabilitada por defecto. No depende de Hotkeys ni de un ejecutable Cooling separado; el modo --restore no consulta ni modifica el apartado Sistema.
+`PredatorSenseNative.exe` abre el editor Win32 con tres dispositivos independientes: teclado, botón de perfiles y logotipo exterior. Directo permite cuatro colores en teclado y uno en los otros dispositivos; Estático utiliza un color global por dispositivo. Respiración permite color solamente en el botón; Neón y los demás efectos dinámicos usan colores automáticos. OPMODE queda fuera de la interfaz y se rechaza en el codificador HID. Brillo 0–100, velocidad 1–9 (teclado) o 1–5 (botón/tapa), dirección solo en Onda. Se conservan las restricciones de hardware y los retardos existentes.
+
+Las preferencias RGB usan `rgb_version=2` en `%LOCALAPPDATA%\PredatorNative\RGB\settings.ini`, con modo activo y parámetros independientes por dispositivo y modo. No se migra el formato anterior; se ignora `hardware_version=1`. Si falta el archivo, la interfaz muestra valores iniciales sin enviarlos al hardware. Se escribe solo el dispositivo editado, tras 300 ms sin cambios, en un trabajador temporal. Se guarda al cierre normal si hay cambios aplicados correctamente. `PredatorSenseNative.exe --restore` aplica solo los modos activos guardados y finaliza; sin archivo ni modos activos no escribe RGB. No se añaden servicios, sondeo, ni hilos residentes. Ver [manual actualizado](docs/PREDATOR_RGB.md) y [evidencia de las capturas](docs/RGB_CAPTURE_v0.5.37.md).
 
 ## PredatorSettings — configuración del equipo
 
@@ -58,7 +60,9 @@ Información experimental sin acceso al hardware: `predator_diag profile-info`, 
 
 `predator_settings` se retira y se sustituye por cinco módulos especializados. Consultar `docs/portado_v020.md` para evidencia y limitaciones.
 
-## Diagnóstico
+## Diagnóstico (opcional, no distribuido)
+
+Configure con `-DPREDATOR_BUILD_DIAGNOSTICS=ON` para construir esta herramienta por separado.
 
 Primero probar lecturas (PowerShell x64, administrador, carpeta del exe):
 
@@ -123,11 +127,11 @@ Ejemplos de RGB, después de comprobar capacidades:
 
 ```powershell
 .\predator_diag.exe led-effect button 1 4 50 3 0 255 0 0 --confirm
-.\predator_diag.exe led-effect lid 1 5 50 3 1 0 0 255 --confirm
+.\predator_diag.exe led-effect lid 1 5 50 3 0 0 0 0 --confirm
 .\predator_diag.exe led-effect keyboard 15 7 50 5 0 255 0 0 --confirm
 ```
 
-**Validación:** 12 suites portables; falta compilación MSVC y prueba física de esta versión. No se promete frecuencia efectiva CPU, D3cold, lectura de efecto RGB actual ni validación NVIDIA bajo carga. Las pruebas históricas y las nuevas se distinguen en la matriz. No se modifica BIOS/EC, tablas térmicas, ni se añaden drivers/servicios. PredatorSettings reúne iluminación, ventiladores y configuración del equipo; Hotkeys sigue pendiente.
+**Validación:** 12 suites portables; falta compilación MSVC y prueba física de esta versión. No se promete frecuencia efectiva CPU, D3cold, lectura de efecto RGB actual ni validación NVIDIA bajo carga. Las pruebas históricas y las nuevas se distinguen en la matriz. No se modifica BIOS/EC, tablas térmicas, ni se añaden drivers/servicios. PredatorSettings reúne iluminación, ventiladores, configuración del equipo y teclas especiales.
 
 ## Respaldo de monitorización
 
@@ -160,3 +164,48 @@ Sistema permite elegir 1 o 2 segundos entre consultas individuales de sensores (
 ## v0.5.31: PredatorHotkeys y Cooling
 
 Cuatro módulos con iconos GDI. Cooling utiliza un intervalo fijo de 1000 ms entre consultas individuales (al menos cuatro segundos por vuelta); sin selector en Sistema. La interfaz mantiene su ciclo de vida temporal. `PredatorSettings.exe --hotkeys` ejecuta un receptor oculto independiente con escucha de COL06, Raw Input, notificaciones de micrófono y panel táctil. No carga preferencias RGB, controles de GUI ni sondeo de sensores. El botón Predator abre o restaura la interfaz; el botón de perfiles conserva la política de alimentación y no cambia RGB, Cooling ni Sistema. Los indicadores OSD son nativos de texto por defecto; si existe una carpeta OSD de recursos originales importados junto al EXE, intenta usar esos recursos. Los botones Iniciar/Detener escucha controlan la sesión; no instalan tareas. Inicio opcional con tools/Install-PredatorHotkeysTask.ps1, eliminación con tools/Remove-PredatorHotkeysTask.ps1. --restore permanece exclusivamente RGB; no se modifica settings.ini. Se recomienda probar con los servicios Acer aislados para evitar doble procesamiento de teclas. No se afirma validación física ni consumo medido de la nueva instancia residente.
+
+
+## v0.5.33 — PredatorSense Native
+
+Ejecutable `PredatorSenseNative.exe`, icono ICO propio integrado, cabecera con créditos, cuatro pestañas en el orden Rendimiento / Refrigeración / Iluminación / Sistema. Rendimiento es la inicial; ciclo, teclas especiales y OSD desplegables. OSD propio GDI de 13 estados, 178 × 128 px lógicos, centrado arriba (referencia aproximada: margen 2 % y 1000 ms, aún no medidos contra el original). No usa carpeta OSD en producción. TrayIcon utiliza el mismo icono.
+
+Sistema > Procesador (Windows): plan activo, CA/batería y clase de eficiencia 0/1, límites mínimo/máximo, EPP y Boost común. Lectura al desplegar o cambiar selector; Aplicar explícito, verificación del plan y de valores anteriores, relectura y reversión de mejor esfuerzo ante error. Sin polling, ajustes INI ni modificación por perfiles Acer. Los valores de plan no garantizan frecuencia, potencia ni política efectiva de los núcleos. No cambia parámetros no disponibles; clase 1 requiere validación física. Información del equipo a demanda desde el registro de hardware de Windows. CPU y batería se contraen mutuamente para mantener altura.
+
+Actualización: detener el residente anterior antes de sustituir binario. Volver a registrar las tareas existentes con el nuevo ejecutable: `Install-PredatorHotkeysTask.ps1 -Exe <ruta nueva>` y `Install-PredatorRGBTask.ps1 -Exe <ruta nueva>` si se utilizaban. Alternativamente desactivar/reactivar inicio de Hotkeys desde GUI. No duplicar tareas; nombres internos y rutas INI conservados. Retirar PredatorSettings.exe anterior después de comprobar rutas de tareas. Los ejemplos antiguos a continuación son históricos; usar PredatorSenseNative.exe para esta versión.
+
+Pendiente: MSVC y prueba Windows, duración/margen OSD exactos, eficacia de políticas en CPU híbrida, persistencia RGB/ventiladores tras suspensión, Copilot y sonido POST independiente; no se añaden escrituras EC experimentales, frecuencia máxima MHz ni instalador definitivo.
+
+## v0.5.32: PredatorHotkeys rediseñado
+
+- Panel de perfil actual confirmado, cinco botones de selección directa con iconos GDI monocromos (hoja, luna, balanza, rayo y llama) y casillas independientes que filtran el botón físico. Se respeta el orden de ciclo probado, las restricciones de alimentación y la relectura existente; no se modifica RGB, Cooling ni Sistema. El perfil activo no se guarda ni se restaura.
+- Interruptores de escucha, inicio con Windows y bandeja, cinco OSD independientes y selector de acción del botón Predator. Los ajustes de la tarea programada se gestionan con COM Task Scheduler de Windows, con el mismo nombre por SID que los scripts existentes. Desactivar la tarea no detiene la escucha actual.
+- `Shell_NotifyIconW`, icono propio monocromo y menú nativo con perfiles y marca del actual. El icono se recupera con `TaskbarCreated`; doble clic abre la GUI y Salir finaliza el residente. Sin sondeo continuo; el menú consulta el estado al abrirse y los cambios son verificados por la misma biblioteca de perfiles.
+- Preferencias de Hotkeys en `%LOCALAPPDATA%/PredatorNative/Hotkeys/settings.ini`, independientes del INI RGB; se guardan solo cuando se editan y se notifican al residente por mensaje. Todos los perfiles/OSD y el icono habilitados por defecto. Escucha e inicio automático son acciones explícitas. El OSD se presenta desde la instancia residente; con ella apagada la selección directa funciona, pero no muestra OSD.
+- Cooling conserva un segundo por consulta individual y no se incorpora monitorización al residente. Las 12 suites portables incluyen las 31 máscaras no vacías, los filtros de alimentación y las preferencias OSD. Pendientes compilación MSVC, tareas, TrayIcon, validación física y nueva medición de memoria. No se añaden dependencias de terceros ni logs.
+
+## v0.5.34 — Instalador nativo (primera versión)
+
+- Compilar con `cmake --build build --config Release --target PredatorSenseNative_Setup_x64`. El recurso RCDATA contiene el ejecutable de esa compilación.
+- Ejecutar como administrador **con la misma cuenta habitual que guarda las preferencias**. Instalación para una sola cuenta administradora; no usar credenciales de otra cuenta para elevar. No instala servicios ni controladores.
+- Instala en Program Files, crea acceso en Inicio, escritorio opcional y entrada de desinstalación. Opciones de tareas conservadas al actualizar. Cierra GUI y residente de forma cooperativa; si no se cierran, aborta. No fuerza el cierre de la GUI.
+- Las tareas por SID `PredatorHotkeys-...` y `PredatorRGB-Restore-...` se registran con token interactivo y nivel elevado. RGB tiene demora de 10 segundos al iniciar sesión y límite de 2 minutos; también se solicita ejecución inmediata al instalar. No se agrega restauración al reanudar. Si no existe INI, no aplica iluminación.
+- Desinstalación desde Aplicaciones instaladas: elimina tareas de esa cuenta, accesos directos, archivos conocidos y registro. Conserva INI RGB/Hotkeys; no revierte ajustes de firmware/Windows. Una copia temporal del desinstalador en Program Files se programa para eliminación al reiniciar. No elimina archivos desconocidos.
+- No es una instalación transaccional: si falla una fase, puede quedar una instalación parcial; ejecutar nuevamente para completar. No hay firma digital ni prueba de MSVC/Windows realizada en el entorno Linux. Las pruebas portables no validan el instalador.
+- Validar en Windows: instalación limpia, actualización desde v0.5.33, opciones de tareas, cierre de instancias, restauración RGB con/sin INI, inicio con batería, desinstalación y limpieza tras reinicio.
+
+## v0.5.35 — Controles y separación de producción
+
+- Casillas redondeadas con GDI, conservando el control Win32 `BS_AUTOCHECKBOX`, navegación y estado nativos. Compartidas por el instalador y Ciclo de perfiles; no cambian los interruptores existentes.
+- Código de Task Scheduler compartido por instalador y configuración de inicio. Nombres por SID, argumentos, demoras y límites conservados. Los scripts PowerShell permanecen herramientas opcionales de investigación.
+- Pruebas independientes en `tests/CMakeLists.txt`; diagnóstico, OSD PNG antiguo, recursos históricos y telemetría de referencia fuera de la compilación normal. OSD propio y protocolos de producción conservados.
+- Versión de aplicación, instalador, bandeja, créditos y artefactos derivada del número en CMake. Corrección de una redeclaración en desinstalación.
+- Ver [auditoría y limitaciones](docs/AUDIT_v0.5.35.md).
+
+## v0.5.36 — Esperas y carga bajo demanda
+
+- Sistema consulta sus ajustes solo al abrir el módulo; Batería y Procesador construyen sus controles al expandirse.
+- El panel de procesador, la bandeja, la instalación y el guardado RGB usan hilos temporales, con finalización por handles señalizados. Cerrar sin cambios RGB no crea un hilo de guardado ni toma el mutex de hardware.
+- La espera de resultados WMI de lectura está acotada a 5 s; la enumeración usa un presupuesto de 10 s (no un límite absoluto de todo COM). Las escrituras y su confirmación conservan las protecciones previas.
+- No se eliminan los tiempos de asentamiento validados ni se introducen hilos residentes adicionales. Las pruebas siguen aisladas de producción.
+- Ver [auditoría y limitaciones](docs/AUDIT_v0.5.36.md).

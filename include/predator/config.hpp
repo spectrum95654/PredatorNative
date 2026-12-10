@@ -26,8 +26,6 @@ struct HardwarePreferences {
  std::optional<bool> battery_limit,overdrive;
  std::optional<UsbCharge> usb;
  std::optional<MuxMode> mux;
- // Last editable brightness for OperatingMode only (wire brightness is zero).
- std::array<std::optional<unsigned>,3> rgb_brightness{};
 };
 std::string encode_hardware_preferences(const HardwarePreferences&);
 HardwarePreferences decode_hardware_preferences(std::string_view);
