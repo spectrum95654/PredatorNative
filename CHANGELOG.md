@@ -1,3 +1,9 @@
+# v0.5.30
+
+- Cooling: un GetGamingSysInfo por turno, rotación de cuatro sensores; modo/consignas al entrar y al modificar, sin sondeo repetido de configuración.
+- Sistema: intervalo de consulta 1/2 segundos, 2 por defecto, solo en RAM. Sin cambios al INI, guardas térmicas, protocolos de escritura ni logs.
+- Mantener las últimas lecturas de los otros sensores, cancelar al salir/minimizar y evitar temporizadores adelantados.
+
 # v0.5.29
 
 - PredatorCooling: cancelar la pasada de sensores al salir del módulo, ocultar, minimizar o cerrar; verificar la cancelación antes de cada lectura WMI de temperatura/RPM. No mostrar una pasada cancelada. Mantener las guardas térmicas y relecturas de las escrituras aceptadas.

@@ -5,6 +5,7 @@ inline constexpr UINT work_started_message=WM_APP+1;
 inline constexpr int timer_switch_id=400;
 inline constexpr UINT layout_changed_message=WM_APP+2;
 bool battery_expanded() noexcept;
+unsigned cooling_interval_ms() noexcept;
 HWND create(HWND parent,HFONT font,int dpi);
 void show(bool active);
 void set_available(bool available);

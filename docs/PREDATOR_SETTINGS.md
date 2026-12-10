@@ -1,4 +1,4 @@
-# PredatorSettings — v0.5.29
+# PredatorSettings — v0.5.30
 
 Autor: Abel Elias Ledo Amachi. Acer Predator Helios Neo 16 PHN16-73, BIOS V1.28; Windows AMD64, C++17 / Win32 / MSVC /MT. Aplicación unificada con iluminación RGB. No se utiliza PredatorSense, OpenRGB, ni otras aplicaciones PredatorNative como intermediarios.
 
@@ -62,3 +62,7 @@ Al abrir se leen solo los seis ajustes persistentes (incluido el temporizador y 
 ## v0.5.27: navegación por módulos
 
 Tres botones nativos con iconos monocromáticos GDI y fondo azul suave al seleccionar. Sistema conserva sus controles y la sección Batería; no lee telemetría al minimizar. Altura lógica de Sistema: 431 px contraída / 729 px expandida. PredatorRGB conserva tres subpestañas y el INI de cierre; PredatorCooling usa un panel separado. --restore sigue siendo exclusivamente RGB.
+
+## v0.5.30: intervalo de consulta Cooling
+
+Sistema permite elegir 1 o 2 segundos entre consultas individuales de sensores (2 por defecto). El selector es una preferencia de sesión en RAM; settings.ini y --restore permanecen exclusivamente RGB. Cooling consulta modo y consignas al entrar y al modificar, y alterna cuatro sensores en lecturas separadas; cada sensor se actualiza como mínimo cada 4 u 8 segundos respectivamente. El temporizador de un disparo se rearma después de la finalización; no hay ráfagas periódicas de cuatro sensores ni consultas fuera de Cooling visible. Las guardas de escritura se conservan. Altura cliente de Sistema 466/764 px, contraído/expandido, a 96 DPI; no se añade desplazamiento.

@@ -5,6 +5,7 @@
 namespace predator::settings {
 enum class Field : unsigned { Mux, Battery, Usb, Overdrive, PostAnimation };
 constexpr unsigned count=5;
+inline constexpr unsigned cooling_interval_ms(int index) noexcept {return index==0?1000u:2000u;}
 // UI-thread-only coalescing: one refresh after any burst, only when visible and idle.
 struct BatteryRefresh {
  bool pending=false;
@@ -19,8 +20,8 @@ struct BatteryRefresh {
 // Logical client geometry at 96 DPI. Combo dropdown lists are not part of the closed page height.
 namespace layout {
 inline constexpr int width=520, panel_top=131, margin=14, rgb_offset=60;
-inline constexpr int battery_limit_y=116,overdrive_y=151,timer_y=186,post_y=221,battery_header_y=256,battery_header_height=30;
-inline constexpr int telemetry_top=300, telemetry_step=22, telemetry_height=20,telemetry_count=13;
+inline constexpr int battery_limit_y=116,overdrive_y=151,timer_y=186,post_y=221,cooling_interval_y=256,battery_header_y=291,battery_header_height=30;
+inline constexpr int telemetry_top=335, telemetry_step=22, telemetry_height=20,telemetry_count=13;
 inline constexpr int collapsed_panel_height=battery_header_y+battery_header_height+margin;
 inline constexpr int expanded_panel_height=telemetry_top+(telemetry_count-1)*telemetry_step+telemetry_height+margin;
 constexpr int panel_height(bool expanded) noexcept {return expanded?expanded_panel_height:collapsed_panel_height;}

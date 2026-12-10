@@ -24,7 +24,7 @@ using namespace predator;
 using settings::Field;
 namespace settings_panel {
 namespace {
-constexpr int SELECT=100, BATTERY_EXPAND=150;
+constexpr int SELECT=100, BATTERY_EXPAND=150, COOLING_INTERVAL=151;
 constexpr int INITIAL_READ=-1, BATTERY_READ=-2;
 constexpr std::array<const wchar_t*,settings::layout::telemetry_count> battery_names{L"Nivel de carga",L"Salud de batería",L"Desgaste",L"Ciclos de batería",L"Temperatura de batería",L"Capacidad de diseño",L"Capacidad máxima actual",L"Energía restante",L"Tensión",L"Corriente",L"Potencia de carga / descarga",L"Estado / alimentación",L"Fabricante"};
 constexpr std::array<const wchar_t*,settings::count> names{L"Modo gráfico (MUX)",L"Límite de carga al 80 %",L"Carga USB apagado",L"Overdrive LCD",L"Animación de arranque (POST)"};
@@ -36,7 +36,7 @@ struct State {std::optional<int> value;bool writable=false;};
 struct Result {std::array<State,settings::count> state{};std::array<std::wstring,settings::layout::telemetry_count> telemetry{};};
 struct Row {HWND selection{};};
 struct Ui {
- std::array<Row,settings::count> rows{};HWND battery_button{};std::array<HWND,settings::layout::telemetry_count> values{};std::vector<HWND> battery_children;HFONT font{};int dpi=96;HWND panel{};
+ std::array<Row,settings::count> rows{};HWND battery_button{},interval{};int interval_index=1;std::array<HWND,settings::layout::telemetry_count> values{};std::vector<HWND> battery_children;HFONT font{};int dpi=96;HWND panel{};
  std::thread worker;Result result{},shown{};int task=-1;bool ready=false,closing=false,available=false,active=false,initial_started=false,expanded=false;
  settings::BatteryRefresh refresh;
  bool busy()const noexcept{return worker.joinable();}
@@ -130,15 +130,19 @@ void make_ui(HWND h){
   else{row.selection=control(h,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP|WS_VSCROLL,16,y+21,488,152,SELECT+static_cast<int>(i));for(int j=0;j<(i==0?3:4);++j)SendMessageW(row.selection,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(choice_name(i,j)));}
   ShowWindow(row.selection,SW_HIDE);
  }
- for(int y:{107,142,177,212,247})control(h,L"STATIC",L"",SS_ETCHEDHORZ,16,y,488,1);
+ for(int y:{107,142,177,212,247,282})control(h,L"STATIC",L"",SS_ETCHEDHORZ,16,y,488,1);
+ control(h,L"STATIC",L"Intervalo de consulta Cooling",0,16,settings::layout::cooling_interval_y+3,300,22);
+ ui.interval=control(h,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP,344,settings::layout::cooling_interval_y-2,160,90,COOLING_INTERVAL);
+ for(auto s:{L"1 segundo",L"2 segundos"})SendMessageW(ui.interval,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(s));
+ SendMessageW(ui.interval,CB_SETCURSEL,ui.interval_index,0);
  ui.battery_button=control(h,L"BUTTON",L"Batería (expandir)",BS_OWNERDRAW|WS_TABSTOP,16,settings::layout::battery_header_y,488,settings::layout::battery_header_height,BATTERY_EXPAND);
- ui.battery_children.push_back(control(h,L"STATIC",L"",SS_ETCHEDHORZ,16,290,488,1));
+ ui.battery_children.push_back(control(h,L"STATIC",L"",SS_ETCHEDHORZ,16,settings::layout::battery_header_y+34,488,1));
  for(unsigned i=0;i<battery_names.size();++i){const int y=settings::layout::telemetry_top+static_cast<int>(i)*settings::layout::telemetry_step;
   ui.battery_children.push_back(control(h,L"STATIC",battery_names[i],0,16,y,220,20));
   ui.values[i]=control(h,L"STATIC",L"—",SS_RIGHT|SS_ENDELLIPSIS,240,y,264,20);ui.battery_children.push_back(ui.values[i]);
  }
  for(auto c:ui.battery_children)ShowWindow(c,SW_HIDE);ui.ready=true;enable_controls();}
-LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{switch(msg){case WM_CREATE:make_ui(h);return 0;case WM_CTLCOLORSTATIC:case WM_CTLCOLOREDIT:case WM_CTLCOLORLISTBOX:case WM_CTLCOLORBTN:return dark_ui::colors(msg,w,l);case WM_COMMAND:{if(LOWORD(w)==timer_switch_id)return SendMessageW(GetParent(h),msg,w,l);if(LOWORD(w)==BATTERY_EXPAND&&HIWORD(w)==BN_CLICKED&&ui.ready&&!ui.closing&&ui.active&&reinterpret_cast<HWND>(l)==ui.battery_button){toggle_battery(h);return 0;}if(!ui.ready||ui.closing||ui.busy()||!ui.available||!ui.active)return 0;const int id=LOWORD(w),code=HIWORD(w);auto source=reinterpret_cast<HWND>(l);if(id>=SELECT&&id<SELECT+static_cast<int>(settings::count)&&source==ui.rows[id-SELECT].selection&&IsWindowEnabled(source)){const unsigned i=id-SELECT;if(is_switch(i)&&code==BN_CLICKED){const auto v=ui.shown.state[i].value;if(v)start(i,1-*v);}else if(!is_switch(i)){if(code==CBN_SELENDOK||(code==CBN_SELCHANGE&&!SendMessageW(source,CB_GETDROPPEDSTATE,0,0)))start(i,selected(i));else if(code==CBN_SELENDCANCEL)populate(i);}return 0;}break;}case WM_DRAWITEM:{auto& d=*reinterpret_cast<DRAWITEMSTRUCT*>(l);if(d.CtlType==ODT_COMBOBOX){dark_ui::draw_combo_item(d);return TRUE;}if(d.CtlID==BATTERY_EXPAND){draw_battery_header(d);return TRUE;}if(d.CtlID==timer_switch_id)return SendMessageW(GetParent(h),msg,w,l);if(d.CtlID>=SELECT&&d.CtlID<SELECT+settings::count&&is_switch(d.CtlID-SELECT)){draw_switch(d);return TRUE;}break;}case WM_DESTROY:ui.ready=false;ui.closing=true;return 0;}}
+LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{switch(msg){case WM_CREATE:make_ui(h);return 0;case WM_CTLCOLORSTATIC:case WM_CTLCOLOREDIT:case WM_CTLCOLORLISTBOX:case WM_CTLCOLORBTN:return dark_ui::colors(msg,w,l);case WM_COMMAND:{if(LOWORD(w)==COOLING_INTERVAL&&reinterpret_cast<HWND>(l)==ui.interval){if(ui.ready&&!ui.closing&&ui.active&&(HIWORD(w)==CBN_SELENDOK||(HIWORD(w)==CBN_SELCHANGE&&!SendMessageW(ui.interval,CB_GETDROPPEDSTATE,0,0)))){int i=static_cast<int>(SendMessageW(ui.interval,CB_GETCURSEL,0,0));if(i==0||i==1)ui.interval_index=i;}return 0;}if(LOWORD(w)==timer_switch_id)return SendMessageW(GetParent(h),msg,w,l);if(LOWORD(w)==BATTERY_EXPAND&&HIWORD(w)==BN_CLICKED&&ui.ready&&!ui.closing&&ui.active&&reinterpret_cast<HWND>(l)==ui.battery_button){toggle_battery(h);return 0;}if(!ui.ready||ui.closing||ui.busy()||!ui.available||!ui.active)return 0;const int id=LOWORD(w),code=HIWORD(w);auto source=reinterpret_cast<HWND>(l);if(id>=SELECT&&id<SELECT+static_cast<int>(settings::count)&&source==ui.rows[id-SELECT].selection&&IsWindowEnabled(source)){const unsigned i=id-SELECT;if(is_switch(i)&&code==BN_CLICKED){const auto v=ui.shown.state[i].value;if(v)start(i,1-*v);}else if(!is_switch(i)){if(code==CBN_SELENDOK||(code==CBN_SELCHANGE&&!SendMessageW(source,CB_GETDROPPEDSTATE,0,0)))start(i,selected(i));else if(code==CBN_SELENDCANCEL)populate(i);}return 0;}break;}case WM_DRAWITEM:{auto& d=*reinterpret_cast<DRAWITEMSTRUCT*>(l);if(d.CtlType==ODT_COMBOBOX){dark_ui::draw_combo_item(d);return TRUE;}if(d.CtlID==BATTERY_EXPAND){draw_battery_header(d);return TRUE;}if(d.CtlID==timer_switch_id)return SendMessageW(GetParent(h),msg,w,l);if(d.CtlID>=SELECT&&d.CtlID<SELECT+settings::count&&is_switch(d.CtlID-SELECT)){draw_switch(d);return TRUE;}break;}case WM_DESTROY:ui.ready=false;ui.closing=true;return 0;}}
  catch(...){if(msg==WM_CREATE)return -1;populate(-1);enable_controls();return 0;}return DefWindowProcW(h,msg,w,l);}
 void maybe_read(){
  if(ui.available&&!ui.closing&&!ui.initial_started&&!ui.busy()){
@@ -154,6 +158,7 @@ void show(bool active){if(!active)ui.refresh.cancel();else if(!ui.active&&ui.exp
 void set_available(bool available){if(!ui.panel)return;ui.available=available;enable_controls();maybe_read();}
 void refresh_battery(){if(!ui.panel||ui.closing||!ui.active||!ui.expanded)return;ui.refresh.request(true);maybe_read();}
 bool battery_expanded() noexcept{return ui.expanded;}
+unsigned cooling_interval_ms() noexcept{return settings::cooling_interval_ms(ui.interval_index);}
 bool busy() noexcept{return ui.busy();}
 HANDLE worker_handle() noexcept{return ui.busy()?ui.worker.native_handle():nullptr;}
 void finish(){if(ui.busy())finish_impl();}

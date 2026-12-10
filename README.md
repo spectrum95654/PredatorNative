@@ -152,3 +152,7 @@ Paneles CPU/GPU independientes con temperatura y RPM destacadas y controles manu
 ## v0.5.29: monitorización acotada
 
 Las lecturas de RPM y temperatura de PredatorCooling se inician únicamente con el módulo seleccionado y la ventana visible y no minimizada. Al salir se cancela la pasada entre llamadas WMI; las llamadas ya iniciadas pueden terminar. Las comprobaciones de seguridad de escrituras aceptadas siguen activas.
+
+## v0.5.30: intervalo de consulta Cooling
+
+Sistema permite elegir 1 o 2 segundos entre consultas individuales de sensores (2 por defecto). El selector es una preferencia de sesión en RAM; settings.ini y --restore permanecen exclusivamente RGB. Cooling consulta modo y consignas al entrar y al modificar, y alterna cuatro sensores en lecturas separadas; cada sensor se actualiza como mínimo cada 4 u 8 segundos respectivamente. El temporizador de un disparo se rearma después de la finalización; no hay ráfagas periódicas de cuatro sensores ni consultas fuera de Cooling visible. Las guardas de escritura se conservan. Altura cliente de Sistema 466/764 px, contraído/expandido, a 96 DPI; no se añade desplazamiento.

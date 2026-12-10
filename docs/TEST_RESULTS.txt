@@ -1,3 +1,4 @@
+PredatorNative v0.5.30 — Linux Release: 12/12 pruebas portables superadas, incluida rotación y conservación de sensores, intervalo 1/2 s y geometría. MSVC, temporización real, WMI y efecto sobre chasquido pendientes de validación en Windows.
 PredatorNative v0.5.29 — Linux Release: 12/12 pruebas portables superadas, incluida la bandera de cancelación de lecturas. El código Win32 y las llamadas WMI no se ejecutan en estas pruebas; MSVC y hardware pendientes.
 PredatorNative v0.5.28 — Linux Release: 12/12 portable suites passed. config covers both channel commands 0–100; settings_app covers mixed mode mapping, independent manual masks, request validation, monitor predicate and panel heights. Win32/GDI, WMI and physical writes not tested here; MSVC and hardware pending.
 
