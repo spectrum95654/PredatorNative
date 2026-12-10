@@ -1,10 +1,10 @@
-# PredatorSense Native v0.5.38
+# PredatorSense Native v0.5.42
 
 Bibliotecas C++17 / Win32 para Acer Predator Helios Neo 16 PHN16-73 (BIOS V1.28), AMD64 exclusivamente. Aplicación Win32 unificada PredatorSense Native (Rendimiento, Refrigeración, Iluminación y Sistema). Sin servicio propio, drivers adicionales ni dependencia del software de usuario Acer. Restauración RGB autónoma mediante tarea opcional; los ajustes del equipo son exclusivamente manuales. PowerShell se utiliza para compilación/diagnóstico y registro opcional de tareas, no es dependencia de las bibliotecas. Desde v0.5.1 no existe detección de servicios ni procesos Acer en producción. Los registros históricos conservan las condiciones originales de ensayo.
 
 ## Compilar en GitHub
 
-Subir todo el contenido de este directorio, incluyendo `.github/workflows/build.yml`, a la raíz del repositorio. Actions > Build PredatorSenseNative x64. El workflow compila PredatorSenseNative y el instalador, verifica ambos AMD64 PE32+ y publica `PredatorSenseNative-v0.5.38-x64` con el instalador EXE y el ZIP portable. Las demás bibliotecas y el diagnóstico se conservan en el código fuente. No instala nada ni realiza pruebas de hardware en CI.
+Subir todo el contenido de este directorio, incluyendo `.github/workflows/build.yml`, a la raíz del repositorio. Actions > Build PredatorSenseNative x64. El workflow compila PredatorSenseNative y el instalador, verifica ambos AMD64 PE32+ y publica `PredatorSenseNative-v0.5.42-x64` con el instalador EXE y el ZIP portable. Las demás bibliotecas y el diagnóstico se conservan en el código fuente. No instala nada ni realiza pruebas de hardware en CI.
 
 Compilación local equivalente (Visual Studio 2022, CMake):
 
@@ -211,3 +211,17 @@ Pendiente: MSVC y prueba Windows, duración/margen OSD exactos, eficacia de pol�
 - Ver [auditoría y limitaciones](docs/AUDIT_v0.5.36.md).
 
 La v0.5.38 ajusta la geometría de RGB según los controles visibles, redibuja los iconos GDI y permite desplazarse en Sistema cuando la ventana no cabe en el área de trabajo. Sin cambios en los reportes RGB ni en el formato de preferencias v2. Validación visual en Windows pendiente.
+
+La v0.5.39 corrige el error MSVC C2672/C2660 del ajuste de altura (conversión explícita de coordenadas LONG a int), así como C4458 y C4245 del registro de compilación. No cambia protocolos, preferencias ni geometría.
+
+### v0.5.40: selector de color nativo
+
+Diálogo Win32/GDI creado bajo demanda: espectro HSV, matiz, vista previa local, HEX (con o sin #), RGB 0–255 y 20 colores predefinidos. Ratón y flechas de teclado (Mayús: paso mayor); Enter acepta un valor válido y Escape cancela. Solo Aceptar actualiza el campo RGB y utiliza la cola existente. El mapa de 320 × 180 × 4 bytes (225 KiB) se reserva durante el diálogo y se regenera cuando cambia el matiz entero. Sin hilos, temporizadores ni dependencias nuevas; se elimina el enlace directo con Comdlg32. No cambia el protocolo, INI ni residente. Los tests portables cubren las conversiones y validación; la compilación MSVC y la UI real requieren comprobación en Windows.
+
+### v0.5.41: límites de potencia de referencia
+
+La tarjeta del perfil activo en Rendimiento muestra PL1/PL2 dinámicos de CPU y el intervalo observado del límite GPU, reutilizando `profile_reference.hpp`. Son referencias de CA convencional, BIOS V1.28, ventilación AUTO, reposo (8/12/2026): CPU medida con HWiNFO y GPU mediante nvidia-smi. No son lecturas actuales, consumo ni límites garantizados en batería/USB-PD. No cambia la altura de la tarjeta, no se añaden consultas, controles, hilos, temporizadores ni dependencias, y no se escribe ningún límite de potencia. Ver [ENERGY_REFERENCE](docs/ENERGY_REFERENCE.md). Validación visual/MSVC pendiente.
+
+### v0.5.42: calibración de batería (solo lectura y simulación)
+
+En Sistema > Batería se consulta `GetBatteryHealthControlStatus` al abrir/refrescar la sección, se interpreta la máscara 0x02 y el segundo byte de estado. La simulación local permite inicio, cancelación y finalización sin enviar ninguna escritura WMI ni modificar el límite de carga. No se implementa todavía el inicio/cancelación física; queda pendiente validación deliberada, recuperación del límite de carga y gestión de energía durante la calibración. No se añaden hilos, temporizadores ni tareas de inicio.

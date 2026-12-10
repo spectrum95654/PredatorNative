@@ -71,7 +71,24 @@ public:
  void visible(bool on){bool restored=on&&!window_visible;window_visible=on;notifications(shown&&on);if(shown&&restored)refresh();}
  void paint(HDC dc){if(!shown)return;frame(dc,2,183);}
  bool draw(const DRAWITEMSTRUCT& d){int id=static_cast<int>(d.CtlID);auto r=d.rcItem;auto dc=d.hDC;
-  if(id==profile_card){dark_ui::fill(dc,r,dark_ui::bg);dark_ui::rounded(dc,r,px(9),observed?RGB(231,242,251):dark_ui::tab,observed?dark_ui::outline:dark_ui::line);int idx=observed?4-static_cast<int>(observed->current):-1;if(idx>=0&&idx<5){dark_ui::profile_icon(dc,(r.left+r.right)/2,r.top+px(16),px(24),idx,dark_ui::blue);r.top+=px(32);dark_ui::label(dc,current,hotkeys_model::names[idx],r,DT_CENTER|DT_TOP|DT_SINGLELINE,dark_ui::blue);r.top+=px(16);dark_ui::label(dc,current,L"Activo",r,DT_CENTER|DT_TOP|DT_SINGLELINE,dark_ui::muted);}else dark_ui::label(dc,current,L"—",r,DT_CENTER|DT_VCENTER|DT_SINGLELINE,dark_ui::muted);return true;}
+  if(id==profile_card){
+   dark_ui::fill(dc,r,dark_ui::bg);dark_ui::rounded(dc,r,px(9),observed?RGB(231,242,251):dark_ui::tab,observed?dark_ui::outline:dark_ui::line);
+   const int idx=observed?4-static_cast<int>(observed->current):-1;
+   if(idx>=0&&idx<5){
+    // Reuse the existing 63-DIP card: active profile on the left, CA reference on the right.
+    RECT profile=r;profile.right=profile.left+px(154);
+    dark_ui::profile_icon(dc,static_cast<int>((profile.left+profile.right)/2),static_cast<int>(r.top)+px(16),px(24),idx,dark_ui::blue);
+    profile.top=r.top+px(32);dark_ui::label(dc,current,hotkeys_model::names[idx],profile,DT_CENTER|DT_TOP|DT_SINGLELINE,dark_ui::blue);
+    profile.top+=px(16);dark_ui::label(dc,current,L"Activo",profile,DT_CENTER|DT_TOP|DT_SINGLELINE,dark_ui::muted);
+    const auto power=hotkeys_model::power_reference_text(observed->current);
+    RECT info{r.left+px(166),r.top+px(5),r.right-px(9),r.top+px(22)};
+    constexpr UINT flags=DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS;
+    dark_ui::label(dc,current,L"Referencia CA · no en vivo",info,flags,dark_ui::muted);
+    info.top=r.top+px(23);info.bottom=r.top+px(40);dark_ui::label(dc,current,power.cpu.data(),info,flags,dark_ui::fg);
+    info.top=r.top+px(41);info.bottom=r.top+px(58);dark_ui::label(dc,current,power.gpu.data(),info,flags,dark_ui::fg);
+   }else dark_ui::label(dc,current,L"—",r,DT_CENTER|DT_VCENTER|DT_SINGLELINE,dark_ui::muted);
+   return true;
+  }
   if(id>=tile&&id<tile+5){unsigned i=static_cast<unsigned>(id-tile);bool chosen=observed&&observed->current==hotkeys_model::from_tile(i),enabled=(d.itemState&ODS_DISABLED)==0;auto color=chosen?dark_ui::blue:enabled?dark_ui::fg:dark_ui::disabled;dark_ui::fill(dc,r,dark_ui::bg);dark_ui::rounded(dc,r,px(9),chosen?RGB(231,242,251):dark_ui::tab,chosen?dark_ui::outline:dark_ui::line);dark_ui::profile_icon(dc,(r.left+r.right)/2,r.top+px(15),px(19),static_cast<int>(i),color);r.top+=px(26);dark_ui::label(dc,d.hwndItem,hotkeys_model::names[i],r,DT_CENTER|DT_VCENTER|DT_SINGLELINE,color);if(d.itemState&ODS_FOCUS){InflateRect(&r,-px(2),-px(1));DrawFocusRect(dc,&r);}return true;}
   if((id>=active&&id<=tray)||(id>=osd&&id<osd+5)){bool on=toggle_value(id),enabled=(d.itemState&ODS_DISABLED)==0;dark_ui::fill(dc,r,dark_ui::bg);RECT track{r.left+px(3),r.top+px(4),r.right-px(3),r.bottom-px(4)};auto color=enabled?(on?dark_ui::blue:RGB(180,180,180)):RGB(218,218,218);dark_ui::rounded(dc,track,px(19),color,color);int x=on?track.right-px(10):track.left+px(10),y=(track.top+track.bottom)/2;dark_ui::dot(dc,{x-px(7),y-px(7),x+px(7),y+px(7)},dark_ui::white,dark_ui::white);if(d.itemState&ODS_FOCUS)DrawFocusRect(dc,&r);return true;}return false;
  }

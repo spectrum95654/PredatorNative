@@ -1,5 +1,6 @@
 #pragma once
 #include "predator/config_protocol.hpp"
+#include "predator/battery.hpp"
 #include <optional>
 #include <stdexcept>
 namespace predator::settings {
@@ -17,13 +18,23 @@ struct BatteryRefresh {
   pending=false;return true;
  }
 };
+// Deliberately local state machine: no WMI, no battery writes, no timers.
+enum class CalibrationSimulation { Idle, Running, Completed, Cancelled };
+struct CalibrationPreview {
+ CalibrationSimulation state=CalibrationSimulation::Idle;
+ constexpr bool can_start(CalibrationStatus observed) const noexcept {return observed==CalibrationStatus::Inactive&&state!=CalibrationSimulation::Running;}
+ constexpr bool start(CalibrationStatus observed) noexcept {if(!can_start(observed))return false;state=CalibrationSimulation::Running;return true;}
+ constexpr bool finish(bool cancelled) noexcept {if(state!=CalibrationSimulation::Running)return false;state=cancelled?CalibrationSimulation::Cancelled:CalibrationSimulation::Completed;return true;}
+};
 // Logical client geometry at 96 DPI. Combo dropdown lists are not part of the closed page height.
 namespace layout {
 inline constexpr int width=520, panel_top=131, margin=14, rgb_offset=60;
 inline constexpr int battery_limit_y=116,overdrive_y=151,timer_y=186,post_y=221,battery_header_y=256,battery_header_height=30;
-inline constexpr int telemetry_top=300, telemetry_step=22, telemetry_height=20,telemetry_count=13;
+inline constexpr int telemetry_top=300, telemetry_step=22, telemetry_height=20,telemetry_count=14;
 inline constexpr int collapsed_panel_height=battery_header_y+battery_header_height+margin;
-inline constexpr int expanded_panel_height=telemetry_top+(telemetry_count-1)*telemetry_step+telemetry_height+margin;
+inline constexpr int simulation_y=telemetry_top+telemetry_count*telemetry_step+4;
+inline constexpr int simulation_buttons_y=simulation_y+24;
+inline constexpr int expanded_panel_height=simulation_buttons_y+28+margin;
 constexpr int panel_height(bool expanded) noexcept {return expanded?expanded_panel_height:collapsed_panel_height;}
 // All RGB coordinates below are absolute logical client coordinates. The same
 // model drives placement and window height; hidden rows never reserve space.

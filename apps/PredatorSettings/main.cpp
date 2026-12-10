@@ -1,7 +1,7 @@
 #include "predator_version.hpp"
 #include <windows.h>
 #include <shellapi.h>
-#include <commdlg.h>
+#include "../common/color_picker.hpp"
 #include <commctrl.h>
 #include <dwmapi.h>
 #pragma comment(linker, "\"/manifestdependency:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
@@ -73,7 +73,6 @@ void select(HWND c,int n){SendMessageW(c,CB_SETCURSEL,n,0);}
 int selected(HWND c){return static_cast<int>(SendMessageW(c,CB_GETCURSEL,0,0));}
 void set_num(HWND h,unsigned n){SetWindowTextW(h,std::to_wstring(n).c_str());}
 std::wstring text(HWND h){int n=GetWindowTextLengthW(h);if(n<0||n>64)throw std::invalid_argument("Input too long");std::wstring s(static_cast<size_t>(n)+1,L'\0');GetWindowTextW(h,s.data(),n+1);s.resize(n);return s;}
-LedColor color(HWND h){auto c=rgb::parse_hex_color(text(h));if(!c)throw std::invalid_argument("Color must be RRGGBB (6 hex digits)");return *c;}
 void set_color(HWND h,LedColor c){wchar_t b[7]{};swprintf_s(b,L"%02X%02X%02X",unsigned(c.r),unsigned(c.g),unsigned(c.b));SetWindowTextW(h,b);}
 void visible(HWND h,bool yes){if(h)ShowWindow(h,yes?SW_SHOW:SW_HIDE);}
 int slider_pos(HWND h){return static_cast<int>(SendMessageW(h,TBM_GETPOS,0,0));}
@@ -111,8 +110,11 @@ void fit_window(HWND h){
  const int nonclient=window.bottom-window.top-(client.bottom-client.top);
  int height=desired,top=window.top;MONITORINFO monitor{sizeof(MONITORINFO)};
  if(GetMonitorInfoW(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST),&monitor)){
-  if(ui.hardware_page)height=settings::layout::viewport_height(desired,(std::max)(px(settings::layout::panel_top+80),monitor.rcWork.bottom-monitor.rcWork.top-nonclient));
-  top=(std::max)(monitor.rcWork.top,(std::min)(top,monitor.rcWork.bottom-height-nonclient));
+  // RECT uses LONG on Win32; the layout model uses int coordinates.
+  const int work_top=static_cast<int>(monitor.rcWork.top);
+  const int work_bottom=static_cast<int>(monitor.rcWork.bottom);
+  if(ui.hardware_page)height=settings::layout::viewport_height(desired,(std::max)(px(settings::layout::panel_top+80),work_bottom-work_top-nonclient));
+  top=(std::max)(work_top,(std::min)(top,work_bottom-height-nonclient));
  }
  const bool scroll=ui.hardware_page&&desired>height;
  ui.system_content=ui.hardware_page?desired-px(settings::layout::panel_top):0;
@@ -206,13 +208,14 @@ void commit_number(HWND h,HWND edit){int page=numeric_page(edit);if(page<0||!ui.
  if(!next){UiUpdate update;set_num(edit,old);return;}
  if(text(edit)!=std::to_wstring(*next)){UiUpdate update;set_num(edit,*next);}if(*next!=old){slider_set(slider,*next);if(speed)r.last_speed=static_cast<int>(*next);else r.last_brightness=static_cast<int>(*next);queue_rgb(h,page);}
 }
-// The native Windows color dialog is created only when requested. Cancel never changes the field.
+// Local color preview; only an accepted value enters the existing RGB queue.
 void choose_color(HWND parent,HWND edit){
- static COLORREF custom[16]{};
- LedColor initial{255,255,255};try{initial=color(edit);}catch(const std::invalid_argument&){}
- CHOOSECOLORW cc{};cc.lStructSize=sizeof(cc);cc.hwndOwner=parent;cc.rgbResult=RGB(initial.r,initial.g,initial.b);cc.lpCustColors=custom;cc.Flags=CC_RGBINIT|CC_FULLOPEN;
- if(ChooseColorW(&cc)){set_color(edit,{GetRValue(cc.rgbResult),GetGValue(cc.rgbResult),GetBValue(cc.rgbResult)});int index=color_index(edit);if(index>=0&&(ui.failed_rgb&(1u<<color_page(index))))queue_rgb(parent,color_page(index));}
- else if(auto error=CommDlgExtendedError())throw std::runtime_error("Color dialog error: "+std::to_string(error));
+ const int index=color_index(edit);if(index<0||!ui.ready||ui.updating||ui.close_pending||!IsWindowEnabled(edit))return;
+ if(auto selected=color_picker::choose(parent,ui.committed_colors[index])){
+  if(ui.close_pending||!IsWindow(edit))return;
+  set_color(edit,*selected);
+  if(ui.failed_rgb&(1u<<color_page(index)))queue_rgb(parent,color_page(index));
+ }
 }
 void title_font(HWND h){SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(ui.heading),TRUE);}
 void make_row(HWND h,Row& r,int id,bool keyboard){
@@ -274,12 +277,12 @@ void start_cooling(HWND h,std::optional<cooling::Request> request,bool full){
     else if(request->mode==cooling::Mode::Maximum){if(old.behavior!=0x82){if(old.behavior!=0x41)set_fans(FanMode::Auto);set_fans(FanMode::MaxBoth);}}
     else {
      const auto mask=request->mask;const auto target=cooling::manual_behavior(mask);
-     const auto channel=mask==1?ManualFan::Cpu:mask==2?ManualFan::Gpu:ManualFan::Both;
+     const auto manual_channel=mask==1?ManualFan::Cpu:mask==2?ManualFan::Gpu:ManualFan::Both;
      if(request->channel>=0&&(old.behavior!=target||!cooling::percent(old.cpu_percent)||!cooling::percent(old.gpu_percent)))throw std::runtime_error("Manual mode no longer confirmed");
      const unsigned c=request->channel==0?request->cpu:cooling::percent(old.cpu_percent)?old.cpu_percent:request->cpu;
      const unsigned g=request->channel==1?request->gpu:cooling::percent(old.gpu_percent)?old.gpu_percent:request->gpu;
      if(old.behavior!=target&&old.behavior!=0x41)set_fans(FanMode::Auto);
-     set_manual_fans(channel,c,g);
+     set_manual_fans(manual_channel,c,g);
     }
    }catch(...){}}
    if(result.fans_read){try{result.fans=read_fans();}catch(...){}}

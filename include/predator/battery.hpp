@@ -9,6 +9,13 @@ namespace predator {struct BatteryLimit { unsigned functions; std::array<uint8_t
 namespace predator {struct BatteryHealth {std::optional<uint64_t> designed_mwh,full_mwh;std::optional<double> health_percent;};BatteryHealth read_battery_health();}
 
 namespace predator {
+// The firmware advertises functions by bit and returns one status byte per bit.
+// Unknown status values must never be interpreted as inactive.
+enum class CalibrationStatus { Unknown, Unsupported, Inactive, Active };
+constexpr CalibrationStatus battery_calibration_status(const BatteryLimit& b) noexcept {
+ if(!(b.functions&2u))return CalibrationStatus::Unsupported;
+ return b.status[1]==0?CalibrationStatus::Inactive:b.status[1]==1?CalibrationStatus::Active:CalibrationStatus::Unknown;
+}
 enum class BatteryFlow { Idle, Charging, Discharging };
 struct BatteryTelemetry {
  std::optional<uint32_t> cycles;std::optional<double> temperature_c;

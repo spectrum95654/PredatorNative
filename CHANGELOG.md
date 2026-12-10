@@ -1,3 +1,28 @@
+## v0.5.42 — Calibración de batería: lectura y simulación
+
+- Lee disponibilidad y estado de calibración (máscara 0x02) al expandir Batería; muestra estados no compatibles o desconocidos sin asumir que están inactivos.
+- Simulación local de inicio, cancelación y fin. No existe ruta de escritura de calibración ni cambio de límite de carga desde la simulación.
+- Reutiliza worker y eventos de actualización existentes; no añade actividad residente. Inicio físico, recuperación de preferencias y validación MSVC pendientes.
+
+## v0.5.41 — Referencias de potencia por perfil
+
+- Muestra PL1/PL2 dinámicos de CPU y límite GPU observado en la tarjeta del perfil activo, sin cambiar su altura.
+- Reutiliza referencias experimentales CA/BIOS V1.28 existentes; CPU HWiNFO y GPU nvidia-smi. Se distingue de telemetría en vivo.
+- Sin nuevas consultas, escrituras, controles, temporizadores, procesos o dependencias. Pruebas de texto para los cinco perfiles; MSVC y ajuste visual pendientes.
+
+## v0.5.40 — Selector de colores Win32/GDI
+
+- Sustituye ChooseColorW por diálogo propio bajo demanda: espectro HSV, matiz, vista previa, HEX/RGB, 20 colores y navegación por teclado.
+- Vista previa exclusivamente local; Cancelar no modifica preferencias ni genera peticiones HID. Aceptar usa la cola RGB existente.
+- Mapa temporal de 225 KiB, sin nuevos hilos, temporizadores ni dependencias; se retira Comdlg32 del enlace directo.
+- Pruebas portables de conversión, validación y extremos del espectro. MSVC, apariencia y medición de consumo real pendientes.
+
+## v0.5.39 — Corrección de compilación MSVC
+
+- Normaliza las coordenadas RECT/LONG a int antes de las operaciones min/max del ajuste de altura; corrige C2672 y el C2660 derivado.
+- Renombra la variable local de ventilación manual para evitar C4458; conversión explícita a WPARAM del índice especial -1 de CB_SETITEMHEIGHT para evitar C4245.
+- No cambia la geometría, protocolos, preferencias RGB ni arquitectura de ejecución. Validación MSVC pendiente.
+
 ## v0.5.38 — Ajuste de interfaz nativa
 
 - Geometría de RGB compartida entre los controles y el cálculo de altura; sin fila vacía de velocidad.

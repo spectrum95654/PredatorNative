@@ -1,4 +1,5 @@
 #include "hotkeys_model.hpp"
+#include "../apps/common/color_picker_model.hpp"
 #include "cpu_power_model.hpp"
 #include "settings_model.hpp"
 #include "cooling_model.hpp"
@@ -12,7 +13,37 @@ using namespace predator::settings;
 void check(bool ok){if(!ok)throw std::runtime_error("settings test failed");}
 template<class F> void reject(F f){try{f();}catch(const std::exception&){return;}throw std::runtime_error("invalid setting accepted");}
 int main(){
+ // Actual captured function flags and status; no command generation in simulation.
+ check(battery_calibration_status({3,{1,0,0,0,0}})==CalibrationStatus::Inactive);
+ check(battery_calibration_status({3,{1,1,0,0,0}})==CalibrationStatus::Active);
+ check(battery_calibration_status({1,{1,0,0,0,0}})==CalibrationStatus::Unsupported);
+ check(battery_calibration_status({3,{1,255,0,0,0}})==CalibrationStatus::Unknown);
+ CalibrationPreview preview;
+ for(auto status:{CalibrationStatus::Unknown,CalibrationStatus::Unsupported,CalibrationStatus::Active})check(!preview.start(status));
+ check(!preview.finish(false));check(preview.start(CalibrationStatus::Inactive));check(!preview.start(CalibrationStatus::Inactive));
+ check(preview.finish(true)&&preview.state==CalibrationSimulation::Cancelled);
+ check(preview.start(CalibrationStatus::Inactive));check(preview.finish(false)&&preview.state==CalibrationSimulation::Completed);check(!preview.finish(true));
+ check(layout::simulation_buttons_y+28+layout::margin==layout::expanded_panel_height);
+
+ // Color picker model: exact 8-bit RGB round trip, input and spectrum edges.
+ namespace cp=color_picker::model;
+ for(unsigned r=0;r<=255;r+=17)for(unsigned g=0;g<=255;g+=17)for(unsigned b=0;b<=255;b+=17){
+  const auto c=cp::unpack((r<<16)|(g<<8)|b);check(cp::pixel(cp::rgb(cp::hsv(c)))==cp::pixel(c));
+ }
+ check(cp::pixel(cp::rgb({360,1,1}))==0xff0000);check(cp::pixel(cp::rgb({-120,1,1}))==0x0000ff);
+ check(cp::hsv({128,128,128},217).h==217);check(cp::hsv({0,0,0},90).h==90);
+ check(cp::hex(L"#8000ff")&&cp::pixel(*cp::hex(L"#8000ff"))==0x8000ff);
+ check(cp::hex(L"000000")&&cp::hex(L"FFFFFF"));check(!cp::hex(L"12345")&&!cp::hex(L"XYZXYZ")&&!cp::hex(L"##000000"));
+ check(cp::component(L"0")==0&&cp::component(L"255")==255&&!cp::component(L"256")&&!cp::component(L"-1")&&!cp::component(L""));
+ check(cp::spectrum_pixel({255,0,0},0,0,320,180)==0xffffff);
+ check(cp::spectrum_pixel({255,0,0},319,0,320,180)==0xff0000);
+ check(cp::spectrum_pixel({255,0,0},319,179,320,180)==0);
  using predator::Profile;
+ // The displayed references are exact measured CA limits, not actual power draw.
+ const wchar_t* cpu_text[]={L"CPU: PL1 130 W · PL2 160 W",L"CPU: PL1 105 W · PL2 160 W",L"CPU: PL1 80 W · PL2 160 W",L"CPU: PL1 55 W · PL2 160 W",L"CPU: PL1 45 W · PL2 50 W"};
+ const wchar_t* gpu_text[]={L"GPU: 140 W",L"GPU: 130 W",L"GPU: 106,49–107,81 W",L"GPU: 93,61–97,73 W",L"GPU: 90 W"};
+ for(unsigned i=0;i<5;++i){auto t=hotkeys_model::power_reference_text(static_cast<Profile>(i));check(std::wcscmp(t.cpu.data(),cpu_text[i])==0);check(std::wcscmp(t.gpu.data(),gpu_text[i])==0);}
+ const auto unknown=hotkeys_model::power_reference_text(static_cast<Profile>(255));check(unknown.cpu[0]==0&&unknown.gpu[0]==0);
  using CpuValues=std::array<std::optional<unsigned>,4>;CpuValues old{5,100,25,2},low{5,10,80,0};check(cpu_power_model::valid(old,low));check(cpu_power_model::order(old,low)[0]==0);check(cpu_power_model::order(low,CpuValues{90,100,25,2})[0]==1);check(!cpu_power_model::valid(old,CpuValues{50,10,80,0}));check(!cpu_power_model::valid(old,CpuValues{0,0,80,0}));check(!cpu_power_model::valid(old,CpuValues{5,100,101,0}));check(!cpu_power_model::valid(old,CpuValues{5,100,80,7}));check(!cpu_power_model::valid(old,CpuValues{5,100,std::nullopt,0}));check(cpu_power_model::valid(CpuValues{5,100,std::nullopt,2},CpuValues{5,10,std::nullopt,0}));
  for(unsigned mask=1;mask<=31;++mask){for(unsigned i=0;i<5;++i){auto before=static_cast<Profile>(i);auto got=predator::next_available_profile(before,1,1,100,mask);auto c=predator::next_ac_profile(before);std::optional<Profile> expected;for(int n=0;n<4;++n){if(mask&predator::profile_bit(*c)){expected=c;break;}c=predator::next_ac_profile(*c);}check(got==expected);if(got)check(*got!=before);}}
  check(!predator::next_available_profile(Profile::Eco,1,1,100,0));check(!predator::next_available_profile(Profile::Eco,1,1,100,32));
@@ -58,7 +89,7 @@ int main(){
  check(direct.divider>direct.brightness+28&&direct.color>direct.picker+32);
  check(wave.direction>wave.brightness+28);
  check(layout::system_height(false)==431);
- check(layout::system_height(true)==729);
+ check(layout::system_height(true)==809);
  check(layout::viewport_height(805,600)==600);
  check(layout::viewport_height(400,600)==400);
  check(layout::scroll_limit(674,469)==205);
