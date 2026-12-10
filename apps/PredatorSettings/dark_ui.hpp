@@ -17,6 +17,20 @@ inline HBRUSH brush(){static HBRUSH b=CreateSolidBrush(bg);return b;}
 inline HBRUSH field_brush(){static HBRUSH b=CreateSolidBrush(field);return b;}
 inline void fill(HDC dc,RECT r,COLORREF c){SetDCBrushColor(dc,c);FillRect(dc,&r,static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));}
 inline void rounded(HDC dc,RECT r,int radius,COLORREF color,COLORREF border){int s=SaveDC(dc);SelectObject(dc,GetStockObject(DC_BRUSH));SelectObject(dc,GetStockObject(DC_PEN));SetDCBrushColor(dc,color);SetDCPenColor(dc,border);RoundRect(dc,r.left,r.top,r.right,r.bottom,radius,radius);RestoreDC(dc,s);}
+// Shared rendering for all native owner-drawn switches.
+inline void toggle(const DRAWITEMSTRUCT& d,bool on,bool known=true){
+ auto rc=d.rcItem;auto dc=d.hDC;fill(dc,rc,bg);if(!known)return;
+ const bool enabled=(d.itemState&ODS_DISABLED)==0&&IsWindowEnabled(d.hwndItem);
+ if(!smooth_controls::toggle(dc,rc,d.hwndItem,on,enabled,bg,blue)){
+  const int w=scale(d.hwndItem,36),h=scale(d.hwndItem,20),k=scale(d.hwndItem,7);
+  const int x=static_cast<int>((rc.left+rc.right-w)/2),y=static_cast<int>((rc.top+rc.bottom-h)/2);
+  const auto c=enabled?(on?blue:RGB(170,170,170)):RGB(210,210,210);
+  rounded(dc,{x,y,x+w,y+h},h,c,c);
+  const int cx=x+(on?w-scale(d.hwndItem,10):scale(d.hwndItem,10)),cy=y+h/2;
+  rounded(dc,{cx-k,cy-k,cx+k,cy+k},2*k,white,white);
+ }
+ if(d.itemState&ODS_FOCUS)DrawFocusRect(dc,&rc);
+}
 inline void label(HDC dc,HWND h,const wchar_t* str,RECT r,UINT flags,COLORREF c=fg){int s=SaveDC(dc);SetBkMode(dc,TRANSPARENT);SetTextColor(dc,c);if(auto f=SendMessageW(h,WM_GETFONT,0,0))SelectObject(dc,reinterpret_cast<HFONT>(f));DrawTextW(dc,str,-1,&r,flags|DT_NOPREFIX);RestoreDC(dc,s);}
 inline void dot(HDC dc,RECT r,COLORREF color,COLORREF border){int s=SaveDC(dc);SelectObject(dc,GetStockObject(DC_BRUSH));SelectObject(dc,GetStockObject(DC_PEN));SetDCBrushColor(dc,color);SetDCPenColor(dc,border);Ellipse(dc,r.left,r.top,r.right,r.bottom);RestoreDC(dc,s);}
 inline LRESULT colors(UINT msg,WPARAM w,LPARAM l){auto dc=reinterpret_cast<HDC>(w);auto h=reinterpret_cast<HWND>(l);bool edit=msg==WM_CTLCOLOREDIT||msg==WM_CTLCOLORLISTBOX; wchar_t cls[32]{};GetClassNameW(h,cls,32);if(lstrcmpiW(cls,L"Edit")==0)edit=true;SetTextColor(dc,IsWindowEnabled(h)?fg:disabled);SetBkColor(dc,edit?field:bg);SetBkMode(dc,OPAQUE);return reinterpret_cast<LRESULT>(edit?field_brush():brush());}

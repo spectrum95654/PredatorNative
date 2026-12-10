@@ -1,6 +1,7 @@
 #pragma once
 #include <windows.h>
 #include <commctrl.h>
+#include "smooth_controls.hpp"
 
 // Preserve the native BS_AUTOCHECKBOX control and its state, keyboard,
 // accessibility, focus and notifications. Only the presentation changes.
@@ -22,10 +23,12 @@ inline void paint(HWND h,HDC dc) noexcept {
     const int size=scale(h,16),x=r.left+scale(h,1),y=(r.top+r.bottom-size)/2;
     SetDCBrushColor(dc,checked?(enabled?accent:GetSysColor(COLOR_GRAYTEXT)):bg);
     SetDCPenColor(dc,checked&&enabled?accent:border);
+    if(!smooth_controls::checkbox(dc,x,y,size,checked,bg,checked?(enabled?accent:GetSysColor(COLOR_GRAYTEXT)):bg,checked&&enabled?accent:border,contrast?GetSysColor(COLOR_HIGHLIGHTTEXT):RGB(255,255,255))){
     RoundRect(dc,x,y,x+size,y+size,scale(h,6),scale(h,6));
     if(checked){
         auto pen=CreatePen(PS_SOLID,scale(h,2),contrast?GetSysColor(COLOR_HIGHLIGHTTEXT):RGB(255,255,255));
         if(pen){auto old=SelectObject(dc,pen);MoveToEx(dc,x+scale(h,4),y+scale(h,8),nullptr);LineTo(dc,x+scale(h,7),y+scale(h,11));LineTo(dc,x+scale(h,12),y+scale(h,5));SelectObject(dc,old);DeleteObject(pen);}
+    }
     }
     RECT label=r;label.left=x+size+scale(h,7);
     wchar_t text[512]{};GetWindowTextW(h,text,512);

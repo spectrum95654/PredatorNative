@@ -57,12 +57,18 @@ int main(){
   check(source==expected);check(card.has_ac_reference==(expected==PowerSource::ConventionalAc));
   check(card.source&&*card.source);
   if(card.has_ac_reference){check(std::wcscmp(card.reference.cpu.data(),cpu_text[2])==0);check(std::wcscmp(card.reference.gpu.data(),gpu_text[2])==0);}
+  else if(expected==PowerSource::BatteryOrUnrecognized){check(std::wcscmp(card.reference.cpu.data(),cpu_text[2])==0);check(!card.reference.gpu[0]);}
   else check(!card.reference.cpu[0]&&!card.reference.gpu[0]);
  }
  check(std::wcscmp(hotkeys_model::power_card_text(Profile::Balanced,4,1).source,L"USB-C PD reconocido")==0);
  check(std::wcscmp(hotkeys_model::power_card_text(Profile::Balanced,0,0).source,L"Batería / sin CA reconocida")==0);
  check(std::wcscmp(hotkeys_model::power_card_text(Profile::Balanced,1,0).source,L"Alimentación no verificada")==0);
  check(!hotkeys_model::power_card_text(static_cast<Profile>(255),1,1).has_ac_reference);
+ check(hotkeys_model::layout::card_height==87&&hotkeys_model::layout::card_extra==24);
+ auto battery_eco=hotkeys_model::power_card_text(Profile::Eco,0,0);
+ check(std::wcscmp(battery_eco.reference.cpu.data(),L"CPU: PL1 55 W · PL2 50 W")==0&&!battery_eco.reference.gpu[0]);
+ for(auto p:{Profile::Turbo,Profile::Performance,Profile::Quiet}){auto card=hotkeys_model::power_card_text(p,0,0);check(!card.reference.cpu[0]&&!card.reference.gpu[0]);}
+ for(unsigned i=0;i<5;++i){auto card=hotkeys_model::power_card_text(static_cast<Profile>(i),4,1);check(!card.reference.cpu[0]&&!card.reference.gpu[0]);}
  using CpuValues=std::array<std::optional<unsigned>,4>;CpuValues old{5,100,25,2},low{5,10,80,0};check(cpu_power_model::valid(old,low));check(cpu_power_model::order(old,low)[0]==0);check(cpu_power_model::order(low,CpuValues{90,100,25,2})[0]==1);check(!cpu_power_model::valid(old,CpuValues{50,10,80,0}));check(!cpu_power_model::valid(old,CpuValues{0,0,80,0}));check(!cpu_power_model::valid(old,CpuValues{5,100,101,0}));check(!cpu_power_model::valid(old,CpuValues{5,100,80,7}));check(!cpu_power_model::valid(old,CpuValues{5,100,std::nullopt,0}));check(cpu_power_model::valid(CpuValues{5,100,std::nullopt,2},CpuValues{5,10,std::nullopt,0}));
  for(unsigned mask=1;mask<=31;++mask){for(unsigned i=0;i<5;++i){auto before=static_cast<Profile>(i);auto got=predator::next_available_profile(before,1,1,100,mask);auto c=predator::next_ac_profile(before);std::optional<Profile> expected;for(int n=0;n<4;++n){if(mask&predator::profile_bit(*c)){expected=c;break;}c=predator::next_ac_profile(*c);}check(got==expected);if(got)check(*got!=before);}}
  check(!predator::next_available_profile(Profile::Eco,1,1,100,0));check(!predator::next_available_profile(Profile::Eco,1,1,100,32));

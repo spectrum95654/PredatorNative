@@ -326,15 +326,8 @@ void finish_work(HWND h){
  if(ui.close_pending){finish_close(h);}else {sync_settings();arm_rgb(h);if(ui.cooling_pending&&!ui.busy())pump_cooling(h);else arm_cooling(h);}
 }
 void draw_timer(const DRAWITEMSTRUCT& d){
- auto dc=d.hDC;int dc_state=SaveDC(dc);auto rc=d.rcItem;FillRect(dc,&rc,dark_ui::brush());
  const auto value=rgb::timer_switch_value(ui.timer_state,false);
- if(!value){if(dc_state)RestoreDC(dc,dc_state);return;}
- bool on=*value;bool disabled=(d.itemState&ODS_DISABLED)!=0;
- COLORREF bg=on&&!disabled&&ui.timer_state?dark_ui::blue:dark_ui::line;
- SetDCBrushColor(dc,bg);auto old=SelectObject(dc,GetStockObject(DC_BRUSH));auto pen=SelectObject(dc,GetStockObject(NULL_PEN));
- int x=rc.left+px(4),y=rc.top+px(5),w=px(36),ht=px(20);
- RoundRect(dc,x,y,x+w,y+ht,ht,ht);SetDCBrushColor(dc,dark_ui::white);int k=on?x+w-px(16):x+px(4);Ellipse(dc,k,y+px(4),k+px(12),y+px(16));SelectObject(dc,old);SelectObject(dc,pen);
- if(d.itemState&ODS_FOCUS)DrawFocusRect(dc,&d.rcItem);if(dc_state)RestoreDC(dc,dc_state);
+ dark_ui::toggle(d,value.value_or(false),value.has_value());
 }
 void show_page(HWND h,int module,int page);
 void make_ui(HWND h){

@@ -1,3 +1,10 @@
+## v0.5.45 — Tarjeta ampliada y controles suavizados
+
+- Aumenta tarjeta de perfil de 63 a 87 DIP y desplaza el resto del panel 24 DIP; separa fuente, referencia, CPU y GPU.
+- Recupera PL1/PL2 de batería para Eco (55/50 W) y Equilibrado (80/160 W), medidos el 8/12/2026; no extrapola GPU o USB-C PD.
+- Unifica interruptores de Rendimiento, Sistema, Refrigeración y temporizador, y suaviza las casillas nativas mediante cobertura 4×4, DIB temporal sin GDI+.
+- Sin cambios en comandos HID/WMI, escritura, INI, hilos o temporizadores.
+
 ## v0.5.44 — Fuente de alimentación visible
 
 - Reutiliza GetACStatus de la consulta de perfil existente, corroborado con Win32 AC. Muestra CA convencional, PD reconocido, batería/sin CA reconocida o alimentación no verificada.

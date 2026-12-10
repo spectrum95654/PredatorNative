@@ -1,10 +1,10 @@
-# PredatorSense Native v0.5.44
+# PredatorSense Native v0.5.45
 
 Bibliotecas C++17 / Win32 para Acer Predator Helios Neo 16 PHN16-73 (BIOS V1.28), AMD64 exclusivamente. Aplicación Win32 unificada PredatorSense Native (Rendimiento, Refrigeración, Iluminación y Sistema). Sin servicio propio, drivers adicionales ni dependencia del software de usuario Acer. Restauración RGB autónoma mediante tarea opcional; los ajustes del equipo son exclusivamente manuales. PowerShell se utiliza para compilación/diagnóstico y registro opcional de tareas, no es dependencia de las bibliotecas. Desde v0.5.1 no existe detección de servicios ni procesos Acer en producción. Los registros históricos conservan las condiciones originales de ensayo.
 
 ## Compilar en GitHub
 
-Subir todo el contenido de este directorio, incluyendo `.github/workflows/build.yml`, a la raíz del repositorio. Actions > Build PredatorSenseNative x64. El workflow compila PredatorSenseNative y el instalador, verifica ambos AMD64 PE32+ y publica `PredatorSenseNative-v0.5.44-x64` con el instalador EXE y el ZIP portable. Las demás bibliotecas y el diagnóstico se conservan en el código fuente. No instala nada ni realiza pruebas de hardware en CI.
+Subir todo el contenido de este directorio, incluyendo `.github/workflows/build.yml`, a la raíz del repositorio. Actions > Build PredatorSenseNative x64. El workflow compila PredatorSenseNative y el instalador, verifica ambos AMD64 PE32+ y publica `PredatorSenseNative-v0.5.45-x64` con el instalador EXE y el ZIP portable. Las demás bibliotecas y el diagnóstico se conservan en el código fuente. No instala nada ni realiza pruebas de hardware en CI.
 
 Compilación local equivalente (Visual Studio 2022, CMake):
 
@@ -15,7 +15,11 @@ cmake --build build --config Release --target PredatorSenseNative_Setup_x64 --pa
 
 Actions ejecuta las doce suites portables antes de compilar los ejecutables. Las pruebas se pueden ejecutar también sin Windows con `-DPREDATOR_PROTOCOL_TESTS_ONLY=ON`. Esas suites no validan el transporte Windows. La compilación normal excluye las pruebas y el diagnóstico. Para construir el diagnóstico histórico, configure con `-DPREDATOR_BUILD_DIAGNOSTICS=ON` y compile `--target predator_diag`; para habilitar pruebas adicionales, configure con `-DPREDATOR_BUILD_TESTS=ON`.
 
-## Rendimiento — alimentación detectada (v0.5.44)
+## Rendimiento — tarjeta y controles (v0.5.45)
+
+Tarjeta de perfil de 87 DIP (+24), con cuatro líneas separadas y margen inferior para Activo. Referencias de CPU también en batería: Eco 55/50 W, Equilibrado 80/160 W (captura de transiciones del 8/12/2026). GPU en batería y CPU/GPU en PD todavía no verificados. Valores medidos, no en vivo; se conserva Eco 45/50 W de las pruebas V3/V4 con CA. Interruptores y casillas usan un rasterizador común con cobertura 4×4 a la resolución física del control, sin recursos gráficos persistentes ni dependencias nuevas. Se conservan los estados y notificaciones Win32. Validación visual y MSVC pendientes.
+
+## Rendimiento — alimentación detectada (v0.5.44, histórico)
 
 La tarjeta del perfil activo muestra CA convencional (HID 01 / Win32 1), USB-C PD reconocido (04 / 1), batería o alimentación no reconocida (00 / 0), o alimentación no verificada si ambas lecturas discrepan. Las referencias PL1/PL2 y GPU se muestran únicamente con CA convencional confirmada; no son lecturas en vivo. En PD y batería no se extrapolan los límites ni se infieren vatios del cargador. Se reutiliza la misma lectura `profile_status()` que determina los perfiles seleccionables. No se añaden consultas HID, timers, hilos ni cambios en la política de escritura. La actualización usa los eventos de energía y las consultas existentes al abrir, volver a Rendimiento o restaurar la ventana; una transición entre dos fuentes externas puede no generar notificación Windows y se verá al volver a abrir el módulo. Validación física y MSVC de esta versión pendientes.
 

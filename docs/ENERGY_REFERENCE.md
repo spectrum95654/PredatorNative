@@ -36,3 +36,14 @@ V5 Windows: 32189.4 MiB visibles; 9 procesos Acer, 191.6 MiB Working Set sumado 
 Fuentes originales: `Texto pegado(20261208-191611).txt` (V3), `Texto pegado(20261208-192523).txt` (V4), `Texto pegado(20261208-193236).txt` (V5), secciones RESUMEN PL1/PL2, Current Power Limit, RESUMEN RAM y Memory Timings. Se conservan valores exactos para consulta, no se escriben MSR, TGP, voltajes ni timings.
 
 API: `predator_profiles` expone `profile_reference()` (cabecera `profile_reference.hpp`); `predator_telemetry` expone `memory_states` y constantes de referencia (`memory_reference.hpp`). No asignan memoria ni abren dispositivos. Los comandos `profile-info` y `memory-info` no inicializan COM ni consultan hardware.
+
+## Referencias adicionales con batería (transiciones, 8/12/2026)
+
+Fuente: `Texto pegado(20261208-194251).txt`, RESUMEN TRANSICIONES. CA=0, perfil confirmado, muestras a +5 s y final.
+
+| Perfil | PL1 estático/dinámico W | PL2 estático/dinámico W | GPU |
+|---|---|---|---|
+| Eco | 130/55 | 160/50 | No verificada |
+| Equilibrado | 130/80 | 160/160 | No verificada |
+
+En esa secuencia Eco con CA también mostró 55 W de PL1 dinámico, frente a 45 W en V3/V4. Se conserva la referencia CA de V3/V4, no un límite fijo garantizado. No hay referencia verificada de potencia para USB-C PD.
