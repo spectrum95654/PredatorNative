@@ -30,7 +30,7 @@ namespace {
 constexpr int SELECT=100, BATTERY_EXPAND=150,CPU_EXPAND=151,CPU_SOURCE=152,CPU_VALUE=153,CPU_APPLY=157,CPU_CLASS=158,INFO=159,CAL_START=160,CAL_CANCEL=161;
 constexpr int INITIAL_READ=-1, BATTERY_READ=-2, CPU_READ=-3, CPU_WRITE=-4, CAL_WRITE=-5;
 constexpr UINT_PTR CAL_REFRESH=190;
-constexpr std::array<const wchar_t*,settings::layout::telemetry_count> battery_names{L"Nivel de carga",L"Salud de batería",L"Desgaste",L"Ciclos de batería",L"Temperatura de batería",L"Capacidad de diseño",L"Capacidad máxima actual",L"Energía restante",L"Tensión",L"Corriente",L"Potencia de carga / descarga",L"Estado / alimentación",L"Fabricante",L"Fecha de fabricación",L"Calibración (firmware)"};
+constexpr std::array<const wchar_t*,settings::layout::telemetry_count> battery_names{L"Nivel de carga",L"Salud de batería",L"Desgaste",L"Ciclos de batería",L"Temperatura de batería",L"Capacidad de diseño",L"Capacidad máxima actual",L"Energía restante",L"Tensión",L"Corriente",L"Potencia de carga / descarga",L"Estado / alimentación",L"Fabricante",L"Calibración (firmware)"};
 constexpr std::array<const wchar_t*,settings::count> names{L"Modo gráfico (MUX)",L"Límite de carga al 80 %",L"Carga USB apagado",L"Overdrive LCD",L"Animación de arranque (POST)"};
 constexpr const wchar_t* mux_choices[]={L"Optimus",L"Solo NVIDIA",L"Automático"};
 constexpr const wchar_t* battery_choices[]={L"100 %",L"80 %"};
@@ -84,8 +84,6 @@ void read_telemetry(Result& r){
  if(b.flow)t[11]=*b.flow==BatteryFlow::Charging?L"Cargando":*b.flow==BatteryFlow::Discharging?L"Descargando":L"Sin carga ni descarga";
  if(b.ac_online){if(b.flow)t[11]+=L" / ";else t[11].clear();t[11]+=*b.ac_online?L"CA":L"Sin CA";}
  if(!b.manufacturer.empty())t[12]=b.manufacturer;
- const auto& date=b.manufacture_date.empty()?health.manufacture_date:b.manufacture_date;
- t[settings::layout::manufacture_date_index]=date.empty()?L"No disponible":date;
 }
 void run_work(int index,int requested,Result previous){
  Result r=std::move(previous);
@@ -203,9 +201,9 @@ void make_cpu(HWND h){if(ui.cpu_created)return;
  child(L"STATIC",L"Alimentación",0,16,settings::layout::cpu_selector_y-20,236,18);child(L"STATIC",L"Tipo de núcleos",0,268,settings::layout::cpu_selector_y-20,236,18);
  ui.cpu_source=child(L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP,16,settings::layout::cpu_selector_y,236,100,CPU_SOURCE);for(auto n:{L"Conectado a CA",L"Con batería"})SendMessageW(ui.cpu_source,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(n));SendMessageW(ui.cpu_source,CB_SETCURSEL,0,0);
  ui.cpu_class=child(L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP,268,settings::layout::cpu_selector_y,236,100,CPU_CLASS);for(auto n:{L"Eficiencia (clase 0)",L"Rendimiento (clase 1)"})SendMessageW(ui.cpu_class,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(n));SendMessageW(ui.cpu_class,CB_SETCURSEL,0,0);
- child(L"STATIC",L"Preferencia energética: 0 = rendimiento · 100 = ahorro.",0,16,settings::layout::cpu_note_y,488,20);
+ child(L"STATIC",L"EPP: 0 = rendimiento · 100 = ahorro.",0,16,settings::layout::cpu_note_y,488,20);
  child(L"STATIC",L"El modo de impulso es común a ambos tipos de núcleos.",0,16,settings::layout::cpu_note_y+20,488,20);
- const wchar_t* cpu_names[]={L"Estado mínimo (%)",L"Estado máximo (%)",L"Preferencia energética (%)",L"Modo de impulso"};const wchar_t* boost[]={L"Deshabilitado",L"Habilitado",L"Agresivo",L"Eficiente habilitado",L"Eficiente agresivo",L"Agresivo a frecuencia garantizada",L"Eficiente agresivo a frecuencia garantizada"};
+ const wchar_t* cpu_names[]={L"Estado mínimo (%)",L"Estado máximo (%)",L"Preferencia energética EPP (%)",L"Modo de impulso"};const wchar_t* boost[]={L"Deshabilitado",L"Habilitado",L"Agresivo",L"Eficiente habilitado",L"Eficiente agresivo",L"Agresivo a frecuencia garantizada",L"Eficiente agresivo a frecuencia garantizada"};
  for(int i=0;i<4;++i){int y=settings::layout::cpu_field_y+i*settings::layout::cpu_field_step;child(L"STATIC",cpu_names[i],0,16,y+4,226,22);
  if(i<3){auto c=ui.cpu_values[i]=child(L"EDIT",L"",ES_NUMBER|ES_CENTER|WS_TABSTOP|ES_AUTOHSCROLL,410,y,70,30,CPU_VALUE+i);SendMessageW(c,EM_SETLIMITTEXT,3,0);
   auto spin=ui.cpu_spins[i]=child(UPDOWN_CLASSW,L"",UDS_SETBUDDYINT|UDS_ARROWKEYS|UDS_NOTHOUSANDS,482,y,22,30);SendMessageW(spin,UDM_SETBUDDY,reinterpret_cast<WPARAM>(c),0);SendMessageW(spin,UDM_SETRANGE32,0,100);}

@@ -1,3 +1,15 @@
+## v0.5.51 — Créditos superpuestos
+
+- Panel hijo Win32 redondeado (radio 10 DIP), sin borde de sistema ni sombra DWM, con borde fino GDI y ancho ajustado al texto. Se superpone al módulo activo sin alterar la distribución ni la altura principal.
+- Cierre al repetir Créditos, pulsar fuera, Escape, Tab, mover/redimensionar u ocultar la ventana; recursos liberados al cerrar. Sin cambios de protocolos, INI, dependencias o actividad residente. Validación MSVC y visual pendiente.
+
+## v0.5.50 — Créditos, EPP y documentación
+
+- Recupera la sigla EPP en el campo de preferencia energética y su ayuda. Sin cambios de políticas CPU.
+- Créditos como panel emergente no modal con ancho calculado según fuente y texto; cierre al repetir el botón, pulsar fuera, Escape o desactivar la aplicación.
+- Retira fecha de fabricación, consulta IOCTL/WMI específica, parser y diagnóstico. Una fila menos; calibración intacta.
+- README organizado por funcionalidades vigentes, instalación, arquitectura, compilación y limitaciones. Sin nuevos hilos, dependencias ni cambios INI. Validación MSVC y visual pendiente.
+
 ## v0.5.49 — Claridad y pulido de interfaz
 
 - Campos porcentuales de CPU editables con flechas, comprobación estricta antes de aplicar y nombres de clases corregidos; sin modificar GUID ni protocolos de escritura.

@@ -19,7 +19,7 @@ void set_battery_calibration(bool enabled){
  if(battery_calibration_status(w.battery_limit())!=(enabled?CalibrationStatus::Active:CalibrationStatus::Inactive))throw std::runtime_error("Calibration readback mismatch");
 }
 }
-namespace predator {BatteryHealth read_battery_health(){OperationLock l;require_supported_machine();Wmi w(L"ROOT\\WMI");BatteryHealth result;auto stat=w.query(L"SELECT InstanceName, DesignedCapacity, ManufactureDate FROM BatteryStaticData WHERE Active = TRUE");if(stat.size()!=1)return result;try{result.manufacture_date=battery_manufacture_date_wmi(wmi_text(stat[0].Get(),L"ManufactureDate"));}catch(const std::exception&){}try{auto full=w.query(L"SELECT InstanceName, FullChargedCapacity FROM BatteryFullChargedCapacity WHERE Active = TRUE");if(full.size()!=1||wmi_text(stat[0].Get(),L"InstanceName")!=wmi_text(full[0].Get(),L"InstanceName"))return result;auto d=wmi_number(stat[0].Get(),L"DesignedCapacity"),f=wmi_number(full[0].Get(),L"FullChargedCapacity");if(!d||!f||d>=0xffffffffULL||f>=0xffffffffULL)return result;result.designed_mwh=d;result.full_mwh=f;result.health_percent=100.0*static_cast<double>(f)/static_cast<double>(d);}catch(const std::exception&){}return result;}}
+namespace predator {BatteryHealth read_battery_health(){OperationLock l;require_supported_machine();Wmi w(L"ROOT\\WMI");BatteryHealth result;auto stat=w.query(L"SELECT InstanceName, DesignedCapacity FROM BatteryStaticData WHERE Active = TRUE");if(stat.size()!=1)return result;try{auto full=w.query(L"SELECT InstanceName, FullChargedCapacity FROM BatteryFullChargedCapacity WHERE Active = TRUE");if(full.size()!=1||wmi_text(stat[0].Get(),L"InstanceName")!=wmi_text(full[0].Get(),L"InstanceName"))return result;auto d=wmi_number(stat[0].Get(),L"DesignedCapacity"),f=wmi_number(full[0].Get(),L"FullChargedCapacity");if(!d||!f||d>=0xffffffffULL||f>=0xffffffffULL)return result;result.designed_mwh=d;result.full_mwh=f;result.health_percent=100.0*static_cast<double>(f)/static_cast<double>(d);}catch(const std::exception&){}return result;}}
 
 namespace predator {
 namespace {
@@ -65,8 +65,6 @@ BatteryTelemetry read_native_battery_telemetry(){
   }
   query.InformationLevel=BatteryManufactureName;wchar_t maker[128]{};DWORD written=0;
   if(DeviceIoControl(handle.h,IOCTL_BATTERY_QUERY_INFORMATION,&query,sizeof(query),maker,sizeof(maker),&written,nullptr)&&written>=sizeof(wchar_t)&&written<=sizeof(maker)&&written%sizeof(wchar_t)==0&&maker[written/sizeof(wchar_t)-1]==L'\0')result.manufacturer=maker;
-  query.InformationLevel=BatteryManufactureDate;BATTERY_MANUFACTURE_DATE date{};
-  if(battery_query(handle.h,IOCTL_BATTERY_QUERY_INFORMATION,query,date))result.manufacture_date=battery_manufacture_date(date.Year,date.Month,date.Day);
   query.InformationLevel=BatteryTemperature;ULONG raw=0;
   if(battery_query(handle.h,IOCTL_BATTERY_QUERY_INFORMATION,query,raw))result.temperature_c=battery_temperature_c(raw);
  }
