@@ -1,3 +1,18 @@
+# v0.5.19 — Cabecera compacta y persistencia de brillo RGB
+
+- Cabecera Segoe UI seminegrita de 13 px lógicos (antes 16).
+- Conserva el brillo de los tres dispositivos al cerrar, incluso el último valor editable en Modo operativo; el reporte HID de ese modo mantiene brillo cero. Compatible con INI anteriores. Sin logs ni escrituras periódicas.
+
+# v0.5.18 — Animación POST y altura adaptable
+
+- Sistema incorpora el interruptor de animación POST (WMI selector 0x06), lectura confirmada y escritura con relectura. No controla el sonido independiente.
+- Ventana de ancho fijo y altura automática según pestaña y efecto; se excluye la lista desplegable del cálculo. Sin logs ni nuevos hilos.
+- Desactivación física validada por el usuario; reactivación física y persistencia pendientes de comprobar.
+
+# v0.5.17 — Telemetría de batería
+
+- Sistema muestra ciclos y temperatura de batería mediante IOCTL de Windows, una lectura al abrir. Sin logs ni sondeo; datos no disponibles se muestran como —.
+
 # v0.5.16 — Interfaz clara unificada sin logs
 
 - Cuatro pestañas Win32: Teclado, Botón de perfiles, Logotipo exterior y Sistema. GDI claro, selectores y deslizadores a ancho completo; cuatro colores en una fila.

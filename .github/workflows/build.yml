@@ -36,6 +36,6 @@ jobs:
           }
       - uses: actions/upload-artifact@v6
         with:
-          name: PredatorSettings-v0.5.16-x64
+          name: PredatorSettings-v0.5.19-x64
           path: build/Release/PredatorSettings.exe
           if-no-files-found: error

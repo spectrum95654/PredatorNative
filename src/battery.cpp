@@ -2,8 +2,48 @@
 #include "predator/platform.hpp"
 #include "predator/wmi.hpp"
 #include <stdexcept>
+#include <setupapi.h>
+#include <poclass.h>
+#include <vector>
 namespace predator {BatteryLimit read_battery_limit(){OperationLock l;require_supported_machine();Wmi w(L"ROOT\\WMI");return w.battery_limit();}
 void set_battery_limit(bool enabled){
 OperationLock l;require_supported_machine();require_ac50();Wmi w(L"ROOT\\WMI");if(w.battery_limit().limited()==enabled)return;require_ac50();w.battery_set_limit(enabled);Sleep(1000);if(w.battery_limit().limited()!=enabled)throw std::runtime_error("Battery limit readback mismatch");}}
 
 namespace predator {BatteryHealth read_battery_health(){OperationLock l;require_supported_machine();Wmi w(L"ROOT\\WMI");BatteryHealth result;auto stat=w.query(L"SELECT InstanceName, DesignedCapacity FROM BatteryStaticData WHERE Active = TRUE");auto full=w.query(L"SELECT InstanceName, FullChargedCapacity FROM BatteryFullChargedCapacity WHERE Active = TRUE");if(stat.size()!=1||full.size()!=1||wmi_text(stat[0].Get(),L"InstanceName")!=wmi_text(full[0].Get(),L"InstanceName"))return result;auto d=wmi_number(stat[0].Get(),L"DesignedCapacity"),f=wmi_number(full[0].Get(),L"FullChargedCapacity");if(!d||!f||d>=0xffffffffULL||f>=0xffffffffULL)return result;result.designed_mwh=d;result.full_mwh=f;result.health_percent=100.0*static_cast<double>(f)/static_cast<double>(d);return result;}}
+
+namespace predator {
+namespace {
+constexpr GUID battery_interface={0x72631e54,0x78a4,0x11d0,{0xbc,0xf7,0x00,0xaa,0x00,0xb7,0xb3,0x2a}};
+struct BatteryDevices {HDEVINFO h;~BatteryDevices(){if(h!=INVALID_HANDLE_VALUE)SetupDiDestroyDeviceInfoList(h);}};
+struct BatteryHandle {HANDLE h;~BatteryHandle(){if(h!=INVALID_HANDLE_VALUE)CloseHandle(h);}};
+template<class Input,class Output> bool battery_query(HANDLE h,DWORD code,Input& in,Output& out){
+ DWORD bytes=0;return DeviceIoControl(h,code,&in,static_cast<DWORD>(sizeof(in)),&out,static_cast<DWORD>(sizeof(out)),&bytes,nullptr)&&bytes==sizeof(out);
+}
+}
+BatteryTelemetry read_battery_telemetry(){
+ OperationLock lock;require_supported_machine();BatteryTelemetry result;unsigned internal=0;
+ BatteryDevices dev{SetupDiGetClassDevsW(&battery_interface,nullptr,nullptr,DIGCF_PRESENT|DIGCF_DEVICEINTERFACE)};
+ if(dev.h==INVALID_HANDLE_VALUE)return result;
+ for(DWORD i=0;;++i){
+  SP_DEVICE_INTERFACE_DATA iface{};iface.cbSize=sizeof(iface);
+  if(!SetupDiEnumDeviceInterfaces(dev.h,nullptr,&battery_interface,i,&iface)){
+   if(GetLastError()!=ERROR_NO_MORE_ITEMS)return {};break;
+  }
+  DWORD size=0;SetupDiGetDeviceInterfaceDetailW(dev.h,&iface,nullptr,0,&size,nullptr);
+  if(size<sizeof(SP_DEVICE_INTERFACE_DETAIL_DATA_W)||size>65536)return {};
+  std::vector<unsigned char> storage(size);auto* detail=reinterpret_cast<SP_DEVICE_INTERFACE_DETAIL_DATA_W*>(storage.data());detail->cbSize=sizeof(*detail);
+  if(!SetupDiGetDeviceInterfaceDetailW(dev.h,&iface,detail,size,nullptr,nullptr))return {};
+  BatteryHandle handle{CreateFileW(detail->DevicePath,GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr)};
+  if(handle.h==INVALID_HANDLE_VALUE)continue;
+  ULONG wait=0,tag=0;if(!battery_query(handle.h,IOCTL_BATTERY_QUERY_TAG,wait,tag)||!tag)continue;
+  BATTERY_QUERY_INFORMATION query{};query.BatteryTag=tag;query.InformationLevel=BatteryInformation;
+  BATTERY_INFORMATION info{};if(!battery_query(handle.h,IOCTL_BATTERY_QUERY_INFORMATION,query,info))continue;
+  if(!(info.Capabilities&BATTERY_SYSTEM_BATTERY)||(info.Capabilities&BATTERY_IS_SHORT_TERM))continue;
+  if(++internal!=1)return {};
+  result.cycles=battery_cycle_count(info.CycleCount);
+  query.InformationLevel=BatteryTemperature;ULONG raw=0;
+  if(battery_query(handle.h,IOCTL_BATTERY_QUERY_INFORMATION,query,raw))result.temperature_c=battery_temperature_c(raw);
+ }
+ return result;
+}
+}

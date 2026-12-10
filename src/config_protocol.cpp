@@ -5,6 +5,8 @@
 namespace predator {
 uint64_t mux_command(MuxMode m){auto n=static_cast<unsigned>(m);if(n<1||n>3)throw std::invalid_argument("MUX mode");return (n<<8)|2;}
 MuxMode decode_mux(uint64_t r){if(r!=0x100&&r!=0x200&&r!=0x300)throw std::runtime_error("Unexpected MUX response");return static_cast<MuxMode>(r>>8);}
+uint64_t post_animation_command(bool enabled){return enabled?0x0106u:0x0006u;}
+bool decode_post_animation(uint64_t r){if(r!=0&&r!=0x100)throw std::runtime_error("Unexpected POST animation response");return r==0x100;}
 uint64_t overdrive_command(bool enabled){return (uint64_t(enabled)<<48)|0x10;}
 bool decode_overdrive(uint64_t r){if(r!=0x0001000001000000ULL&&r!=0x0000000001000000ULL)throw std::runtime_error("Unexpected LCD profile response");return (r>>48)==1;}
 static bool valid_cutoff(unsigned n){return n==10||n==20||n==30;}

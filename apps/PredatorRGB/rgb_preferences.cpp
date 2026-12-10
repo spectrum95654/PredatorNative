@@ -18,6 +18,7 @@ std::optional<unsigned> parse_slider_value(std::wstring_view text,unsigned lo,un
  unsigned value=0;for(wchar_t c:text){if(c<L'0'||c>L'9')return {};value=value*10+static_cast<unsigned>(c-L'0');}
  if(value<lo||value>hi)return {};return value;
 }
+unsigned editor_brightness(const HardwarePreferences& p,const LedSettings& l) noexcept {return l.effect==LedEffect::OperatingMode?p.rgb_brightness[target_index(l.target)].value_or(50u):l.brightness;}
 Zones empty_zones(){Zones z{};for(unsigned i=0;i<6;++i)z[i].light={i<4?LedTarget::Keyboard:i==4?LedTarget::Button:LedTarget::Lid,i<4?1u<<i:1u,LedEffect::Static,i==4?100u:50u,0,0,{255,255,255}};return z;}
 void validate_rgb(const HardwarePreferences& p){if(p.profile||p.fans||p.battery_limit||p.usb||p.overdrive||p.mux)throw std::invalid_argument("RGB preference file contains unrelated hardware settings");(void)encode_hardware_preferences(p);}
 Zones expand(const HardwarePreferences& p){validate_rgb(p);auto z=empty_zones();for(auto& zone:z)for(const auto& l:p.lights)if(l.target==zone.light.target&&(l.mask&zone.light.mask)){auto mask=zone.light.mask;zone={true,l};zone.light.mask=mask;if(!has_direction(zone.light.effect))zone.light.direction=0;}return z;}
@@ -43,13 +44,16 @@ HardwarePreferences replace_target(const HardwarePreferences& saved,const Hardwa
  validate_rgb(saved);auto next=canonical_rgb(desired);auto out=saved;out.lights.clear();
  for(const auto& l:saved.lights)if(l.target!=target)out.lights.push_back(l);
  for(const auto& l:next.lights){if(l.target!=target)throw std::invalid_argument("Unexpected RGB target");out.lights.push_back(l);}
+ for(size_t i=0;i<next.rgb_brightness.size();++i)if(i!=target_index(target)&&next.rgb_brightness[i])throw std::invalid_argument("Unexpected RGB brightness target");
+ out.rgb_brightness[target_index(target)]=next.rgb_brightness[target_index(target)];
  validate_rgb(out);return out;
 }
 bool same_target(const HardwarePreferences& saved,const HardwarePreferences& desired,LedTarget target){
  validate_rgb(saved);auto next=canonical_rgb(desired);HardwarePreferences previous;for(const auto& l:saved.lights)if(l.target==target)previous.lights.push_back(l);
+ previous.rgb_brightness[target_index(target)]=saved.rgb_brightness[target_index(target)];
  try{previous=canonical_rgb(previous);}catch(const std::invalid_argument&){return false;}
  // Compare expanded masks so equivalent grouped and individual static commands match.
- auto a=expand(previous),b=expand(next);for(size_t i=0;i<a.size();++i){if(a[i].light.target!=target){if(b[i].enabled)throw std::invalid_argument("Unexpected RGB target");continue;}if(a[i].enabled!=b[i].enabled)return false;if(a[i].enabled&&led_effect(a[i].light)!=led_effect(b[i].light))return false;}return true;
+ auto a=expand(previous),b=expand(next);for(size_t i=0;i<a.size();++i){if(a[i].light.target!=target){if(b[i].enabled)throw std::invalid_argument("Unexpected RGB target");continue;}if(a[i].enabled!=b[i].enabled)return false;if(a[i].enabled&&(led_effect(a[i].light)!=led_effect(b[i].light)||editor_brightness(previous,a[i].light)!=editor_brightness(next,b[i].light)))return false;}return true;
 }
 HardwarePreferences load_rgb_preferences(const std::filesystem::path& path){
  auto p=load_hardware_preferences(path);validate_rgb(p);p.keyboard_timeout.reset();return p;
@@ -63,6 +67,8 @@ bool save_rgb_on_close(const std::filesystem::path& path,const HardwarePreferenc
   HardwarePreferences a,b;
   for(const auto& l:before.lights)if(l.target==target)a.lights.push_back(l);
   for(const auto& l:after.lights)if(l.target==target)b.lights.push_back(l);
+  a.rgb_brightness[target_index(target)]=before.rgb_brightness[target_index(target)];
+  b.rgb_brightness[target_index(target)]=after.rgb_brightness[target_index(target)];
   if(encode_hardware_preferences(a)==encode_hardware_preferences(b))continue;
   try{if(!same_target(a,b,target))changed=true;}catch(const std::invalid_argument&){changed=true;}
  }

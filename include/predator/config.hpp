@@ -5,6 +5,7 @@
 #include "predator/config_protocol.hpp"
 #include "predator/lighting_protocol.hpp"
 #include <vector>
+#include <array>
 namespace predator {
 // UI preferences only. Never persists or reapplies hardware writes.
 struct Preferences {bool osd_enabled=true,osd_locks=true,osd_mic=true,osd_touchpad=true,osd_profiles=true;};
@@ -25,6 +26,8 @@ struct HardwarePreferences {
  std::optional<bool> battery_limit,overdrive;
  std::optional<UsbCharge> usb;
  std::optional<MuxMode> mux;
+ // Last editable brightness for OperatingMode only (wire brightness is zero).
+ std::array<std::optional<unsigned>,3> rgb_brightness{};
 };
 std::string encode_hardware_preferences(const HardwarePreferences&);
 HardwarePreferences decode_hardware_preferences(std::string_view);

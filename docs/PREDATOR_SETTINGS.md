@@ -1,4 +1,4 @@
-# PredatorSettings — v0.5.16
+# PredatorSettings — v0.5.19
 
 Autor: Abel Elias Ledo Amachi. Acer Predator Helios Neo 16 PHN16-73, BIOS V1.28; Windows AMD64, C++17 / Win32 / MSVC /MT. Aplicación unificada con iluminación RGB. No se utiliza PredatorSense, OpenRGB, ni otras aplicaciones PredatorNative como intermediarios.
 
@@ -12,13 +12,14 @@ Abrir `PredatorSettings.exe` manualmente y seleccionar la pestaña Sistema. La p
 | Límite de carga | 100 %, 80 % | predator_battery |
 | Carga USB apagado | Desactivada o corte al 10/20/30 % | predator_usb |
 | LCD Overdrive | Desactivado, Activado | predator_display |
+| Animación de arranque (POST) | Desactivada / Activada | predator_display |
 | Temporizador del teclado | Desactivado (0 s), activado (30 s) | predator_keyboard |
 
-Seleccionar el valor deseado (MUX/USB) o pulsar el interruptor (batería/Overdrive/temporizador). Se aplica automáticamente, sin botón Aplicar. El panel usa selectores a ancho completo y filas con interruptores a la derecha. No hay etiquetas de progreso, confirmación, diagnóstico ni barra de estado. Durante una operación los controles conocidos conservan su última posición confirmada y están deshabilitados; los desconocidos permanecen ocultos. La lectura posterior actualiza el valor observado, o lo oculta si no se puede confirmar. No se envían cambios a otras filas. Si el estado no se puede leer o la capacidad MUX no es 7 se bloquea la escritura. Se reconsulta el ajuste antes de escribir y después de la operación; no hay reintento automático. MUX indica el modo configurado, no el efectivo; puede requerir reiniciar manualmente. No se reinicia ni apaga el equipo por software.
+Seleccionar el valor deseado (MUX/USB) o pulsar el interruptor (batería/Overdrive/temporizador/animación POST). Se aplica automáticamente, sin botón Aplicar. El panel usa selectores a ancho completo y filas con interruptores a la derecha. No hay etiquetas de progreso, confirmación, diagnóstico ni barra de estado. Durante una operación los controles conocidos conservan su última posición confirmada y están deshabilitados; los desconocidos permanecen ocultos. La lectura posterior actualiza el valor observado, o lo oculta si no se puede confirmar. No se envían cambios a otras filas. Si el estado no se puede leer o la capacidad MUX no es 7 se bloquea la escritura. Se reconsulta el ajuste antes de escribir y después de la operación; no hay reintento automático. MUX indica el modo configurado, no el efectivo; puede requerir reiniciar manualmente. No se reinicia ni apaga el equipo por software.
 
 ## Restricciones y arquitectura
 
-Se preserva el guard de PHN16-73/V1.28 y el requisito conservador existente de CA y batería >=50 % antes de escribir; seleccionar NVIDIA requiere que su adaptador esté disponible. Este guard no mide potencia del cargador. El ejecutable solicita elevación mediante UAC. No se modifica el protocolo, las firmas, ni se introducen comandos experimentales. Los ajustes se conservan en el hardware según su persistencia; MUX, batería, USB y Overdrive no se restauran desde un INI; el temporizador también se gestiona exclusivamente desde el hardware. El apartado Sistema no registra nuevas tareas ni servicios. El modo --restore se limita a RGB. Todas las operaciones RGB y de Configuración comparten un único turno de ejecución, con un hilo temporal MTA con espera Win32 bloqueante por mensajes o finalización; no hay consultas periódicas ni hilo permanente. El cierre espera una operación en curso, sin cancelarla a mitad de una escritura. Las llamadas WMI síncronas existentes pueden demorar según el proveedor; no se garantiza un límite estricto de finalización de ExecMethod. El mutex global existente serializa transacciones entre procesos, incluido el modo --restore.
+Se preserva el guard de PHN16-73/V1.28 y el requisito conservador existente de CA y batería >=50 % antes de escribir; seleccionar NVIDIA requiere que su adaptador esté disponible. Este guard no mide potencia del cargador. El ejecutable solicita elevación mediante UAC. Se conservan los protocolos existentes y se añade únicamente el selector POST 0x06 ya observado en el equipo; no se introducen escrituras exploratorias. Los ajustes se conservan en el hardware según su persistencia; MUX, batería, USB, Overdrive y animación POST no se restauran desde un INI; el temporizador también se gestiona exclusivamente desde el hardware. El apartado Sistema no registra nuevas tareas ni servicios. El modo --restore se limita a RGB. Todas las operaciones RGB y de Configuración comparten un único turno de ejecución, con un hilo temporal MTA con espera Win32 bloqueante por mensajes o finalización; no hay consultas periódicas ni hilo permanente. El cierre espera una operación en curso, sin cancelarla a mitad de una escritura. Las llamadas WMI síncronas existentes pueden demorar según el proveedor; no se garantiza un límite estricto de finalización de ExecMethod. El mutex global existente serializa transacciones entre procesos, incluido el modo --restore.
 
 ## Validación
 
@@ -29,3 +30,11 @@ Sistema es la cuarta pestaña. El temporizador HID se consulta antes de mostrar 
 ## v0.5.16: presentación y persistencia
 
 Tema claro con GDI y controles nativos, cuatro pestañas iguales, sin casillas RGB, sin textos de verificación y sin archivos de registro. Se conserva el diálogo de color nativo de Windows. El ejecutable mantiene elevación UAC y seguridad del enumerador WMI introducidas en v0.5.15. No se alteran permisos globales de WMI. Las lecturas y escrituras físicas y la interfaz MSVC siguen pendientes de prueba en Windows.
+
+## v0.5.17: datos de batería
+
+Ciclos y temperatura se consultan mediante SetupAPI y los IOCTL de consulta de batería de Windows (BatteryInformation, BatteryTemperature), sin software de Acer. Temperatura en décimas de kelvin convertida a °C. Ciclos cero (ambiguo: no soportado o nueva batería), temperaturas fuera de rango y errores se muestran como —. Se acepta una única batería de sistema no UPS identificada. Se conserva la lectura WMI de salud. Lecturas puntuales al abrir, sin guardar en INI ni generar registros. Compatibilidad física pendiente.
+
+## v0.5.18: animación POST y altura
+
+GetGamingMiscSetting(0x06) devuelve 0 o 0x100; SetGamingMiscSetting usa 0x0006/0x0106. La desactivación de la animación se confirmó físicamente en el equipo del usuario; la reactivación y persistencia deben verificarse. No se utiliza 0x11 ni se altera NVRAM directamente. El ajuste no se guarda en INI ni se restaura al inicio. Altura lógica del cliente: 273 para efectos sin parámetros adicionales, 352 para Onda, 376 para Estático y 446 para Sistema. Escalado DPI existente y ajuste de posición cuando cabe en el área de trabajo. No se añade desplazamiento para pantallas excepcionalmente pequeñas.

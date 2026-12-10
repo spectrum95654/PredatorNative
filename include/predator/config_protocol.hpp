@@ -7,6 +7,8 @@ struct KeyboardState { unsigned state, brightness, timeout; };
 enum class ManualFan { Cpu, Gpu, Both };
 uint64_t mux_command(MuxMode);
 MuxMode decode_mux(uint64_t);
+uint64_t post_animation_command(bool);
+bool decode_post_animation(uint64_t);
 uint64_t overdrive_command(bool);
 bool decode_overdrive(uint64_t);
 uint64_t usb_command(UsbCharge);

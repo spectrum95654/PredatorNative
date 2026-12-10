@@ -95,4 +95,20 @@ int main(){
  auto tmp=ini;tmp+=L".tmp";std::filesystem::create_directory(tmp);std::ofstream(tmp/"block")<<"block";
  bool failed=false;try{save_rgb_on_close(ini,pending,initial);}catch(const std::exception&){failed=true;}check(failed);check(same_target(load_rgb_preferences(ini),wanted,LedTarget::Button));
  std::filesystem::remove_all(tmp);check(save_rgb_on_close(ini,pending,initial));check(load_rgb_preferences(ini).lights.size()==4);
+ // Persist brightness independently for each device, including inactive OperatingMode.
+ for(auto target:{LedTarget::Keyboard,LedTarget::Button,LedTarget::Lid}){
+  const auto idx=target_index(target);const unsigned mask=target==LedTarget::Keyboard?15u:1u;
+  for(unsigned brightness:{0u,41u,100u}){
+   HardwarePreferences normal;normal.lights.push_back({target,mask,LedEffect::Static,brightness,0,0,{1,2,3}});
+   check(save_rgb_on_close(ini,{},normal));auto read=load_rgb_preferences(ini);check(editor_brightness(read,read.lights[0])==brightness);
+   HardwarePreferences op;op.lights.push_back({target,mask,LedEffect::OperatingMode,0,0,0,{0,0,0}});op.rgb_brightness[idx]=brightness;
+   auto next=replace_target(normal,op,target);check(save_rgb_on_close(ini,normal,next));read=load_rgb_preferences(ini);
+   check(editor_brightness(read,read.lights[0])==brightness&&led_effect(read.lights[0])[3]==0);
+   check(same_target(read,op,target));check(!save_rgb_on_close(ini,read,next));
+   auto other=op;other.rgb_brightness[idx]=(brightness+1)%101;check(!same_target(read,other,target));check(save_rgb_on_close(ini,read,other));
+   auto back=replace_target(next,normal,target);check(!back.rgb_brightness[idx]);check(save_rgb_on_close(ini,next,back));
+   auto invalid=op;invalid.rgb_brightness[idx]=101;try{encode_hardware_preferences(invalid);return 1;}catch(const std::invalid_argument&){}
+   op.rgb_brightness[idx].reset();check(editor_brightness(op,op.lights[0])==50);
+  }
+ }
  std::cout<<"RGB preferences: independent zones, merge, round-trip, scope validation\n";}
