@@ -186,3 +186,5 @@ Test project /tmp/p516build
 Total Test time (real) =   0.02 sec
 
 Static review: four tabs; no RGB checkbox creation; no application log writers or trace streams; only RGB INI persisted on normal close.
+
+PredatorNative v0.5.31 — Release Linux: 12/12 suites portables passed. Fixed 1000 ms Cooling interval and compact System layout tested; existing button, input, controller and OSD protocol tests passed. New Win32 host and scheduled task scripts not executed in Windows. MSVC, physical hotkeys, OSD and resident RAM/audio validation pending.

@@ -22,6 +22,7 @@ inline void module_icon(HDC dc,int cx,int cy,int size,int index){
  auto pen=CreatePen(PS_SOLID,2,fg);SelectObject(dc,pen);SelectObject(dc,GetStockObject(NULL_BRUSH));
  if(index==0){POINT a[]={{19,12},{21,9},{19,5},{15,3},{10,3},{5,6},{3,11},{4,16},{8,20},{12,21},{14,18},{12,15},{14,12},{19,12}};Polyline(dc,a,static_cast<int>(sizeof(a)/sizeof(a[0])));for(auto p:{POINT{8,9},POINT{13,7},POINT{17,9},POINT{7,14}})Ellipse(dc,p.x-1,p.y-1,p.x+2,p.y+2);}
  else if(index==1){Ellipse(dc,9,9,15,15);POINT a[]={{12,9},{11,5},{14,2},{18,4},{19,7},{15,11}};POINT b[]={{15,12},{19,11},{22,14},{20,18},{17,19},{13,15}};POINT c[]={{12,15},{13,19},{10,22},{6,20},{5,17},{9,13}};POINT d[]={{9,12},{5,13},{2,10},{4,6},{7,5},{11,9}};for(auto p:{a,b,c,d})Polyline(dc,p,6);}
+ else if(index==3){RoundRect(dc,2,5,22,19,3,3);for(int y:{9,12})for(int x:{6,10,14,18}){MoveToEx(dc,x,y,nullptr);LineTo(dc,x+1,y);}MoveToEx(dc,7,16,nullptr);LineTo(dc,17,16);}
  else {POINT a[]={{9,3},{15,3},{16,6},{19,6},{21,10},{19,12},{21,14},{19,18},{16,18},{15,21},{9,21},{8,18},{5,18},{3,14},{5,12},{3,10},{5,6},{8,6},{9,3}};Polyline(dc,a,17);Ellipse(dc,9,9,15,15);}
  RestoreDC(dc,saved);DeleteObject(pen);
 }

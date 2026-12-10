@@ -1,3 +1,9 @@
+# v0.5.31
+
+- Cooling: intervalo fijo de 1 s; eliminado el selector.
+- PredatorHotkeys: cuarto módulo y modo residente separado `--hotkeys`, con parada explícita, OSD nativo y tarea de inicio opcional.
+- Sin cambios a settings.ini ni restauración RGB. MSVC y prueba física pendientes.
+
 # v0.5.30
 
 - Cooling: un GetGamingSysInfo por turno, rotación de cuatro sensores; modo/consignas al entrar y al modificar, sin sondeo repetido de configuración.

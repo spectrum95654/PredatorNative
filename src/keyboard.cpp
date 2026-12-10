@@ -40,6 +40,8 @@ std::optional<LockKey> RawLockKeyMonitor::released(LPARAM input){RAWINPUT raw{};
 std::optional<SpecialKey> RawLockKeyMonitor::special_released(LPARAM input){
  RAWINPUT raw{};UINT size=sizeof(raw);auto n=GetRawInputData(reinterpret_cast<HRAWINPUT>(input),RID_INPUT,&raw,&size,sizeof(RAWINPUTHEADER));
  if(n==static_cast<UINT>(-1)||n<sizeof(RAWINPUTHEADER)+sizeof(RAWKEYBOARD)||raw.header.dwType!=RIM_TYPEKEYBOARD||!raw.header.hDevice)return {};
+ const auto& key=raw.data.keyboard;
+ if(!(key.Flags&RI_KEY_BREAK)||!((key.MakeCode==0x3a&&key.VKey==VK_CAPITAL)||(key.MakeCode==0x45&&key.VKey==VK_NUMLOCK)||(key.MakeCode==0x66&&key.VKey==0x7e)||(key.MakeCode==0x75&&key.VKey==0xff)))return {};
  wchar_t path[512]{};UINT len=512;auto r=GetRawInputDeviceInfoW(raw.header.hDevice,RIDI_DEVICENAME,path,&len);if(r==static_cast<UINT>(-1)||r>=512)return {};
  const auto& k=raw.data.keyboard;return decode_special_key(path,k.MakeCode,k.VKey,k.Flags);
 }

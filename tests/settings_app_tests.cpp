@@ -20,7 +20,7 @@ int main(){
  check(cooling::valid({Mode::Manual,0,0,-1,2,0xc3}));check(cooling::valid({Mode::Auto,0,0,-1,0,0x43}));check(!cooling::valid({Mode::Manual,0,0,-1,0,0x43}));check(!cooling::valid({Mode::Manual,0,0,-1,4,0x43}));check(cooling::panel_height(true)>cooling::panel_height(false));
  check(cooling::monitor(true,false,false));check(!cooling::monitor(false,false,false));check(!cooling::monitor(true,true,false));check(!cooling::monitor(true,false,true));
  std::atomic<bool> sample{false};check(sensor_read_allowed());check(!sensor_read_allowed(&sample));sample.store(true);check(sensor_read_allowed(&sample));sample.store(false);check(!sensor_read_allowed(&sample));
- check(cooling_interval_ms(0)==1000);check(cooling_interval_ms(1)==2000);check(cooling_interval_ms(-1)==2000);
+ check(cooling_interval_ms()==1000);
  Sensors cached{};auto channel=SensorChannel::CpuTemperature;
  for(unsigned i=0;i<4;++i){check(static_cast<unsigned>(channel)==i);update_sensor(cached,channel,static_cast<uint16_t>(i+10));channel=next_sensor(channel);}
  check(channel==SensorChannel::CpuTemperature);check(cached.cpu_c==10&&cached.cpu_rpm==11&&cached.gpu_c==12&&cached.gpu_rpm==13);
@@ -41,13 +41,13 @@ int main(){
  check(layout::client_height(false,false,false)==333);
  check(layout::client_height(false,false,true)==412);
  check(layout::client_height(false,true,false)==436);
- check(layout::client_height(true)==466);
- check(layout::client_height(true,false,false,true)==764);
+ check(layout::client_height(true)==431);
+ check(layout::client_height(true,false,false,true)==729);
  check(layout::battery_limit_y>=107+9);
  check(layout::battery_limit_y+30<=layout::overdrive_y);
  check(layout::overdrive_y+30<=layout::timer_y);
  check(layout::timer_y+30<=layout::post_y);
- check(layout::post_y+30<=layout::cooling_interval_y);check(layout::cooling_interval_y+30<=layout::battery_header_y);
+ check(layout::post_y+30<=layout::battery_header_y);
  check(layout::battery_header_y+layout::battery_header_height<layout::telemetry_top);
  check(layout::panel_height(true)>=layout::telemetry_top+(layout::telemetry_count-1)*layout::telemetry_step+layout::telemetry_height);
  check(layout::client_height(false,false,false,true)==333);

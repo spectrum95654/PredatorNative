@@ -1,4 +1,4 @@
-# PredatorSettings — v0.5.30
+# PredatorSettings — v0.5.31
 
 Autor: Abel Elias Ledo Amachi. Acer Predator Helios Neo 16 PHN16-73, BIOS V1.28; Windows AMD64, C++17 / Win32 / MSVC /MT. Aplicación unificada con iluminación RGB. No se utiliza PredatorSense, OpenRGB, ni otras aplicaciones PredatorNative como intermediarios.
 
@@ -66,3 +66,7 @@ Tres botones nativos con iconos monocromáticos GDI y fondo azul suave al selecc
 ## v0.5.30: intervalo de consulta Cooling
 
 Sistema permite elegir 1 o 2 segundos entre consultas individuales de sensores (2 por defecto). El selector es una preferencia de sesión en RAM; settings.ini y --restore permanecen exclusivamente RGB. Cooling consulta modo y consignas al entrar y al modificar, y alterna cuatro sensores en lecturas separadas; cada sensor se actualiza como mínimo cada 4 u 8 segundos respectivamente. El temporizador de un disparo se rearma después de la finalización; no hay ráfagas periódicas de cuatro sensores ni consultas fuera de Cooling visible. Las guardas de escritura se conservan. Altura cliente de Sistema 466/764 px, contraído/expandido, a 96 DPI; no se añade desplazamiento.
+
+## v0.5.31: PredatorHotkeys y Cooling
+
+Cuatro módulos con iconos GDI. Cooling utiliza un intervalo fijo de 1000 ms entre consultas individuales (al menos cuatro segundos por vuelta); sin selector en Sistema. La interfaz mantiene su ciclo de vida temporal. `PredatorSettings.exe --hotkeys` ejecuta un receptor oculto independiente con escucha de COL06, Raw Input, notificaciones de micrófono y panel táctil. No carga preferencias RGB, controles de GUI ni sondeo de sensores. El botón Predator abre o restaura la interfaz; el botón de perfiles conserva la política de alimentación y no cambia RGB, Cooling ni Sistema. Los indicadores OSD son nativos de texto por defecto; si existe una carpeta OSD de recursos originales importados junto al EXE, intenta usar esos recursos. Los botones Iniciar/Detener escucha controlan la sesión; no instalan tareas. Inicio opcional con tools/Install-PredatorHotkeysTask.ps1, eliminación con tools/Remove-PredatorHotkeysTask.ps1. --restore permanece exclusivamente RGB; no se modifica settings.ini. Se recomienda probar con los servicios Acer aislados para evitar doble procesamiento de teclas. No se afirma validación física ni consumo medido de la nueva instancia residente.
