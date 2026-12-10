@@ -2,6 +2,7 @@
 #include "predator/profile_cycle.hpp"
 #include "predator/osd_protocol.hpp"
 #include "predator/profile_reference.hpp"
+#include "predator/power_protocol.hpp"
 #include <cwchar>
 namespace hotkeys_model {
 // UI-only formatting of the recorded CA limits; no sensor queries or heap allocation.
@@ -14,6 +15,25 @@ inline PowerReferenceText power_reference_text(predator::Profile p) noexcept {
  else if(lo==hi)std::swprintf(t.gpu.data(),t.gpu.size(),L"GPU: %u,%02u W",lo/100,lo%100);
  else std::swprintf(t.gpu.data(),t.gpu.size(),L"GPU: %u,%02u–%u,%02u W",lo/100,lo%100,hi/100,hi%100);
  return t;
+}
+// Draw the three lines from the same HID/Win32 observation used for the profile mask.
+// Keep AC-only experimental references off the PD/battery/unknown cards.
+struct PowerCardText {
+ const wchar_t* source;
+ PowerReferenceText reference;
+ bool has_ac_reference;
+};
+inline PowerCardText power_card_text(predator::Profile p,uint8_t hid_ac,uint8_t windows_ac) noexcept {
+ using predator::PowerSource;
+ switch(predator::confirmed_power_source(hid_ac,windows_ac)){
+ case PowerSource::ConventionalAc:{
+  auto ref=power_reference_text(p);
+  return {L"CA convencional · ref. no en vivo",ref,ref.cpu[0]!=0&&ref.gpu[0]!=0};
+ }
+ case PowerSource::UsbPd:return {L"USB-C PD reconocido",{},false};
+ case PowerSource::BatteryOrUnrecognized:return {L"Batería / sin CA reconocida",{},false};
+ default:return {L"Alimentación no verificada",{},false};
+ }
 }
 struct Preferences { unsigned profiles=predator::all_profiles_mask, osd=31, action=0;bool tray=true; };
 constexpr bool valid(Preferences p) noexcept {return predator::valid_profile_mask(p.profiles)&&p.osd<=31&&p.action<=2;}

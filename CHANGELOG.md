@@ -1,3 +1,10 @@
+## v0.5.44 — Fuente de alimentación visible
+
+- Reutiliza GetACStatus de la consulta de perfil existente, corroborado con Win32 AC. Muestra CA convencional, PD reconocido, batería/sin CA reconocida o alimentación no verificada.
+- Referencias CA PL1/PL2 y GPU visibles solamente con alimentación convencional confirmada. Sin inferir potencia de PD ni extrapolar límites.
+- Misma geometría, guardas de perfil, protocolos y preferencias. Sin consultas, hilos ni temporizadores nuevos. Actualización con los eventos existentes; transición CA/PD sin evento requiere reabrir Rendimiento.
+- Pruebas portables de las 65 536 combinaciones HID/Win32; MSVC y hardware pendientes.
+
 ## v0.5.43 — Repintado, escala y calibración real
 
 - Etiquetas y controles: clipping de ventanas hijas, repintado y espaciado revisados. Iconos GDI suavizados bajo demanda.

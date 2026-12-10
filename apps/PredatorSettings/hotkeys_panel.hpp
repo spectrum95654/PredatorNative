@@ -75,17 +75,17 @@ public:
    dark_ui::fill(dc,r,dark_ui::bg);dark_ui::rounded(dc,r,px(9),observed?RGB(231,242,251):dark_ui::tab,observed?dark_ui::outline:dark_ui::line);
    const int idx=observed?4-static_cast<int>(observed->current):-1;
    if(idx>=0&&idx<5){
-    // Reuse the existing 63-DIP card: active profile on the left, CA reference on the right.
+    // Reuse the existing 63-DIP card: active profile and corroborated power source.
     RECT profile=r;profile.right=profile.left+px(154);
     dark_ui::profile_icon(dc,static_cast<int>((profile.left+profile.right)/2),static_cast<int>(r.top)+px(16),px(26),idx,dark_ui::blue,RGB(231,242,251));
     profile.top=r.top+px(32);dark_ui::label(dc,current,hotkeys_model::names[idx],profile,DT_CENTER|DT_TOP|DT_SINGLELINE,dark_ui::blue);
     profile.top+=px(16);dark_ui::label(dc,current,L"Activo",profile,DT_CENTER|DT_TOP|DT_SINGLELINE,dark_ui::muted);
-    const auto power=hotkeys_model::power_reference_text(observed->current);
+    const auto power=hotkeys_model::power_card_text(observed->current,observed->hid_ac,observed->windows_ac);
     RECT info{r.left+px(166),r.top+px(5),r.right-px(9),r.top+px(22)};
     constexpr UINT flags=DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS;
-    dark_ui::label(dc,current,L"Referencia CA · no en vivo",info,flags,dark_ui::muted);
-    info.top=r.top+px(23);info.bottom=r.top+px(40);dark_ui::label(dc,current,power.cpu.data(),info,flags,dark_ui::fg);
-    info.top=r.top+px(41);info.bottom=r.top+px(58);dark_ui::label(dc,current,power.gpu.data(),info,flags,dark_ui::fg);
+    dark_ui::label(dc,current,power.source,info,flags,dark_ui::muted);
+    info.top=r.top+px(23);info.bottom=r.top+px(40);dark_ui::label(dc,current,power.has_ac_reference?power.reference.cpu.data():L"CPU: PL1/PL2 sin medir",info,flags,dark_ui::fg);
+    info.top=r.top+px(41);info.bottom=r.top+px(58);dark_ui::label(dc,current,power.has_ac_reference?power.reference.gpu.data():L"GPU: límite sin medir",info,flags,dark_ui::fg);
    }else dark_ui::label(dc,current,L"—",r,DT_CENTER|DT_VCENTER|DT_SINGLELINE,dark_ui::muted);
    return true;
   }

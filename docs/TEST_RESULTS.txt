@@ -1,3 +1,5 @@
+PredatorNative v0.5.44 — Linux Release: 12/12 suites portables superadas. settings_app cubre las 65 536 combinaciones HID/Win32, supresión de referencias CA fuera de CA convencional confirmada, textos PD/batería/desconocido e identificador de perfil inválido. Sin cambio en guardas de escritura. MSVC y hardware pendientes.
+
 PredatorNative v0.5.37 — Linux Release GNU C++ 14.2.0: 12/12 suites portables superadas; Directo/Estático, tramas capturadas, memoria por modo, rechazo OPMODE, formato RGB v2 y persistencia sin cambios. MSVC y hardware pendientes.
 
 PredatorNative v0.5.30 — Linux Release: 12/12 pruebas portables superadas, incluida rotación y conservación de sensores, intervalo 1/2 s y geometría. MSVC, temporización real, WMI y efecto sobre chasquido pendientes de validación en Windows.
