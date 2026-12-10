@@ -1,3 +1,9 @@
+## v0.5.43 — Repintado, escala y calibración real
+
+- Etiquetas y controles: clipping de ventanas hijas, repintado y espaciado revisados. Iconos GDI suavizados bajo demanda.
+- Calibración: se retira la simulación; confirmación explícita con No predeterminado, comprobación de CA, carga ≥50 % y límite desactivado antes de escribir máscara 0x02. Cancelación confirmada y relectura. Sin cambios automáticos del límite o plan de energía. Consulta temporal únicamente con calibración activa y sección visible.
+- Pendiente validación MSVC, DPI y hardware; no se ejecutó calibración física.
+
 ## v0.5.42 — Calibración de batería: lectura y simulación
 
 - Lee disponibilidad y estado de calibración (máscara 0x02) al expandir Batería; muestra estados no compatibles o desconocidos sin asumir que están inactivos.

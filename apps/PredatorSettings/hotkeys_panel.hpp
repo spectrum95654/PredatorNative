@@ -25,7 +25,7 @@ class Panel {
  std::thread worker;bool pending=false,task_pending=false;
  struct Result {std::optional<predator::ProfileStatus> profile;std::optional<bool> task;bool did_profile=false,did_task=false,failed=false;std::optional<predator::Profile> changed;};Result result;
  int px(int n)const{return MulDiv(n,dpi,96);}
- HWND control(const wchar_t* cls,const wchar_t* text,DWORD style,int x,int y,int w,int ht,int id=0,bool bold=false){auto h=CreateWindowExW(0,cls,text,WS_CHILD|dark_ui::style_for(cls,style),px(x),px(top+y),px(w),px(ht),parent,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);if(!h)throw std::runtime_error("Hotkeys control");SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(bold?heading:font),TRUE);dark_ui::attach(h,cls,style);controls.push_back(h);if(section>=0)sections[section].push_back(h);return h;}
+ HWND control(const wchar_t* cls,const wchar_t* text,DWORD style,int x,int y,int w,int ht,int id=0,bool bold=false){auto h=CreateWindowExW(0,cls,text,WS_CHILD|WS_CLIPSIBLINGS|dark_ui::style_for(cls,style),px(x),px(top+y),px(w),px(ht),parent,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);if(!h)throw std::runtime_error("Hotkeys control");SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(bold?heading:font),TRUE);dark_ui::attach(h,cls,style);controls.push_back(h);if(section>=0)sections[section].push_back(h);return h;}
  HWND toggle(const wchar_t* label,int y,int id){control(L"STATIC",label,0,29,y+5,405,23);return control(L"BUTTON",label,BS_OWNERDRAW|WS_TABSTOP,448,y,44,27,id);}
  void enable(HWND h,bool v){EnableWindow(h,v);InvalidateRect(h,nullptr,FALSE);}
  void error(const wchar_t* s){MessageBoxW(parent,s,L"PredatorSense Native",MB_OK|MB_ICONWARNING);}
@@ -77,7 +77,7 @@ public:
    if(idx>=0&&idx<5){
     // Reuse the existing 63-DIP card: active profile on the left, CA reference on the right.
     RECT profile=r;profile.right=profile.left+px(154);
-    dark_ui::profile_icon(dc,static_cast<int>((profile.left+profile.right)/2),static_cast<int>(r.top)+px(16),px(24),idx,dark_ui::blue);
+    dark_ui::profile_icon(dc,static_cast<int>((profile.left+profile.right)/2),static_cast<int>(r.top)+px(16),px(26),idx,dark_ui::blue,RGB(231,242,251));
     profile.top=r.top+px(32);dark_ui::label(dc,current,hotkeys_model::names[idx],profile,DT_CENTER|DT_TOP|DT_SINGLELINE,dark_ui::blue);
     profile.top+=px(16);dark_ui::label(dc,current,L"Activo",profile,DT_CENTER|DT_TOP|DT_SINGLELINE,dark_ui::muted);
     const auto power=hotkeys_model::power_reference_text(observed->current);
@@ -89,7 +89,7 @@ public:
    }else dark_ui::label(dc,current,L"—",r,DT_CENTER|DT_VCENTER|DT_SINGLELINE,dark_ui::muted);
    return true;
   }
-  if(id>=tile&&id<tile+5){unsigned i=static_cast<unsigned>(id-tile);bool chosen=observed&&observed->current==hotkeys_model::from_tile(i),enabled=(d.itemState&ODS_DISABLED)==0;auto color=chosen?dark_ui::blue:enabled?dark_ui::fg:dark_ui::disabled;dark_ui::fill(dc,r,dark_ui::bg);dark_ui::rounded(dc,r,px(9),chosen?RGB(231,242,251):dark_ui::tab,chosen?dark_ui::outline:dark_ui::line);dark_ui::profile_icon(dc,(r.left+r.right)/2,r.top+px(15),px(19),static_cast<int>(i),color);r.top+=px(26);dark_ui::label(dc,d.hwndItem,hotkeys_model::names[i],r,DT_CENTER|DT_VCENTER|DT_SINGLELINE,color);if(d.itemState&ODS_FOCUS){InflateRect(&r,-px(2),-px(1));DrawFocusRect(dc,&r);}return true;}
+  if(id>=tile&&id<tile+5){unsigned i=static_cast<unsigned>(id-tile);bool chosen=observed&&observed->current==hotkeys_model::from_tile(i),enabled=(d.itemState&ODS_DISABLED)==0;auto color=chosen?dark_ui::blue:enabled?dark_ui::fg:dark_ui::disabled;dark_ui::fill(dc,r,dark_ui::bg);dark_ui::rounded(dc,r,px(9),chosen?RGB(231,242,251):dark_ui::tab,chosen?dark_ui::outline:dark_ui::line);dark_ui::profile_icon(dc,(r.left+r.right)/2,r.top+px(15),px(23),static_cast<int>(i),color,chosen?RGB(231,242,251):dark_ui::tab);r.top+=px(26);dark_ui::label(dc,d.hwndItem,hotkeys_model::names[i],r,DT_CENTER|DT_VCENTER|DT_SINGLELINE,color);if(d.itemState&ODS_FOCUS){InflateRect(&r,-px(2),-px(1));DrawFocusRect(dc,&r);}return true;}
   if((id>=active&&id<=tray)||(id>=osd&&id<osd+5)){bool on=toggle_value(id),enabled=(d.itemState&ODS_DISABLED)==0;dark_ui::fill(dc,r,dark_ui::bg);RECT track{r.left+px(3),r.top+px(4),r.right-px(3),r.bottom-px(4)};auto color=enabled?(on?dark_ui::blue:RGB(180,180,180)):RGB(218,218,218);dark_ui::rounded(dc,track,px(19),color,color);int x=on?track.right-px(10):track.left+px(10),y=(track.top+track.bottom)/2;dark_ui::dot(dc,{x-px(7),y-px(7),x+px(7),y+px(7)},dark_ui::white,dark_ui::white);if(d.itemState&ODS_FOCUS)DrawFocusRect(dc,&r);return true;}return false;
  }
  bool command(int id,int code){if(!shown)return false;if(id>=section_cycle&&id<=section_osd&&code==BN_CLICKED){bool open=!expanded[id-section_cycle];expanded.fill(false);expanded[id-section_cycle]=open;layout();InvalidateRect(parent,nullptr,TRUE);SendMessageW(parent,settings_panel::layout_changed_message,0,0);return true;}if(id<profile_card||id>action)return false;

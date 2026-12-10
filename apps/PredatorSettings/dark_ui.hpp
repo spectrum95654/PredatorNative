@@ -5,6 +5,8 @@
 #include <commctrl.h>
 #include <windowsx.h>
 #include <algorithm>
+#include <array>
+#include <cstdint>
 #include <initializer_list>
 #include <string>
 #include "../common/rounded_checkbox.hpp"
@@ -17,25 +19,57 @@ inline void fill(HDC dc,RECT r,COLORREF c){SetDCBrushColor(dc,c);FillRect(dc,&r,
 inline void rounded(HDC dc,RECT r,int radius,COLORREF color,COLORREF border){int s=SaveDC(dc);SelectObject(dc,GetStockObject(DC_BRUSH));SelectObject(dc,GetStockObject(DC_PEN));SetDCBrushColor(dc,color);SetDCPenColor(dc,border);RoundRect(dc,r.left,r.top,r.right,r.bottom,radius,radius);RestoreDC(dc,s);}
 inline void label(HDC dc,HWND h,const wchar_t* str,RECT r,UINT flags,COLORREF c=fg){int s=SaveDC(dc);SetBkMode(dc,TRANSPARENT);SetTextColor(dc,c);if(auto f=SendMessageW(h,WM_GETFONT,0,0))SelectObject(dc,reinterpret_cast<HFONT>(f));DrawTextW(dc,str,-1,&r,flags|DT_NOPREFIX);RestoreDC(dc,s);}
 inline void dot(HDC dc,RECT r,COLORREF color,COLORREF border){int s=SaveDC(dc);SelectObject(dc,GetStockObject(DC_BRUSH));SelectObject(dc,GetStockObject(DC_PEN));SetDCBrushColor(dc,color);SetDCPenColor(dc,border);Ellipse(dc,r.left,r.top,r.right,r.bottom);RestoreDC(dc,s);}
-inline LRESULT colors(UINT msg,WPARAM w,LPARAM l){auto dc=reinterpret_cast<HDC>(w);auto h=reinterpret_cast<HWND>(l);bool edit=msg==WM_CTLCOLOREDIT||msg==WM_CTLCOLORLISTBOX; wchar_t cls[32]{};GetClassNameW(h,cls,32);if(lstrcmpiW(cls,L"Edit")==0)edit=true;SetTextColor(dc,IsWindowEnabled(h)?fg:disabled);SetBkColor(dc,edit?field:bg);SetBkMode(dc,edit?OPAQUE:TRANSPARENT);return reinterpret_cast<LRESULT>(edit?field_brush():brush());}
+inline LRESULT colors(UINT msg,WPARAM w,LPARAM l){auto dc=reinterpret_cast<HDC>(w);auto h=reinterpret_cast<HWND>(l);bool edit=msg==WM_CTLCOLOREDIT||msg==WM_CTLCOLORLISTBOX; wchar_t cls[32]{};GetClassNameW(h,cls,32);if(lstrcmpiW(cls,L"Edit")==0)edit=true;SetTextColor(dc,IsWindowEnabled(h)?fg:disabled);SetBkColor(dc,edit?field:bg);SetBkMode(dc,OPAQUE);return reinterpret_cast<LRESULT>(edit?field_brush():brush());}
 // Small monochrome vector icons; all geometry is drawn with native GDI.
 // A single consistent 24-unit outline grid; native GDI, no font glyphs or assets.
+// Render a small coverage mask at 4x the target pixel size, then average its
+// pixels into the actual button background. No persistent bitmap or GDI+ DLL.
 class IconCanvas {
- HDC dc; int saved; HPEN pen;
+ HDC target{},dc{}; int saved=0,cx=0,cy=0,size=0,side=0;
+ HBITMAP bitmap{}; HGDIOBJ old_bitmap{}; HPEN pen{}; std::uint32_t* bits{};
+ COLORREF ink{},paper{};
+ static constexpr int samples=4,max_size=128;
+ bool buffered=false;
 public:
- IconCanvas(HDC h,int cx,int cy,int size,COLORREF ink):dc(h),saved(SaveDC(h)),pen(CreatePen(PS_SOLID,2,ink)){
-  SetMapMode(dc,MM_ANISOTROPIC);SetWindowExtEx(dc,24,24,nullptr);SetViewportExtEx(dc,size,size,nullptr);SetViewportOrgEx(dc,cx-size/2,cy-size/2,nullptr);
-  SelectObject(dc,pen);SelectObject(dc,GetStockObject(NULL_BRUSH));
+ IconCanvas(HDC h,int x,int y,int n,COLORREF color,COLORREF background):target(h),cx(x),cy(y),size(n),ink(color),paper(background){
+  if(n>0&&n<=max_size){
+   side=n*samples;BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=side;bi.bmiHeader.biHeight=-side;bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;
+   dc=CreateCompatibleDC(h);void* pixels=nullptr;
+   if(dc)bitmap=CreateDIBSection(h,&bi,DIB_RGB_COLORS,&pixels,nullptr,0);
+   if(bitmap&&pixels){old_bitmap=SelectObject(dc,bitmap);if(old_bitmap&&old_bitmap!=HGDI_ERROR){bits=static_cast<std::uint32_t*>(pixels);std::fill_n(bits,static_cast<size_t>(side)*side,0u);buffered=true;}}
+  }
+  if(!buffered){if(bitmap)DeleteObject(bitmap);if(dc)DeleteDC(dc);bitmap=nullptr;dc=target;}
+  saved=SaveDC(dc);if(!saved)return;
+  SetMapMode(dc,MM_ANISOTROPIC);SetWindowExtEx(dc,24,24,nullptr);SetViewportExtEx(dc,buffered?side:size,buffered?side:size,nullptr);SetViewportOrgEx(dc,buffered?0:cx-size/2,buffered?0:cy-size/2,nullptr);
+  LOGBRUSH lb{BS_SOLID,buffered?RGB(255,255,255):ink,0};
+  pen=ExtCreatePen(PS_GEOMETRIC|PS_SOLID|PS_ENDCAP_ROUND|PS_JOIN_ROUND,2,&lb,0,nullptr);
+  if(pen)SelectObject(dc,pen);else SelectObject(dc,buffered?GetStockObject(WHITE_PEN):GetStockObject(BLACK_PEN));
+  SelectObject(dc,GetStockObject(NULL_BRUSH));
  }
- ~IconCanvas(){RestoreDC(dc,saved);DeleteObject(pen);}
- void line(int x,int y,int a,int b){MoveToEx(dc,x,y,nullptr);LineTo(dc,a,b);}
- void path(std::initializer_list<POINT> p){Polyline(dc,p.begin(),static_cast<int>(p.size()));}
- void curve(int x,int y,std::initializer_list<POINT> p){MoveToEx(dc,x,y,nullptr);PolyBezierTo(dc,p.begin(),static_cast<DWORD>(p.size()));}
- void circle(int x,int y,int r){Ellipse(dc,x-r,y-r,x+r,y+r);}
- void rounded(int l,int t,int r,int b,int rad){RoundRect(dc,l,t,r,b,rad,rad);}
+ ~IconCanvas(){
+  if(saved)RestoreDC(dc,saved);if(pen)DeleteObject(pen);
+  if(!buffered)return;
+  GdiFlush();
+  // In-place reduction is safe: each completed destination pixel precedes
+  // the next source block. BI_RGB uses little-endian B,G,R,unused bytes.
+  const auto blend=[](unsigned a,unsigned b,unsigned weight){return (a*weight+b*(samples*samples-weight)+samples*samples/2)/(samples*samples);};
+  for(int y=0;y<size;++y)for(int x=0;x<size;++x){unsigned coverage=0;for(int j=0;j<samples;++j)for(int i=0;i<samples;++i)coverage+=((bits[(y*samples+j)*side+x*samples+i]&0xFFFFFFu)!=0)?1u:0u;
+   bits[y*size+x]=(blend(GetRValue(ink),GetRValue(paper),coverage)<<16)|(blend(GetGValue(ink),GetGValue(paper),coverage)<<8)|blend(GetBValue(ink),GetBValue(paper),coverage);
+  }
+  BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=size;bi.bmiHeader.biHeight=-size;bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;
+  // Deselect before using its bits as a DIB source; retain it until transfer finishes.
+  SelectObject(dc,old_bitmap);StretchDIBits(target,cx-size/2,cy-size/2,size,size,0,0,size,size,bits,&bi,DIB_RGB_COLORS,SRCCOPY);
+  DeleteObject(bitmap);DeleteDC(dc);
+ }
+ IconCanvas(const IconCanvas&)=delete;IconCanvas& operator=(const IconCanvas&)=delete;
+ void line(int x,int y,int a,int b){if(saved){MoveToEx(dc,x,y,nullptr);LineTo(dc,a,b);}}
+ void path(std::initializer_list<POINT> p){if(saved)Polyline(dc,p.begin(),static_cast<int>(p.size()));}
+ void curve(int x,int y,std::initializer_list<POINT> p){if(saved){MoveToEx(dc,x,y,nullptr);PolyBezierTo(dc,p.begin(),static_cast<DWORD>(p.size()));}}
+ void circle(int x,int y,int r){if(saved)Ellipse(dc,x-r,y-r,x+r,y+r);}
+ void rounded(int l,int t,int r,int b,int rad){if(saved)RoundRect(dc,l,t,r,b,rad,rad);}
 };
-inline void module_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg){
- IconCanvas c(dc,cx,cy,size,ink);
+inline void module_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg,COLORREF paper=bg){
+ IconCanvas c(dc,cx,cy,size,ink,paper);
  if(index==0){c.rounded(2,5,22,19,4);for(int y:{9,12})for(int x:{5,9,13,17})c.line(x,y,x+2,y);c.line(7,16,17,16);}
  else if(index==1){ // fan: three rounded blades around a clear hub
   c.circle(12,12,2);
@@ -49,8 +83,8 @@ inline void module_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg)
   c.path({{10,2},{14,2},{15,5},{17,6},{20,5},{22,9},{20,12},{22,15},{20,19},{17,18},{15,19},{14,22},{10,22},{9,19},{7,18},{4,19},{2,15},{4,12},{2,9},{4,5},{7,6},{9,5},{10,2}});c.circle(12,12,4);
  }
 }
-inline void profile_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg){
- IconCanvas c(dc,cx,cy,size,ink);
+inline void profile_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg,COLORREF paper=bg){
+ IconCanvas c(dc,cx,cy,size,ink,paper);
  if(index==0){ // leaf
   c.curve(5,19,{{1,15},{4,8},{10,6},{14,5},{18,5},{21,3},{21,12},{18,19},{12,20},{9,21},{7,21},{5,19}});c.curve(3,22,{{7,17},{11,13},{16,10}});
  }else if(index==1){ // moon
@@ -65,7 +99,7 @@ inline void profile_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg
   c.curve(12,13,{{13,16},{16,17},{15,19},{14,22},{9,22},{9,19},{9,17},{11,16},{12,13}});
  }
 }
-enum Kind:UINT_PTR {Combo=1, Slider, Tabs, Divider, Edit};
+enum Kind:UINT_PTR {Combo=1, Slider, Tabs, Divider, Edit, Text};
 inline void draw_combo_item(const DRAWITEMSTRUCT& d){auto dc=d.hDC;auto r=d.rcItem;const bool sel=(d.itemState&ODS_SELECTED)!=0;fill(dc,r,sel?RGB(225,239,252):field);wchar_t s[256]{};if(d.itemID!=static_cast<UINT>(-1)&&SendMessageW(d.hwndItem,CB_GETLBTEXTLEN,d.itemID,0)<256)SendMessageW(d.hwndItem,CB_GETLBTEXT,d.itemID,reinterpret_cast<LPARAM>(s));r.left+=scale(d.hwndItem,9);label(dc,d.hwndItem,s,r,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS,(d.itemState&ODS_DISABLED)?disabled:fg);}
 inline LRESULT CALLBACK paint(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR kind,DWORD_PTR){
  if(m==WM_NCDESTROY){RemoveWindowSubclass(h,paint,kind);return DefSubclassProc(h,m,w,l);}
@@ -80,6 +114,7 @@ inline LRESULT CALLBACK paint(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR kind,DWOR
   else if(kind==Slider){RECT thumb{},channel{};SendMessageW(h,TBM_GETTHUMBRECT,0,reinterpret_cast<LPARAM>(&thumb));SendMessageW(h,TBM_GETCHANNELRECT,0,reinterpret_cast<LPARAM>(&channel));int x=(thumb.left+thumb.right)/2,y=(thumb.top+thumb.bottom)/2;int left=channel.left,right=channel.right;RECT bar{left,y-scale(h,2),right,y+scale(h,2)};rounded(dc,bar,scale(h,4),line,line);bar.right=(std::max)(left,(std::min)(right,x));if(bar.right>bar.left)rounded(dc,bar,scale(h,4),enabled?RGB(225,225,225):RGB(245,245,245),enabled?RGB(225,225,225):RGB(245,245,245));int rad=scale(h,8);dot(dc,{x-rad,y-rad,x+rad,y+rad},white,GetFocus()==h?outline:line);}
   else if(kind==Tabs){int cur=TabCtrl_GetCurSel(h);for(int i=0;i<TabCtrl_GetItemCount(h);++i){RECT t{};if(!TabCtrl_GetItemRect(h,i,&t))continue;InflateRect(&t,-p,-p);TCITEMW item{};item.mask=TCIF_TEXT;item.pszText=s;item.cchTextMax=256;TabCtrl_GetItem(h,i,&item);rounded(dc,t,scale(h,9),tab,i==cur?outline:line);label(dc,h,s,t,DT_CENTER|DT_VCENTER|DT_SINGLELINE,ink);}}
   else if(kind==Divider){fill(dc,r,line);}
+  else if(kind==Text){const auto style=GetWindowLongPtrW(h,GWL_STYLE);const auto type=style&SS_TYPEMASK;const UINT align=type==SS_RIGHT?DT_RIGHT:type==SS_CENTER?DT_CENTER:DT_LEFT;label(dc,h,s,r,align|DT_SINGLELINE|((style&SS_ENDELLIPSIS)?DT_END_ELLIPSIS:0),ink);}
   EndPaint(h,&ps);return 0;
  }
  auto result=DefSubclassProc(h,m,w,l);
@@ -87,5 +122,5 @@ inline LRESULT CALLBACK paint(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR kind,DWOR
  return result;
 }
 inline DWORD style_for(const wchar_t* cls,DWORD style){if(lstrcmpiW(cls,L"ComboBox")==0)return style|CBS_OWNERDRAWFIXED|CBS_HASSTRINGS;return style;}
-inline void attach(HWND h,const wchar_t* cls,DWORD style){if(lstrcmpiW(cls,L"Button")==0&&(style&BS_TYPEMASK)==BS_AUTOCHECKBOX){rounded_checkbox::attach(h);return;}UINT_PTR k=0;if(lstrcmpiW(cls,L"ComboBox")==0){k=Combo;SendMessageW(h,CB_SETITEMHEIGHT,static_cast<WPARAM>(-1),scale(h,25));SendMessageW(h,CB_SETITEMHEIGHT,0,scale(h,26));}else if(lstrcmpiW(cls,TRACKBAR_CLASSW)==0)k=Slider;else if(lstrcmpiW(cls,WC_TABCONTROLW)==0)k=Tabs;else if(lstrcmpiW(cls,L"Static")==0&&((style&SS_TYPEMASK)==SS_ETCHEDHORZ||(style&SS_TYPEMASK)==SS_ETCHEDVERT))k=Divider;else if(lstrcmpiW(cls,L"Edit")==0&&!(style&ES_MULTILINE))k=Edit;if(k){SetWindowSubclass(h,paint,k,0);if(k==Edit){SetWindowLongPtrW(h,GWL_EXSTYLE,GetWindowLongPtrW(h,GWL_EXSTYLE)&~WS_EX_CLIENTEDGE);SetWindowPos(h,nullptr,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_FRAMECHANGED);}}}
+inline void attach(HWND h,const wchar_t* cls,DWORD style){if(lstrcmpiW(cls,L"Button")==0&&(style&BS_TYPEMASK)==BS_AUTOCHECKBOX){rounded_checkbox::attach(h);return;}UINT_PTR k=0;if(lstrcmpiW(cls,L"ComboBox")==0){k=Combo;SendMessageW(h,CB_SETITEMHEIGHT,static_cast<WPARAM>(-1),scale(h,25));SendMessageW(h,CB_SETITEMHEIGHT,0,scale(h,26));}else if(lstrcmpiW(cls,TRACKBAR_CLASSW)==0)k=Slider;else if(lstrcmpiW(cls,WC_TABCONTROLW)==0)k=Tabs;else if(lstrcmpiW(cls,L"Static")==0){const auto type=style&SS_TYPEMASK;if(type==SS_ETCHEDHORZ||type==SS_ETCHEDVERT)k=Divider;else if(type==SS_LEFT||type==SS_CENTER||type==SS_RIGHT)k=Text;}else if(lstrcmpiW(cls,L"Edit")==0&&!(style&ES_MULTILINE))k=Edit;if(k){SetWindowSubclass(h,paint,k,0);if(k==Edit){SetWindowLongPtrW(h,GWL_EXSTYLE,GetWindowLongPtrW(h,GWL_EXSTYLE)&~WS_EX_CLIENTEDGE);SetWindowPos(h,nullptr,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_FRAMECHANGED);}}}
 }

@@ -18,12 +18,17 @@ int main(){
  check(battery_calibration_status({3,{1,1,0,0,0}})==CalibrationStatus::Active);
  check(battery_calibration_status({1,{1,0,0,0,0}})==CalibrationStatus::Unsupported);
  check(battery_calibration_status({3,{1,255,0,0,0}})==CalibrationStatus::Unknown);
- CalibrationPreview preview;
- for(auto status:{CalibrationStatus::Unknown,CalibrationStatus::Unsupported,CalibrationStatus::Active})check(!preview.start(status));
- check(!preview.finish(false));check(preview.start(CalibrationStatus::Inactive));check(!preview.start(CalibrationStatus::Inactive));
- check(preview.finish(true)&&preview.state==CalibrationSimulation::Cancelled);
- check(preview.start(CalibrationStatus::Inactive));check(preview.finish(false)&&preview.state==CalibrationSimulation::Completed);check(!preview.finish(true));
- check(layout::simulation_buttons_y+28+layout::margin==layout::expanded_panel_height);
+ check(calibration_start_allowed({3,{0,0,0,0,0}},true,50));
+ check(!calibration_start_allowed({3,{1,0,0,0,0}},true,90));
+ check(!calibration_start_allowed({3,{0,1,0,0,0}},true,90));
+ check(!calibration_start_allowed({3,{0,0,0,0,0}},false,90));
+ check(!calibration_start_allowed({3,{0,0,0,0,0}},true,49));
+ check(!calibration_start_allowed({3,{0,0,0,0,0}},true,255));
+ check(!calibration_start_allowed({1,{0,0,0,0,0}},true,90));
+ check(!calibration_start_allowed({3,{0,255,0,0,0}},true,90));
+ check(calibration_cancel_allowed({3,{0,1,0,0,0}}));
+ check(!calibration_cancel_allowed({3,{0,0,0,0,0}}));
+ check(layout::calibration_buttons_y+28+layout::margin==layout::expanded_panel_height);
 
  // Color picker model: exact 8-bit RGB round trip, input and spectrum edges.
  namespace cp=color_picker::model;
@@ -88,8 +93,8 @@ int main(){
  check(direct.brightness==241&&breathing.brightness==291);
  check(direct.divider>direct.brightness+28&&direct.color>direct.picker+32);
  check(wave.direction>wave.brightness+28);
- check(layout::system_height(false)==431);
- check(layout::system_height(true)==809);
+ check(layout::system_height(false)==449);
+ check(layout::system_height(true)==827);
  check(layout::viewport_height(805,600)==600);
  check(layout::viewport_height(400,600)==400);
  check(layout::scroll_limit(674,469)==205);

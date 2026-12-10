@@ -75,6 +75,9 @@ std::optional<double> Wmi::battery_temperature() const {
  return acer_battery_temperature_c(success,wmi_number(out.Get(),L"uReturn"));
 }
 BatteryLimit Wmi::battery_limit() const {auto path=battery_path(*this);auto in=battery_input(svc_.Get(),L"GetBatteryHealthControlStatus",false);WmiObject out;out=read_method(svc_.Get(),path.c_str(),L"GetBatteryHealthControlStatus",in.Get());if(!out)throw std::runtime_error("Battery output missing");auto ret=bytes(out.Get(),L"uReturn",2);auto st=bytes(out.Get(),L"uFunctionStatus",5);auto flags=wmi_number(out.Get(),L"uFunctionList");if(ret[0]||ret[1]||!(flags&1)||flags>255||st[0]>1)throw std::runtime_error("Battery response not supported");BatteryLimit b{static_cast<unsigned>(flags),{}};for(unsigned i=0;i<5;++i)b.status[i]=st[i];return b;}
-void Wmi::battery_set_limit(bool enabled) const {
-auto path=battery_path(*this);auto in=battery_input(svc_.Get(),L"SetBatteryHealthControl",true);put_byte(in.Get(),L"uFunctionStatus",enabled?1:0);WmiObject out;hr_check(svc_->ExecMethod(Bstr(path.c_str()),Bstr(L"SetBatteryHealthControl"),0,nullptr,in.Get(),out.GetAddressOf(),nullptr),"Battery write");if(!out)throw std::runtime_error("Battery write output missing");if(wmi_number(out.Get(),L"uReturn")!=0||wmi_number(out.Get(),L"uReservedOut")!=0)throw std::runtime_error("Battery firmware returned error");}
+void Wmi::battery_set_limit(bool enabled) const {battery_set_function(1,enabled);}
+void Wmi::battery_set_calibration(bool enabled) const {battery_set_function(2,enabled);}
+void Wmi::battery_set_function(unsigned mask,bool enabled) const {
+if(mask!=1&&mask!=2)throw std::invalid_argument("Battery function");
+auto path=battery_path(*this);auto in=battery_input(svc_.Get(),L"SetBatteryHealthControl",true);put_byte(in.Get(),L"uFunctionMask",static_cast<uint8_t>(mask));put_byte(in.Get(),L"uFunctionStatus",enabled?1:0);WmiObject out;hr_check(svc_->ExecMethod(Bstr(path.c_str()),Bstr(L"SetBatteryHealthControl"),0,nullptr,in.Get(),out.GetAddressOf(),nullptr),"Battery write");if(!out)throw std::runtime_error("Battery write output missing");if(wmi_number(out.Get(),L"uReturn")!=0||wmi_number(out.Get(),L"uReservedOut")!=0)throw std::runtime_error("Battery firmware returned error");}
 }

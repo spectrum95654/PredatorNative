@@ -1,10 +1,10 @@
-# PredatorSense Native v0.5.42
+# PredatorSense Native v0.5.43
 
 Bibliotecas C++17 / Win32 para Acer Predator Helios Neo 16 PHN16-73 (BIOS V1.28), AMD64 exclusivamente. Aplicación Win32 unificada PredatorSense Native (Rendimiento, Refrigeración, Iluminación y Sistema). Sin servicio propio, drivers adicionales ni dependencia del software de usuario Acer. Restauración RGB autónoma mediante tarea opcional; los ajustes del equipo son exclusivamente manuales. PowerShell se utiliza para compilación/diagnóstico y registro opcional de tareas, no es dependencia de las bibliotecas. Desde v0.5.1 no existe detección de servicios ni procesos Acer en producción. Los registros históricos conservan las condiciones originales de ensayo.
 
 ## Compilar en GitHub
 
-Subir todo el contenido de este directorio, incluyendo `.github/workflows/build.yml`, a la raíz del repositorio. Actions > Build PredatorSenseNative x64. El workflow compila PredatorSenseNative y el instalador, verifica ambos AMD64 PE32+ y publica `PredatorSenseNative-v0.5.42-x64` con el instalador EXE y el ZIP portable. Las demás bibliotecas y el diagnóstico se conservan en el código fuente. No instala nada ni realiza pruebas de hardware en CI.
+Subir todo el contenido de este directorio, incluyendo `.github/workflows/build.yml`, a la raíz del repositorio. Actions > Build PredatorSenseNative x64. El workflow compila PredatorSenseNative y el instalador, verifica ambos AMD64 PE32+ y publica `PredatorSenseNative-v0.5.43-x64` con el instalador EXE y el ZIP portable. Las demás bibliotecas y el diagnóstico se conservan en el código fuente. No instala nada ni realiza pruebas de hardware en CI.
 
 Compilación local equivalente (Visual Studio 2022, CMake):
 
@@ -225,3 +225,7 @@ La tarjeta del perfil activo en Rendimiento muestra PL1/PL2 dinámicos de CPU y 
 ### v0.5.42: calibración de batería (solo lectura y simulación)
 
 En Sistema > Batería se consulta `GetBatteryHealthControlStatus` al abrir/refrescar la sección, se interpreta la máscara 0x02 y el segundo byte de estado. La simulación local permite inicio, cancelación y finalización sin enviar ninguna escritura WMI ni modificar el límite de carga. No se implementa todavía el inicio/cancelación física; queda pendiente validación deliberada, recuperación del límite de carga y gestión de energía durante la calibración. No se añaden hilos, temporizadores ni tareas de inicio.
+
+### v0.5.43: calibración real y correcciones visuales
+
+Se retira la simulación. Inicio y cancelación requieren confirmación explícita (No predeterminado), lectura fresca del firmware, y para iniciar CA, ≥50 % y límite de carga desactivado manualmente. No se modifica el plan de energía ni se restaura automáticamente el límite. Mantener CA y evitar suspensión/apagado durante la calibración. El firmware controla el ciclo; no hay descarga por software. Actualización de estado por eventos y una consulta por minuto únicamente si la sección está visible y el firmware indica calibración activa. Escritura 0x02 aún no validada físicamente en PHN16-73. Repintado con clipping de hijos y etiquetas opacas, iconos GDI con sobremuestreo temporal y espacios revisados. DPI del sistema; no se afirma soporte per-monitor dinámico.

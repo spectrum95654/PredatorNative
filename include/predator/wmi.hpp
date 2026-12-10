@@ -23,6 +23,10 @@ public:
  BatteryLimit battery_limit() const;
  std::optional<double> battery_temperature() const;
  void battery_set_limit(bool enabled) const;
+ void battery_set_calibration(bool enabled) const;
+private:
+ void battery_set_function(unsigned mask,bool enabled) const;
+public:
  uint64_t acer_call(const wchar_t* cls,const wchar_t* method,uint64_t value,bool write=false,const wchar_t* output=L"gmOutput") const;
 };
 std::wstring wmi_text(IWbemClassObject* o,const wchar_t* name);
