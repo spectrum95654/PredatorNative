@@ -31,7 +31,7 @@ struct Window {
   INITCOMMONCONTROLSEX icc{sizeof(icc),ICC_LISTVIEW_CLASSES};InitCommonControlsEx(&icc);
   for(unsigned i=0;i<tabs.size();++i)tabs[i]=make(L"BUTTON",names[i],BS_OWNERDRAW|WS_TABSTOP,tab_id+i);
   list=make(WC_LISTVIEWW,L"",LVS_REPORT|LVS_SINGLESEL|LVS_SHOWSELALWAYS|WS_TABSTOP,0,WS_EX_CLIENTEDGE);
-  status=make(L"STATIC",L"Consultando información…",SS_LEFT|SS_END_ELLIPSIS);copy=make(L"BUTTON",L"Copiar información",BS_PUSHBUTTON|WS_TABSTOP,copy_id);close=make(L"BUTTON",L"Cerrar",BS_PUSHBUTTON|WS_TABSTOP,close_id);
+  status=make(L"STATIC",L"Consultando información…",SS_LEFT|SS_ENDELLIPSIS);copy=make(L"BUTTON",L"Copiar información",BS_PUSHBUTTON|WS_TABSTOP,copy_id);close=make(L"BUTTON",L"Cerrar",BS_PUSHBUTTON|WS_TABSTOP,close_id);
   if(!list||!status||!copy||!close||std::any_of(tabs.begin(),tabs.end(),[](HWND t){return !t;}))return false;
   ListView_SetExtendedListViewStyle(list,LVS_EX_FULLROWSELECT|LVS_EX_DOUBLEBUFFER);ListView_SetBkColor(list,dark_ui::bg);ListView_SetTextBkColor(list,dark_ui::bg);ListView_SetTextColor(list,dark_ui::fg);
   LVCOLUMNW col{};col.mask=LVCF_TEXT|LVCF_WIDTH;col.cx=px(230);col.pszText=const_cast<wchar_t*>(L"Propiedad");ListView_InsertColumn(list,0,&col);col.pszText=const_cast<wchar_t*>(L"Valor");ListView_InsertColumn(list,1,&col);

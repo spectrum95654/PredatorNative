@@ -1,3 +1,9 @@
+## v0.5.48 — Corrección de compilación MSVC
+
+- Corrige `SS_END_ELLIPSIS` por el estilo Win32 `SS_ENDELLIPSIS` en información de hardware (C2065 y C2660 derivado).
+- Elimina el sombreado de la variable `b` en la consulta de batería (C4456).
+- Sin cambios funcionales, de protocolos, INI o dependencias. Compilación MSVC pendiente.
+
 ## v0.5.47 — Fecha de fabricación de batería
 
 - Fecha de fabricación en Sistema → Batería (AAAA-MM-DD), consulta Win32 del mismo dispositivo y tag, respaldo WMI en la consulta de salud existente.

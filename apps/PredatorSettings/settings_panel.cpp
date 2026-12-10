@@ -64,7 +64,7 @@ const wchar_t* calibration_text(CalibrationStatus s){switch(s){case CalibrationS
 void read_telemetry(Result& r){
  auto& t=r.telemetry;t.fill(L"—");BatteryHealth health{};BatteryTelemetry b{};
  r.calibration=CalibrationStatus::Unknown;
- try{const auto b=read_battery_limit();r.calibration=battery_calibration_status(b);r.state[static_cast<unsigned>(Field::Battery)]={b.limited()?1:0,true};}catch(...){r.state[static_cast<unsigned>(Field::Battery)]={};}
+ try{const auto limit=read_battery_limit();r.calibration=battery_calibration_status(limit);r.state[static_cast<unsigned>(Field::Battery)]={limit.limited()?1:0,true};}catch(...){r.state[static_cast<unsigned>(Field::Battery)]={};}
  t[settings::layout::calibration_index]=calibration_text(r.calibration);
  try{health=read_battery_health();}catch(...){}
  try{b=read_battery_telemetry();}catch(...){}
