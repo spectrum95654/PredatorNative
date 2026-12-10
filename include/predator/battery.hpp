@@ -42,8 +42,9 @@ inline std::optional<double> battery_temperature_c(uint64_t raw) noexcept {
  if(raw<1732u||raw>3732u)return std::nullopt;
  return static_cast<double>(raw)/10.0-273.15;
 }
-inline std::optional<double> acer_battery_temperature_c(bool success,uint64_t raw) noexcept {
- if(!success)return std::nullopt;
+inline std::optional<double> acer_battery_temperature_c(std::optional<bool> success,uint64_t raw) noexcept {
+ // Some COM/DCOM WMI providers omit ReturnValue after a successful ExecMethod.
+ if(success.has_value()&&!*success)return std::nullopt;
  return battery_temperature_c(raw);
 }
 }

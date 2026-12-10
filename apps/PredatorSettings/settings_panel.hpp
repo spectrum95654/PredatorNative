@@ -8,6 +8,7 @@ bool battery_expanded() noexcept;
 HWND create(HWND parent,HFONT font,int dpi);
 void show(bool active);
 void set_available(bool available);
+void refresh_battery();
 bool busy() noexcept;
 HANDLE worker_handle() noexcept;
 void finish();

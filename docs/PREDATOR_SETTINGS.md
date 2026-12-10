@@ -1,4 +1,4 @@
-# PredatorSettings — v0.5.23
+# PredatorSettings — v0.5.26
 
 Autor: Abel Elias Ledo Amachi. Acer Predator Helios Neo 16 PHN16-73, BIOS V1.28; Windows AMD64, C++17 / Win32 / MSVC /MT. Aplicación unificada con iluminación RGB. No se utiliza PredatorSense, OpenRGB, ni otras aplicaciones PredatorNative como intermediarios.
 
@@ -33,7 +33,7 @@ Tema claro con GDI y controles nativos, cuatro pestañas iguales, sin casillas R
 
 ## v0.5.17: datos de batería
 
-Ciclos y temperatura se consultan mediante SetupAPI y los IOCTL de consulta de batería de Windows (BatteryInformation, BatteryTemperature), sin software de Acer. Temperatura en décimas de kelvin convertida a °C. Ciclos cero (ambiguo: no soportado o nueva batería), temperaturas fuera de rango y errores se muestran como —. Se acepta una única batería de sistema no UPS identificada. Se conserva la lectura WMI de salud. Lecturas puntuales al abrir, sin guardar en INI ni generar registros. Compatibilidad física pendiente.
+Ciclos y temperatura se consultan mediante SetupAPI y los IOCTL de consulta de batería de Windows (BatteryInformation, BatteryTemperature), sin software de Acer. Temperatura en décimas de kelvin convertida a °C. Ciclos cero (ambiguo: no soportado o nueva batería), temperaturas fuera de rango y errores se muestran como —. Se acepta una única batería de sistema no UPS identificada. Se conserva la lectura WMI de salud. Lecturas únicamente con Batería expandida en Sistema, sin guardar en INI ni generar registros. Compatibilidad física pendiente.
 
 ## v0.5.18: animación POST y altura
 
@@ -45,4 +45,16 @@ Se conserva BatteryInformation para ciclos y BatteryTemperature como primera lec
 
 ## v0.5.23: sección desplegable Batería
 
-Dentro de Sistema, el encabezado Batería permite expandir y contraer únicamente las trece filas informativas. El límite del 80 % permanece visible después de Carga USB apagado, independientemente de la expansión (si se confirmó su estado). No se añade una pestaña ni se persiste la expansión. Altura cliente lógica: 405 px contraída y 703 px expandida; ancho 520 px. Las consultas se hacen una vez al abrir la aplicación. Se añaden IOCTL_BATTERY_QUERY_STATUS (Timeout=0) y BatteryManufactureName a la misma sesión de lectura de batería, sin cambiar el método WMI alternativo de temperatura. Se muestran energía y capacidades en Wh, tensión en V, potencia con signo en W y corriente calculada con signo en A. Se omiten magnitudes energéticas relativas y sentinelas desconocidos. CA indica alimentación externa según BATTERY_POWER_ON_LINE, no distingue adaptador convencional de USB-C PD. No se cambia ningún protocolo de escritura ni persistencia RGB. Valores no disponibles: —. No hay refresco periódico. Sin scroll para áreas de trabajo excepcionalmente pequeñas.
+Dentro de Sistema, el encabezado Batería permite expandir y contraer únicamente las trece filas informativas. El límite del 80 % permanece visible después de Carga USB apagado, independientemente de la expansión (si se confirmó su estado). No se añade una pestaña ni se persiste la expansión. Altura cliente lógica: 405 px contraída y 703 px expandida; ancho 520 px. La telemetría se consulta únicamente con la sección expandida en Sistema. Se añaden IOCTL_BATTERY_QUERY_STATUS (Timeout=0) y BatteryManufactureName a la misma sesión de lectura de batería, sin cambiar el método WMI alternativo de temperatura. Se muestran energía y capacidades en Wh, tensión en V, potencia con signo en W y corriente calculada con signo en A. Se omiten magnitudes energéticas relativas y sentinelas desconocidos. CA indica alimentación externa según BATTERY_POWER_ON_LINE, no distingue adaptador convencional de USB-C PD. No se cambia ningún protocolo de escritura ni persistencia RGB. Valores no disponibles: —. No hay refresco periódico. Sin scroll para áreas de trabajo excepcionalmente pequeñas.
+
+## v0.5.24: compatibilidad de temperatura WMI COM/DCOM
+
+La prueba Get-WmiObject/InvokeMethod del usuario devolvió únicamente uReturn (UInt32=2964), sin ReturnValue. Tras un ExecMethod exitoso se admite ReturnValue ausente, vacío o nulo; si existe como booleano debe ser TRUE. Otros tipos, errores de consulta y datos fuera del rango se rechazan. La conversión y prioridad de lectura nativa se conservan. Sin cambios de interfaz ni persistencia.
+
+## v0.5.25: actualización por eventos de alimentación
+
+En v0.5.25 se conservaba la lectura inicial, eliminada en v0.5.26. Al expandir Batería o volver a Sistema con Batería expandida, se obtiene una nueva instantánea. Con la sección visible, WM_POWERBROADCAST (PBT_APMPOWERSTATUSCHANGE, reanudación y notificaciones AC/DC y porcentaje de batería) dispara una lectura de telemetría tras 500 ms de agrupación de eventos. El temporizador se cancela antes de efectuar la lectura; no es periódico. Si el hilo está ocupado se conserva una petición pendiente hasta finalizar, sin repetir escrituras ni leer otros ajustes. El resto de Sistema no se consulta nuevamente. El hilo existente realiza la lectura y se libera al acabar. Sin logs ni cambios al INI. Las variaciones de tensión, potencia o temperatura que no produzcan eventos no son monitorización continua. Si Windows o el controlador demora una notificación, puede existir retraso; reexpandir fuerza una nueva instantánea.
+
+## v0.5.26: telemetría bajo demanda
+
+Al abrir se leen solo los seis ajustes persistentes (incluido el temporizador y límite de carga), con verificación individual de las escrituras. La telemetría se consulta únicamente cuando Sistema está activo y Batería expandida. Las suscripciones AC/DC y porcentaje y el temporizador de agrupación se cancelan al contraer, cambiar de pestaña o cerrar. Las peticiones pendientes se descartan; una llamada de hardware ya iniciada puede finalizar sin generar otra. Al reabrir el desplegable se solicita una instantánea nueva.

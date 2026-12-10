@@ -8,6 +8,15 @@ using namespace predator::settings;
 void check(bool ok){if(!ok)throw std::runtime_error("settings test failed");}
 template<class F> void reject(F f){try{f();}catch(const std::exception&){return;}throw std::runtime_error("invalid setting accepted");}
 int main(){
+ BatteryRefresh refresh;check(!refresh.take(true,true,false,false));
+ refresh.request(false);check(!refresh.take(true,true,false,false));
+ refresh.request(true);refresh.request(true);
+ check(!refresh.take(true,false,false,false));check(!refresh.take(true,true,true,false));
+ check(refresh.take(true,true,false,false));check(!refresh.take(true,true,false,false));
+ refresh.request(true);check(!refresh.take(false,true,false,false));check(!refresh.take(true,true,false,false));
+ refresh.request(true);check(!refresh.take(true,true,false,true));check(!refresh.take(true,true,false,false));
+ refresh.request(true);refresh.cancel();check(!refresh.take(true,true,false,false));
+ refresh.request(true);check(refresh.take(true,true,false,false));
  check(post_animation_command(false)==0x0006);check(post_animation_command(true)==0x0106);
  check(!decode_post_animation(0));check(decode_post_animation(0x100));
  for(auto raw:{2ULL,0x101ULL,0x200ULL,0xff00ULL,0x10000ULL})reject([raw]{decode_post_animation(raw);});
@@ -35,6 +44,8 @@ int main(){
  check(!battery_temperature_c(0));check(!battery_temperature_c(0xffffffffu));check(!battery_temperature_c(1000));
  check(std::abs(*battery_temperature_c(2982)-25.05)<0.001);
  auto acer_temp=acer_battery_temperature_c(true,2963);check(acer_temp.has_value());check(std::abs(*acer_temp-23.15)<0.001);
+ auto dcom_temp=acer_battery_temperature_c(std::nullopt,2964);check(dcom_temp.has_value());check(std::abs(*dcom_temp-23.25)<0.001);
+ check(!acer_battery_temperature_c(std::nullopt,0));check(!acer_battery_temperature_c(std::nullopt,0xffffffffULL));check(!acer_battery_temperature_c(std::nullopt,0x100000b94ULL));
  check(!acer_battery_temperature_c(false,2963));check(!acer_battery_temperature_c(true,0));
  check(!acer_battery_temperature_c(true,0xffffffffULL));check(!acer_battery_temperature_c(true,0x100000b93ULL));
  for(int i=0;i<3;++i){auto m=mux_mode(i);check(mux_index(m)==i);check(mux_command(m)==static_cast<unsigned>((i+1)*256+2));}

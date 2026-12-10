@@ -1,10 +1,10 @@
-# PredatorNative v0.5.23
+# PredatorNative v0.5.26
 
 Bibliotecas C++17 / Win32 para Acer Predator Helios Neo 16 PHN16-73 (BIOS V1.28), AMD64 exclusivamente. Aplicación Win32 unificada PredatorSettings (RGB y configuración del equipo); PredatorCooling y PredatorHotkeys siguen pendientes. Sin servicio propio, drivers adicionales ni dependencia del software de usuario Acer. Restauración RGB autónoma mediante tarea opcional; los ajustes del equipo son exclusivamente manuales. PowerShell se utiliza para compilación/diagnóstico y registro opcional de tareas, no es dependencia de las bibliotecas. Desde v0.5.1 no existe detección de servicios ni procesos Acer en producción. Los registros históricos conservan las condiciones originales de ensayo.
 
 ## Compilar en GitHub
 
-Subir todo el contenido de este directorio, incluyendo `.github/workflows/build.yml`, a la raíz del repositorio. Actions > Build PredatorSettings x64. El workflow compila PredatorSettings y sus dependencias, verifica AMD64 PE32+ y publica un solo artefacto: `PredatorSettings-v0.5.23-x64` con PredatorSettings.exe. Las demás bibliotecas y el diagnóstico se conservan en el código fuente. No instala nada ni realiza pruebas de hardware en CI.
+Subir todo el contenido de este directorio, incluyendo `.github/workflows/build.yml`, a la raíz del repositorio. Actions > Build PredatorSettings x64. El workflow compila PredatorSettings y sus dependencias, verifica AMD64 PE32+ y publica un solo artefacto: `PredatorSettings-v0.5.24-x64` con PredatorSettings.exe. Las demás bibliotecas y el diagnóstico se conservan en el código fuente. No instala nada ni realiza pruebas de hardware en CI.
 
 Compilación local equivalente (Visual Studio 2022, CMake):
 
@@ -21,7 +21,7 @@ Actions ejecuta las doce suites portables antes de compilar los ejecutables. Las
 
 ## PredatorSettings — configuración del equipo
 
-Al abrir PredatorSettings, después de la lectura inicial del temporizador, el apartado Sistema consulta en segundo plano el modo MUX configurado (Optimus, NVIDIA, automático), límite de carga (80/100 %), carga USB con el equipo apagado (desactivada o corte al 10/20/30 %), Overdrive LCD, animación de arranque (POST) y estimación de salud de batería. Los controles permanecen ocultos hasta leer su estado. Se aplica automáticamente cada selección confirmada o pulsación del interruptor, y se verifica mediante relectura. No hay botón Releer; si falla una consulta, reabrir la aplicación permite repetirla. El MUX no reinicia Windows automáticamente. Sin restauración automática de esos ajustes ni polling. RGB y Sistema comparten una sola ventana, no se ejecutan en paralelo. Ver [manual de Settings](docs/PREDATOR_SETTINGS.md).
+Al abrir PredatorSettings, después de la lectura inicial del temporizador, el apartado Sistema consulta en segundo plano el modo MUX configurado (Optimus, NVIDIA, automático), límite de carga (80/100 %), carga USB con el equipo apagado (desactivada o corte al 10/20/30 %), Overdrive LCD, animación de arranque (POST). Los controles permanecen ocultos hasta leer su estado. Se aplica automáticamente cada selección confirmada o pulsación del interruptor, y se verifica mediante relectura. No hay botón Releer; si falla una consulta, reabrir la aplicación permite repetirla. El MUX no reinicia Windows automáticamente. Sin restauración automática de esos ajustes ni polling. RGB y Sistema comparten una sola ventana, no se ejecutan en paralelo. Ver [manual de Settings](docs/PREDATOR_SETTINGS.md).
 
 ## Bibliotecas estáticas
 
@@ -137,4 +137,6 @@ Desde v0.5.15 PredatorSettings solicita elevación UAC. Registrar nuevamente la 
 
 Desde v0.5.19 se conserva el brillo RGB (0–100) de cada dispositivo en settings.ini al cierre. Los modos normales conservan su brillo en light; Modo operativo conserva el último brillo editable en rgb_brightness (índice 0 teclado, 1 botón, 2 tapa), sin enviarlo al hardware mientras ese efecto está activo. Los INI antiguos siguen siendo legibles; si no existe ese dato para Modo operativo se utiliza 50. No se guarda el brillo de pantalla.
 
-En v0.5.23, Sistema muestra el límite de carga al 80 % debajo de Carga USB apagado, siempre fuera de la sección desplegable Batería, que contiene únicamente datos informativos y está contraída al iniciar. Los datos son una instantánea al abrir la aplicación, no una monitorización en tiempo real.
+En v0.5.23, Sistema muestra el límite de carga al 80 % debajo de Carga USB apagado, siempre fuera de la sección desplegable Batería, que contiene únicamente datos informativos y está contraída al iniciar. Desde v0.5.26, la telemetría no se consulta al abrir la aplicación: solo se lee al expandir Batería, volver a Sistema con Batería expandida y recibir notificaciones de alimentación/carga mientras ese apartado está activo. Al ocultarlo se cancelan peticiones pendientes y suscripciones; una lectura ya iniciada puede finalizar. No hay sondeo continuo.
+
+En v0.5.24 la lectura WMI alternativa de temperatura admite la ausencia de ReturnValue en COM/DCOM si ExecMethod ha tenido éxito y uReturn contiene una temperatura válida. Un False explícito o un error de consulta siguen rechazándose. El usuario confirmó uReturn=2964 (23,25 °C) sin ReturnValue.

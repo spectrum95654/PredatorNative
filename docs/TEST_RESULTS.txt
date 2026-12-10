@@ -1,3 +1,9 @@
+PredatorNative v0.5.26 — Release Linux: 12/12 portable suites passed. BatteryRefresh rejects hidden requests, coalesces visible requests, defers while unavailable or busy, and cancels pending work on hide or close. Win32 GUI/subscriptions not compiled or tested here; MSVC and physical validation pending.
+
+PredatorNative v0.5.25 — Release Linux: 12/12 portable suites passed. BatteryRefresh coalesces duplicate requests, defers when hidden, unavailable, busy or closing, and consumes a pending request once. Win32 power notifications and UI not compiled or tested here; MSVC and physical charger reconnection pending.
+
+PredatorNative v0.5.24 — Release Linux: 12/12 portable suites passed. Temperature conversion accepts missing status with valid uReturn=2964, rejects explicit false and invalid/sentinel values. Windows COM adapter not compiled here; MSVC and integrated hardware validation pending.
+
 PredatorNative v0.5.23 — Release Linux: 12/12 portable suites passed. Verified collapsed/expanded client heights 405/703 and row spacing. Windows GUI and MSVC validation pending.
 
 PredatorNative v0.5.22 — Release Linux: 12/12 portable suites passed. Layout expanded/collapsed, charge fraction, signed current, absolute unit and sentinel checks. Windows-specific GUI and battery IOCTL integration not compiled here; MSVC and hardware validation pending.

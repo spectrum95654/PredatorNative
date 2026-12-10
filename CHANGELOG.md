@@ -1,3 +1,19 @@
+# v0.5.26 — Telemetría de batería solo al desplegar
+
+- Los seis ajustes de Sistema se leen al abrir y se verifican individualmente al modificarlos. Sin consulta inicial de telemetría.
+- Suscripciones de alimentación y refrescos solo en Sistema con Batería expandida; cancelar peticiones pendientes al ocultar. La lectura en curso puede concluir sin reintentos.
+- Sin cambios de estética, protocolos, persistencia, dependencias ni logs.
+
+# v0.5.25 — Batería actualizada por eventos de Windows
+
+- Refresca la información al expandir Batería y al volver a Sistema; con la sección visible, atiende cambios de alimentación, porcentaje y reanudación mediante notificaciones Win32 y un temporizador de agrupación de una sola ejecución (500 ms).
+- Conserva la corrección COM/DCOM de temperatura y serializa la consulta con las operaciones existentes. Sin consultas periódicas, logs, cambios de interfaz ni persistencia.
+
+# v0.5.24 — Temperatura de batería por COM/DCOM
+
+- BatteryControl.GetBattInfoInterface admite ReturnValue ausente o nulo tras ExecMethod exitoso. Se rechazan False explícito, tipos inesperados, errores y temperaturas inválidas. El usuario confirmó 2964 (23,25 °C) sin ReturnValue por DCOM.
+- Sin cambios estéticos salvo versión, sin nuevas consultas, escrituras, registros ni dependencias.
+
 # v0.5.23 — Límite de carga fuera del desplegable
 
 - Sistema muestra el límite del 80 % justo después de Carga USB apagado, independientemente de la expansión. Batería contiene únicamente las trece filas de lectura. Altura cliente 405/703 px a 96 DPI. Sin cambios de protocolo ni persistencia.

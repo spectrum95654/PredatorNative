@@ -25,7 +25,10 @@
 using namespace predator;
 namespace {
 constexpr int TIMER_SWITCH=settings_panel::timer_switch_id, DEVICES=102;
-constexpr UINT_PTR RGB_DEBOUNCE=1;
+constexpr UINT_PTR RGB_DEBOUNCE=1, BATTERY_DEBOUNCE=2;
+// Power source and remaining-charge notifications, using documented Windows GUIDs.
+constexpr GUID acdc_source={0x5d3e9a59,0xe9D5,0x4b00,{0xa6,0xbd,0xff,0x34,0xff,0x51,0x65,0x48}};
+constexpr GUID battery_percent={0xa7ad8041,0xb45a,0x4cae,{0x87,0xa3,0xee,0xcb,0xb4,0x68,0xa9,0xe1}};
 constexpr int PICK_ZONE=310, PICK_AUX=320;
 constexpr std::array<LedEffect,9> effects{LedEffect::Static,LedEffect::Breathing,LedEffect::Neon,LedEffect::OperatingMode,LedEffect::Wave,LedEffect::Shifting,LedEffect::Zoom,LedEffect::Meteor,LedEffect::Twinkling};
 constexpr const wchar_t* effect_names[]={L"Estático",L"Respiración",L"Neón",L"Modo operativo (experimental)",L"Onda",L"Desplazamiento",L"Zoom",L"Meteoro",L"Destellos"};
@@ -42,6 +45,7 @@ struct Ui {
  std::thread worker;
  struct WorkResult {HardwarePreferences saved; unsigned succeeded=0,failed=0; std::optional<unsigned> timer_observed;} result;
  std::optional<unsigned> timer_state;
+ HPOWERNOTIFY source_notify{},percent_notify{};
  HardwarePreferences saved, initial; HFONT font{},heading{}; int dpi=96; std::filesystem::path file;
  bool busy() const noexcept {return work!=Work::Idle||settings_panel::busy();}
 } ui;
@@ -247,7 +251,7 @@ void make_ui(HWND h){
  ui.font=CreateFontW(-px(12),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
  ui.heading=CreateFontW(-px(13),0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
  if(!ui.font||!ui.heading)throw std::runtime_error("Cannot create font");
- title_font(control(h,L"STATIC",L"PredatorSettings V0.5.23 PHN16-73",0,16,10,382,24));
+ title_font(control(h,L"STATIC",L"PredatorSettings V0.5.26 PHN16-73",0,16,10,382,24));
  control(h,L"STATIC",L"By Abel Elias Ledo Amachi",0,16,36,382,18);
  control(h,L"STATIC",L"",SS_ETCHEDHORZ,16,61,488,2);
  ui.devices=control(h,WC_TABCONTROLW,L"",WS_TABSTOP|WS_CLIPSIBLINGS|TCS_FIXEDWIDTH,16,69,488,34,DEVICES);
@@ -282,24 +286,46 @@ void make_ui(HWND h){
  // Start verification before showing the parent window; its worker is asynchronous.
  try{start_timer(h,{});}catch(...){timer_display();sync_settings();}
 }
+bool battery_visible() noexcept {return ui.ready&&!ui.close_pending&&ui.hardware_page&&settings_panel::battery_expanded();}
+void stop_battery_events(HWND h){
+ KillTimer(h,BATTERY_DEBOUNCE);
+ if(ui.source_notify){UnregisterPowerSettingNotification(ui.source_notify);ui.source_notify=nullptr;}
+ if(ui.percent_notify){UnregisterPowerSettingNotification(ui.percent_notify);ui.percent_notify=nullptr;}
+}
+void sync_battery_events(HWND h){
+ if(!battery_visible()){stop_battery_events(h);return;}
+ if(!ui.source_notify)ui.source_notify=RegisterPowerSettingNotification(h,&acdc_source,DEVICE_NOTIFY_WINDOW_HANDLE);
+ if(!ui.percent_notify)ui.percent_notify=RegisterPowerSettingNotification(h,&battery_percent,DEVICE_NOTIFY_WINDOW_HANDLE);
+}
 void show_page(HWND h,bool system,int page){
  commit_number(h,GetFocus());commit_color(h,GetFocus(),true);
  {UiUpdate update;
   if(system){ui.hardware_page=true;for(auto child:ui.rgb_controls)visible(child,false);settings_panel::show(true);fit_window(h);}
   else{settings_panel::show(false);if(ui.hardware_page){ui.hardware_page=false;for(auto child:ui.rgb_controls)visible(child,true);}ui.page=page;page_display();}
  }
- timer_display();
+ sync_battery_events(h);timer_display();
 }
 LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{switch(msg){
  case WM_CTLCOLORSTATIC:case WM_CTLCOLOREDIT:case WM_CTLCOLORLISTBOX:case WM_CTLCOLORBTN:return dark_ui::colors(msg,w,l);
  case WM_CREATE:make_ui(h);return 0;
- case settings_panel::layout_changed_message:if(ui.hardware_page)fit_window(h);return 0;
+ case WM_POWERBROADCAST:{
+  bool refresh=w==PBT_APMPOWERSTATUSCHANGE||w==PBT_APMRESUMEAUTOMATIC||w==PBT_APMRESUMESUSPEND;
+  if(w==PBT_POWERSETTINGCHANGE&&l){const auto* data=reinterpret_cast<const POWERBROADCAST_SETTING*>(l);
+   refresh=IsEqualGUID(data->PowerSetting,acdc_source)||IsEqualGUID(data->PowerSetting,battery_percent);}
+  if(refresh&&battery_visible()){
+   // One shot: give the battery driver time to publish the changed state.
+   if(!SetTimer(h,BATTERY_DEBOUNCE,500,nullptr))settings_panel::refresh_battery();
+  }
+  return TRUE;
+ }
+ case settings_panel::layout_changed_message:if(ui.hardware_page)fit_window(h);sync_battery_events(h);return 0;
  case settings_panel::work_started_message:KillTimer(h,RGB_DEBOUNCE);timer_display();return 0;
- case WM_TIMER:if(w==RGB_DEBOUNCE){flush_rgb(h);return 0;}break;
+ case WM_TIMER:if(w==RGB_DEBOUNCE){flush_rgb(h);return 0;}
+  if(w==BATTERY_DEBOUNCE){KillTimer(h,BATTERY_DEBOUNCE);if(battery_visible())settings_panel::refresh_battery();return 0;}break;
  case WM_NOTIFY:{if(!ui.ready||ui.updating||ui.close_pending)break;auto header=reinterpret_cast<NMHDR*>(l);if(header&&header->hwndFrom==ui.devices&&header->code==TCN_SELCHANGE){int page=TabCtrl_GetCurSel(ui.devices);if(page>=0&&page<4)show_page(h,page==3,page);return 0;}break;}
  case WM_HSCROLL:{auto slider=reinterpret_cast<HWND>(l);int page=slider_page(slider);if(ui.ready&&!ui.updating&&!ui.close_pending&&page>=0&&IsWindowEnabled(slider)){auto& r=page==0?ui.keyboard:ui.aux[page-1];bool speed=slider==r.speed;auto& last=speed?r.last_speed:r.last_brightness;int next=slider_pos(slider);if(next!=last){last=next;set_num(speed?r.speed_value:r.brightness_value,static_cast<unsigned>(next));queue_rgb(h,page);}}return 0;}
  case WM_DRAWITEM:{auto& d=*reinterpret_cast<DRAWITEMSTRUCT*>(l);if(d.CtlType==ODT_COMBOBOX){dark_ui::draw_combo_item(d);return TRUE;}int id=static_cast<int>(d.CtlID);if(id==TIMER_SWITCH){draw_timer(d);return TRUE;}if(id>=PICK_ZONE&&id<PICK_ZONE+4){draw_color(d,ui.zone_color[id-PICK_ZONE]);return TRUE;}if(id>=PICK_AUX&&id<PICK_AUX+2){draw_color(d,ui.aux[id-PICK_AUX].color);return TRUE;}break;}
- case WM_CLOSE:if(ui.close_pending)return 0;commit_number(h,GetFocus());commit_color(h,GetFocus(),true);ui.close_pending=true;settings_panel::begin_close();KillTimer(h,RGB_DEBOUNCE);EnableWindow(h,FALSE);finish_close(h);return 0;
+ case WM_CLOSE:if(ui.close_pending)return 0;commit_number(h,GetFocus());commit_color(h,GetFocus(),true);ui.close_pending=true;settings_panel::begin_close();stop_battery_events(h);KillTimer(h,RGB_DEBOUNCE);EnableWindow(h,FALSE);finish_close(h);return 0;
  case WM_COMMAND:{int id=LOWORD(w);auto code=HIWORD(w);auto source=reinterpret_cast<HWND>(l);
   if(!ui.ready||ui.updating||ui.close_pending)return 0;
   if(code==EN_KILLFOCUS){if(numeric_page(source)>=0)commit_number(h,source);else commit_color(h,source,true);return 0;}
@@ -309,8 +335,8 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{switch(msg){
   if(code==CBN_SELCHANGE&&source==ui.keyboard.direction){queue_rgb(h,0);return 0;}
   if(code==BN_CLICKED){if(id>=PICK_ZONE&&id<PICK_ZONE+4){choose_color(h,ui.zone_color[id-PICK_ZONE]);return 0;}if(id>=PICK_AUX&&id<PICK_AUX+2){choose_color(h,ui.aux[id-PICK_AUX].color);return 0;}}
   if(id==TIMER_SWITCH&&code==BN_CLICKED&&source==ui.timer&&ui.hardware_page&&!ui.busy()){if(auto requested=rgb::timer_switch_request(ui.timer_state,false))start_timer(h,requested);return 0;}break;}
- case WM_DESTROY:ui.ready=false;ui.close_pending=true;KillTimer(h,RGB_DEBOUNCE);if(ui.worker.joinable())ui.worker.join();settings_panel::join();PostQuitMessage(0);return 0;
- }}catch(const std::exception&){if(msg==WM_CREATE)return -1;if(ui.close_pending){ui.close_pending=false;settings_panel::cancel_close();EnableWindow(h,TRUE);timer_display();sync_settings();}SetWindowTextW(h,L"PredatorSettings — operación sin guardar");return 0;}return DefWindowProcW(h,msg,w,l);}
+ case WM_DESTROY:ui.ready=false;ui.close_pending=true;stop_battery_events(h);KillTimer(h,RGB_DEBOUNCE);if(ui.worker.joinable())ui.worker.join();settings_panel::join();PostQuitMessage(0);return 0;
+ }}catch(const std::exception&){if(msg==WM_CREATE)return -1;if(ui.close_pending){ui.close_pending=false;settings_panel::cancel_close();EnableWindow(h,TRUE);timer_display();sync_battery_events(h);sync_settings();}SetWindowTextW(h,L"PredatorSettings — operación sin guardar");return 0;}return DefWindowProcW(h,msg,w,l);}
 int gui(HINSTANCE inst){Handle gate{CreateMutexW(nullptr,FALSE,L"Local\\PredatorSettings_GUI_PHN16_73")};if(!gate.h)throw std::runtime_error("Cannot create instance gate");if(GetLastError()==ERROR_ALREADY_EXISTS)return 0;ui.dpi=static_cast<int>(GetDpiForSystem());WNDCLASSW wc{};wc.lpfnWndProc=proc;wc.hInstance=inst;wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.hbrBackground=dark_ui::brush();wc.lpszClassName=L"PredatorSettings.Native";if(!RegisterClassW(&wc))throw std::runtime_error("RegisterClass failed");RECT rect{0,0,px(settings::layout::width),px(settings::layout::client_height(false,true))};DWORD style=WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX;AdjustWindowRectEx(&rect,style,FALSE,0);HWND h=CreateWindowExW(0,wc.lpszClassName,L"PredatorSettings",style,CW_USEDEFAULT,CW_USEDEFAULT,rect.right-rect.left,rect.bottom-rect.top,nullptr,nullptr,inst,nullptr);if(!h){if(ui.font)DeleteObject(ui.font);if(ui.heading)DeleteObject(ui.heading);return 2;}
  const BOOL dark=FALSE; (void)DwmSetWindowAttribute(h,20,&dark,sizeof(dark));
  const COLORREF caption=dark_ui::field,caption_text=dark_ui::fg; (void)DwmSetWindowAttribute(h,35,&caption,sizeof(caption)); (void)DwmSetWindowAttribute(h,36,&caption_text,sizeof(caption_text));
@@ -321,7 +347,7 @@ int gui(HINSTANCE inst){Handle gate{CreateMutexW(nullptr,FALSE,L"Local\\Predator
  // and no posted completion; results are read only after join.
  for(;;){const bool rgb_worker=ui.worker.joinable();HANDLE handle=rgb_worker?ui.worker.native_handle():settings_panel::worker_handle();DWORD count=handle?1u:0u;
   auto wait=MsgWaitForMultipleObjectsEx(count,handle?&handle:nullptr,INFINITE,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
-  if(count&&wait==WAIT_OBJECT_0){try{if(rgb_worker)finish_work(h);else{settings_panel::finish();timer_display();if(ui.close_pending){finish_close(h);}else{sync_settings();arm_rgb(h);}}}catch(const std::exception&){ui.close_pending=false;settings_panel::cancel_close();EnableWindow(h,TRUE);timer_display();sync_settings();SetWindowTextW(h,L"PredatorSettings — operación sin guardar");}continue;}
+  if(count&&wait==WAIT_OBJECT_0){try{if(rgb_worker)finish_work(h);else{settings_panel::finish();timer_display();if(ui.close_pending){finish_close(h);}else{sync_settings();arm_rgb(h);}}}catch(const std::exception&){ui.close_pending=false;settings_panel::cancel_close();EnableWindow(h,TRUE);timer_display();sync_battery_events(h);sync_settings();SetWindowTextW(h,L"PredatorSettings — operación sin guardar");}continue;}
   if(wait!=WAIT_OBJECT_0+count){exit_code=2;break;}
   if(!PeekMessageW(&m,nullptr,0,0,PM_REMOVE))continue;
   if(m.message==WM_QUIT){exit_code=static_cast<int>(m.wParam);break;}

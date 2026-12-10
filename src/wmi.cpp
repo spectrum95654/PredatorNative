@@ -46,9 +46,19 @@ std::optional<double> Wmi::battery_temperature() const {
  hr_check(svc_->ExecMethod(Bstr(path.c_str()),Bstr(L"GetBattInfoInterface"),0,nullptr,in.Get(),out.GetAddressOf(),nullptr),"Battery temperature read");
  if(!out)return std::nullopt;
  Var ret;
- hr_check(out->Get(L"ReturnValue",0,&ret.v,nullptr,nullptr),"Battery temperature status");
- if(ret.v.vt!=VT_BOOL||ret.v.boolVal!=VARIANT_TRUE)return std::nullopt;
- return acer_battery_temperature_c(true,wmi_number(out.Get(),L"uReturn"));
+ std::optional<bool> success;
+ const HRESULT status=out->Get(L"ReturnValue",0,&ret.v,nullptr,nullptr);
+ // The PHN16-73 DCOM provider returns only uReturn (UInt32).
+ // Do not treat a missing status as failure when ExecMethod succeeded.
+ if(status!=WBEM_E_NOT_FOUND){
+  hr_check(status,"Battery temperature status");
+  if(ret.v.vt==VT_BOOL){
+   if(ret.v.boolVal!=VARIANT_TRUE&&ret.v.boolVal!=VARIANT_FALSE)return std::nullopt;
+   success=ret.v.boolVal==VARIANT_TRUE;
+  }else if(ret.v.vt!=VT_EMPTY&&ret.v.vt!=VT_NULL)return std::nullopt;
+ }
+ if(success.has_value()&&!*success)return std::nullopt;
+ return acer_battery_temperature_c(success,wmi_number(out.Get(),L"uReturn"));
 }
 BatteryLimit Wmi::battery_limit() const {auto path=battery_path(*this);auto in=battery_input(svc_.Get(),L"GetBatteryHealthControlStatus",false);WmiObject out;hr_check(svc_->ExecMethod(Bstr(path.c_str()),Bstr(L"GetBatteryHealthControlStatus"),0,nullptr,in.Get(),out.GetAddressOf(),nullptr),"Battery read");if(!out)throw std::runtime_error("Battery output missing");auto ret=bytes(out.Get(),L"uReturn",2);auto st=bytes(out.Get(),L"uFunctionStatus",5);auto flags=wmi_number(out.Get(),L"uFunctionList");if(ret[0]||ret[1]||!(flags&1)||flags>255||st[0]>1)throw std::runtime_error("Battery response not supported");BatteryLimit b{static_cast<unsigned>(flags),{}};for(unsigned i=0;i<5;++i)b.status[i]=st[i];return b;}
 void Wmi::battery_set_limit(bool enabled) const {

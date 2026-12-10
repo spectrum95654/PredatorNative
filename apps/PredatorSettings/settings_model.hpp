@@ -5,6 +5,17 @@
 namespace predator::settings {
 enum class Field : unsigned { Mux, Battery, Usb, Overdrive, PostAnimation };
 constexpr unsigned count=5;
+// UI-thread-only coalescing: one refresh after any burst, only when visible and idle.
+struct BatteryRefresh {
+ bool pending=false;
+ void request(bool visible) noexcept {if(visible)pending=true;}
+ void cancel() noexcept {pending=false;}
+ bool take(bool visible,bool available,bool busy,bool closing) noexcept {
+  if(!visible||closing){cancel();return false;}
+  if(!pending||!available||busy)return false;
+  pending=false;return true;
+ }
+};
 // Logical client geometry at 96 DPI. Combo dropdown lists are not part of the closed page height.
 namespace layout {
 inline constexpr int width=520, panel_top=105, margin=14;
