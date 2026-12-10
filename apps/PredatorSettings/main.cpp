@@ -247,7 +247,7 @@ void make_ui(HWND h){
  ui.font=CreateFontW(-px(12),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
  ui.heading=CreateFontW(-px(13),0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
  if(!ui.font||!ui.heading)throw std::runtime_error("Cannot create font");
- title_font(control(h,L"STATIC",L"PredatorSettings V0.5.19 PHN16-73",0,16,10,382,24));
+ title_font(control(h,L"STATIC",L"PredatorSettings V0.5.20 PHN16-73",0,16,10,382,24));
  control(h,L"STATIC",L"By Abel Elias Ledo Amachi",0,16,36,382,18);
  control(h,L"STATIC",L"",SS_ETCHEDHORZ,16,61,488,2);
  ui.devices=control(h,WC_TABCONTROLW,L"",WS_TABSTOP|WS_CLIPSIBLINGS|TCS_FIXEDWIDTH,16,69,488,34,DEVICES);

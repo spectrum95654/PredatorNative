@@ -1,10 +1,10 @@
-# PredatorNative v0.5.19
+# PredatorNative v0.5.20
 
 Bibliotecas C++17 / Win32 para Acer Predator Helios Neo 16 PHN16-73 (BIOS V1.28), AMD64 exclusivamente. Aplicación Win32 unificada PredatorSettings (RGB y configuración del equipo); PredatorCooling y PredatorHotkeys siguen pendientes. Sin servicio propio, drivers adicionales ni dependencia del software de usuario Acer. Restauración RGB autónoma mediante tarea opcional; los ajustes del equipo son exclusivamente manuales. PowerShell se utiliza para compilación/diagnóstico y registro opcional de tareas, no es dependencia de las bibliotecas. Desde v0.5.1 no existe detección de servicios ni procesos Acer en producción. Los registros históricos conservan las condiciones originales de ensayo.
 
 ## Compilar en GitHub
 
-Subir todo el contenido de este directorio, incluyendo `.github/workflows/build.yml`, a la raíz del repositorio. Actions > Build PredatorSettings x64. El workflow compila PredatorSettings y sus dependencias, verifica AMD64 PE32+ y publica un solo artefacto: `PredatorSettings-v0.5.19-x64` con PredatorSettings.exe. Las demás bibliotecas y el diagnóstico se conservan en el código fuente. No instala nada ni realiza pruebas de hardware en CI.
+Subir todo el contenido de este directorio, incluyendo `.github/workflows/build.yml`, a la raíz del repositorio. Actions > Build PredatorSettings x64. El workflow compila PredatorSettings y sus dependencias, verifica AMD64 PE32+ y publica un solo artefacto: `PredatorSettings-v0.5.20-x64` con PredatorSettings.exe. Las demás bibliotecas y el diagnóstico se conservan en el código fuente. No instala nada ni realiza pruebas de hardware en CI.
 
 Compilación local equivalente (Visual Studio 2022, CMake):
 

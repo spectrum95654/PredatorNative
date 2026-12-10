@@ -1,3 +1,37 @@
+PredatorNative v0.5.20 — Release Linux: 12/12 portable suites passed. Windows build fix: winioctl.h included before poclass.h. MSVC compilation and hardware remain unverified; portable tests do not compile battery.cpp.
+
+Internal ctest changing into directory: /tmp/p520build
+Test project /tmp/p520build
+      Start  1: protocols
+ 1/12 Test  #1: protocols ........................   Passed    0.00 sec
+      Start  2: lighting
+ 2/12 Test  #2: lighting .........................   Passed    0.00 sec
+      Start  3: config
+ 3/12 Test  #3: config ...........................   Passed    0.00 sec
+      Start  4: power_osd
+ 4/12 Test  #4: power_osd ........................   Passed    0.00 sec
+      Start  5: reference
+ 5/12 Test  #5: reference ........................   Passed    0.00 sec
+      Start  6: buttons
+ 6/12 Test  #6: buttons ..........................   Passed    0.00 sec
+      Start  7: modular
+ 7/12 Test  #7: modular ..........................   Passed    0.00 sec
+      Start  8: recovered
+ 8/12 Test  #8: recovered ........................   Passed    0.00 sec
+      Start  9: consolidation
+ 9/12 Test  #9: consolidation ....................   Passed    0.00 sec
+      Start 10: lean_reference
+10/12 Test #10: lean_reference ...................   Passed    0.00 sec
+      Start 11: rgb_app
+11/12 Test #11: rgb_app ..........................   Passed    0.01 sec
+      Start 12: settings_app
+12/12 Test #12: settings_app .....................   Passed    0.00 sec
+
+100% tests passed, 0 tests failed out of 12
+
+Total Test time (real) =   0.03 sec
+
+Previous version results:
 PredatorNative v0.5.19 — Release Linux: 12/12 portable suites passed. RGB brightness: all three targets, 0/41/100, OperatingMode metadata, previous INI fallback, invalid values, unchanged save and zero wire brightness. Windows/MSVC and hardware not tested.
 
 Internal ctest changing into directory: /tmp/p519build

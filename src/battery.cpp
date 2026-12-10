@@ -3,6 +3,7 @@
 #include "predator/wmi.hpp"
 #include <stdexcept>
 #include <setupapi.h>
+#include <winioctl.h>
 #include <poclass.h>
 #include <vector>
 namespace predator {BatteryLimit read_battery_limit(){OperationLock l;require_supported_machine();Wmi w(L"ROOT\\WMI");return w.battery_limit();}

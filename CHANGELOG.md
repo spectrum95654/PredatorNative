@@ -1,3 +1,7 @@
+# v0.5.20 — Corrección de compilación MSVC
+
+- Incluye winioctl.h antes de poclass.h en src/battery.cpp para las macros IOCTL de batería con WIN32_LEAN_AND_MEAN. Sin cambios funcionales ni visuales.
+
 # v0.5.19 — Cabecera compacta y persistencia de brillo RGB
 
 - Cabecera Segoe UI seminegrita de 13 px lógicos (antes 16).
