@@ -1,3 +1,15 @@
+# v0.5.58
+
+- Sistema: el selector temporal A0/A4 después de POST se aplica a los controles de brillo de teclado, botón de perfiles y logotipo.
+- Para los tres dispositivos se utiliza el mismo comando A0 de brillo del EC ya validado en teclado; no se introducen IDs ni subcomandos hipotéticos. Los ajustes de botón/tapa pueden cambiar el teclado y no confirman control independiente.
+- Solo brillo: A0 sin A4 al activar el selector. Efecto/color/velocidad/dirección: A4 con la configuración del dispositivo, seguido de A0. Las pruebas A0 de solo brillo de botón/tapa no se guardan como preferencias verificadas; la ruta de teclado conserva la política previa.
+- Alternar el selector no escribe HID, invalida la deduplicación de los tres dispositivos y no cambia preferencias persistentes. Sin cambios en OpMode, restauración, apagado general, tareas, polling ni requisitos de seguridad. Validación física y MSVC pendientes.
+
+# v0.5.57
+
+- Sistema: selector experimental A0/A4 inmediatamente después de Animación de arranque (POST), antes de Batería. Posición fija dentro del panel, independiente de las secciones desplegables. Sin cambios en la lógica HID, RGB ni preferencias.
+- Pruebas de geometría actualizadas.
+
 # v0.5.56
 
 - Sistema: selector temporal de brillo A0/A4, apagado por defecto, solo durante la sesión de la GUI. Cambiarlo no escribe HID ni altera el INI.

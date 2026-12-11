@@ -22,7 +22,8 @@ struct BatteryRefresh {
 namespace layout {
 inline constexpr int width=520, panel_top=131, margin=14, rgb_actions_y=130,rgb_actions_height=30,rgb_actions_extra=40;
 inline constexpr int mux_y=4, usb_y=64, combo_offset=21, combo_closed_height=32;
-inline constexpr int battery_limit_y=132,overdrive_y=167,timer_y=202,post_y=237,battery_header_y=274,battery_header_height=30;
+inline constexpr int battery_limit_y=132,overdrive_y=167,timer_y=202,post_y=237,experimental_rgb_y=274,experimental_rgb_height=40,
+ battery_header_y=experimental_rgb_y+experimental_rgb_height+10,battery_header_height=30;
 inline constexpr int telemetry_top=battery_header_y+44, telemetry_step=22, telemetry_height=20,telemetry_count=14;
 inline constexpr unsigned calibration_index=13;
 inline constexpr int collapsed_panel_height=battery_header_y+battery_header_height+margin;
@@ -37,8 +38,7 @@ constexpr int cpu_body_end(bool open) noexcept {return open?cpu_apply_y+cpu_appl
 inline constexpr int prefs_header_height=30,prefs_button_height=30,prefs_button_step=36;
 constexpr int prefs_top(bool expanded,bool open) noexcept {return cpu_header_top(expanded)+cpu_body_end(open)+section_gap;}
 constexpr int prefs_body_end(bool open) noexcept {return prefs_header_height+(open?section_gap+2*prefs_button_step+prefs_button_height:0);}
-constexpr int experimental_rgb_top(bool expanded,bool open,bool prefs=false) noexcept {return prefs_top(expanded,open)+prefs_body_end(prefs)+section_gap;}
-constexpr int info_top(bool expanded,bool open,bool prefs=false) noexcept {return experimental_rgb_top(expanded,open,prefs)+40+section_gap;}
+constexpr int info_top(bool expanded,bool open,bool prefs=false) noexcept {return prefs_top(expanded,open)+prefs_body_end(prefs)+section_gap;}
 constexpr int system_panel_height(bool expanded,bool open,bool prefs=false) noexcept {return info_top(expanded,open,prefs)+info_height+margin;}
 constexpr int cpu_extra_height(bool open,bool prefs=false) noexcept {return system_panel_height(false,open,prefs)-panel_height(false);}
 // All RGB coordinates below are absolute logical client coordinates. The same

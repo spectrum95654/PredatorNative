@@ -243,7 +243,7 @@ void populate_mode(int page,const rgb::Mode& m){UiUpdate update;auto& r=row_for_
 void populate(const rgb::Preferences& p){ui.draft=p;for(int page=0;page<3;++page){auto t=target_for_page(page);populate_mode(page,rgb::remembered(p,t,p.devices[page].active.value_or(LedEffect::Direct)));}}
 rgb::Mode collect_ui(int page){const auto& r=row_for_page(page);auto t=target_for_page(page);rgb::Mode m;m.effect=r.mode;m.brightness=static_cast<unsigned>(slider_pos(r.brightness));m.speed=rgb::has_speed(m.effect)?static_cast<unsigned>(slider_pos(r.speed)):0u;m.direction=rgb::has_direction(m.effect)?static_cast<unsigned>(selected(r.direction)):0u;for(unsigned i=0;i<rgb::color_count(t,m.effect);++i)m.colors[i]=ui.committed_colors[page==0?i:page+3];(void)rgb::reports(t,m);return m;}
 void switch_mode(int page){auto& r=row_for_page(page);int next=selected(r.effect);if(next<0||next>=static_cast<int>(page==0?effects.size():4u))throw std::invalid_argument("Invalid effect selection");if(effects[next]==r.mode)return;auto t=target_for_page(page);rgb::remember(ui.draft,t,collect_ui(page),false);populate_mode(page,rgb::remembered(ui.draft,t,effects[next]));}
-void rgb_title(HWND h){SetWindowTextW(h,ui.failed_rgb?L"PredatorSense Native — RGB sin guardar":L"PredatorSense Native");}
+void rgb_title(HWND h){SetWindowTextW(h,ui.failed_rgb?L"PredatorSense Native — RGB sin guardar":(ui.experimental_a0?L"PredatorSense Native — prueba A0 (EC)":L"PredatorSense Native"));}
 void timer_display();
 void arm_rgb(HWND h){
  KillTimer(h,RGB_DEBOUNCE);
@@ -262,7 +262,7 @@ void flush_rgb(HWND h,bool force=false){
  std::array<std::optional<rgb::Mode>,3> desired;
  unsigned submitted=0;
  for(int page=0;page<3;++page){const unsigned bit=1u<<page;if(!(pending&bit))continue;
-  try{auto p=collect_ui(page);if(!(experimental&&page==0)&&(ui.applied_rgb&bit)&&!(ui.failed_rgb&bit)&&rgb::same_target(ui.saved,target_for_page(page),p))continue;desired[page]=std::move(p);submitted|=bit;}
+  try{auto p=collect_ui(page);if(!experimental&&(ui.applied_rgb&bit)&&!(ui.failed_rgb&bit)&&rgb::same_target(ui.saved,target_for_page(page),p))continue;desired[page]=std::move(p);submitted|=bit;}
   catch(...){ui.failed_rgb|=bit;}
  }
  if(!submitted){rgb_title(h);return;}
@@ -280,7 +280,7 @@ void flush_rgb(HWND h,bool force=false){
     if(route.a0&&!route.a4){
      const auto& active=result.saved.devices[page].active;
      next=result.saved;
-     if(active&&*active==desired[page]->effect){auto previous=rgb::remembered(result.saved,target_for_page(page),*active);previous.brightness=desired[page]->brightness;rgb::remember(next,target_for_page(page),previous,true);}
+     if(rgb::remember_a0_only(target_for_page(page))&&active&&*active==desired[page]->effect){auto previous=rgb::remembered(result.saved,target_for_page(page),*active);previous.brightness=desired[page]->brightness;rgb::remember(next,target_for_page(page),previous,true);}
     }
     if(route.a4)set_lights(rgb::reports(target_for_page(page),*desired[page]));
     if(route.a0)set_keyboard_brightness(desired[page]->brightness);
@@ -587,8 +587,8 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{switch(msg){
   if(id==RGB_POWER&&code==BN_CLICKED){toggle_rgb_power(h);return 0;}
   if(id==settings_panel::experimental_rgb_id&&code==BN_CLICKED&&ui.hardware_page&&source==GetDlgItem(settings_panel::window(),id)&&IsWindowEnabled(source)){
    if(ui.busy()||ui.edits.pending())return 0;
-   ui.experimental_a0=!ui.experimental_a0;ui.applied_rgb&=~1u;
-   SetWindowTextW(source,ui.experimental_a0?L"Brillo A0 experimental activado":L"Brillo A0 experimental desactivado");InvalidateRect(source,nullptr,TRUE);return 0;
+   ui.experimental_a0=!ui.experimental_a0;ui.applied_rgb=0;
+   SetWindowTextW(source,ui.experimental_a0?L"Brillo A0 experimental activado":L"Brillo A0 experimental desactivado");InvalidateRect(source,nullptr,TRUE);rgb_title(h);return 0;
   }
   if(id>=settings_panel::prefs_first_id&&id<settings_panel::prefs_first_id+3&&code==BN_CLICKED){general_preferences(h,id-settings_panel::prefs_first_id+1);return 0;}
   if(ui.hotkeys.command(id,code))return 0;

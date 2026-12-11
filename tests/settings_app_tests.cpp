@@ -119,13 +119,19 @@ int main(){
  check(layout::rgb_actions_y+layout::rgb_actions_height<169);
  check(169+34<direct.effect_label);
  check(layout::prefs_top(false,false)>layout::cpu_header_top(false)+layout::cpu_header_height);
- check(layout::experimental_rgb_top(false,false,true)==layout::prefs_top(false,false)+layout::prefs_body_end(true)+layout::section_gap);
- check(layout::info_top(false,false,true)==layout::experimental_rgb_top(false,false,true)+40+layout::section_gap);
+ check(layout::experimental_rgb_y==layout::post_y+37);
+ check(layout::battery_header_y==layout::experimental_rgb_y+layout::experimental_rgb_height+10);
+ for(bool battery:{false,true})for(bool cpu:{false,true})for(bool prefs:{false,true}){
+  check(layout::cpu_header_top(battery)>=layout::battery_header_y+layout::battery_header_height);
+  check(layout::info_top(battery,cpu,prefs)==layout::prefs_top(battery,cpu)+layout::prefs_body_end(prefs)+layout::section_gap);
+  check(layout::system_panel_height(battery,cpu,prefs)==layout::panel_height(battery)+layout::cpu_extra_height(cpu,prefs));
+ }
+ check(layout::system_panel_height(false,false,false)==488);
  check(layout::system_panel_height(false,false,true)-layout::system_panel_height(false,false,false)==112);
  check(direct.divider>direct.brightness+28&&direct.color>direct.picker+32);
  check(wave.direction>wave.brightness+28);
- check(layout::system_height(false)==449);
- check(layout::system_height(true)==827);
+ check(layout::system_height(false)==499);
+ check(layout::system_height(true)==877);
  check(layout::viewport_height(805,600)==600);
  check(layout::viewport_height(400,600)==400);
  check(layout::scroll_limit(674,469)==205);
@@ -136,7 +142,7 @@ int main(){
  check(layout::battery_limit_y+30<=layout::overdrive_y);
  check(layout::overdrive_y+30<=layout::timer_y);
  check(layout::timer_y+30<=layout::post_y);
- check(layout::post_y+30<=layout::battery_header_y);
+ check(layout::post_y+30<=layout::experimental_rgb_y);
  check(layout::battery_header_y+layout::battery_header_height<layout::telemetry_top);
  check(layout::panel_height(true)>=layout::telemetry_top+(layout::telemetry_count-1)*layout::telemetry_step+layout::telemetry_height);
 
