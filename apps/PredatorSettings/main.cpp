@@ -77,6 +77,19 @@ void apply_lights(const rgb::Preferences& p){
  auto batch=rgb::active_reports(adjusted);if(p.muted)batch.erase(std::remove_if(batch.begin(),batch.end(),[](const auto& l){return l.target==LedTarget::Keyboard;}),batch.end());if(batch.empty()&&!keyboard)return;ComSession com;if(!batch.empty())set_lights(batch);if(keyboard)set_keyboard_brightness(*keyboard,nullptr,true);
 }
 int restore(){try{OperationLock lock;apply_lights(preferences_store::load().lighting);return 0;}catch(...){return 2;}}
+// Transient resume process; never touches the keyboard or Fn brightness.
+int restore_aux(){try{
+ Handle gate{CreateMutexW(nullptr,FALSE,L"Local\\PredatorNative.ResumeAux.PHN16-73")};const auto existed=GetLastError();if(!gate.h)return 2;if(existed==ERROR_ALREADY_EXISTS)return 0;
+ ComSession com;unsigned pending=6;
+ for(unsigned attempt=0;attempt<2&&pending;++attempt){
+  try{OperationLock lock;auto batch=rgb::resume_aux_reports(preferences_store::load().lighting);unsigned failed=0;
+   for(const auto& l:batch){const unsigned bit=1u<<rgb::target_index(l.target);if(!(pending&bit))continue;try{set_lights({l});}catch(...){failed|=bit;}}
+   pending=failed;
+  }catch(...){}
+  if(pending&&attempt==0)Sleep(2000);
+ }
+ return pending?2:0;
+}catch(...){return 2;}}
 int px(int n){return MulDiv(n,ui.dpi,96);}
 constexpr int credits_padding=10,credits_row=18,credits_rule_gap=6,credits_radius=8;
 constexpr COLORREF credits_bg=RGB(250,250,250);
@@ -286,6 +299,8 @@ void flush_rgb(HWND h,bool force=false){
     if(route.a4){auto effect=*desired[page];if(page==0&&effect.brightness==0)effect.brightness=100;set_lights(rgb::reports(target_for_page(page),effect));}
     if(route.a0)set_keyboard_brightness(desired[page]->brightness,nullptr,route.a4);
     result.saved=std::move(next);
+    // Persist aux settings even if the GUI remains open during suspension.
+    if(page!=0)preferences_store::save_lighting(result.saved);
     result.succeeded|=bit;
    }catch(...){result.failed|=bit;}
   }
@@ -303,7 +318,7 @@ void start_rgb_batch(HWND h,rgb::Preferences next,std::optional<hotkeys_model::P
  auto previous=ui.saved;ui.work=Ui::Work::RGBBatch;if(hotkeys)for(auto c:ui.modules)EnableWindow(c,FALSE);sync_rgb_actions();timer_display();settings_panel::set_available(false);
  try{ui.worker=std::thread([previous=std::move(previous),next=std::move(next),batch=std::move(batch),hotkeys]() mutable {
   Ui::WorkResult r;r.saved=previous;
-  try{OperationLock lock;try{if(!batch.empty())apply_lights(next);if(hotkeys){preferences_store::save_all({next,*hotkeys});r.all_saved=true;}r.saved=std::move(next);r.batch_ok=true;}catch(...){try{auto old=rgb::active_reports(previous);if(!batch.empty()&&!old.empty())apply_lights(previous);}catch(...){}}}catch(...){}
+  try{OperationLock lock;try{if(!batch.empty())apply_lights(next);if(hotkeys){preferences_store::save_all({next,*hotkeys});r.all_saved=true;}else preferences_store::save_lighting(next);r.saved=std::move(next);r.batch_ok=true;}catch(...){try{auto old=rgb::active_reports(previous);if(!batch.empty()&&!old.empty())apply_lights(previous);}catch(...){}}}catch(...){}
   ui.result=std::move(r);
  });}catch(...){ui.work=Ui::Work::Idle;for(auto c:ui.modules)EnableWindow(c,TRUE);sync_rgb_actions();timer_display();settings_panel::set_available(true);throw;}
 }
@@ -677,4 +692,4 @@ int gui(HINSTANCE inst){Handle gate{CreateMutexW(nullptr,FALSE,L"Local\\Predator
 }
 // Temporary, on-demand EC readback; no RGB or timer writes.
 int keyboard_info(){try{auto state=predator::read_keyboard();auto msg=L"Brillo EC: "+std::to_wstring(state.brightness)+L" %\nTemporizador: "+std::to_wstring(state.timeout)+L" s\nEstado: "+std::to_wstring(state.state);MessageBoxW(nullptr,msg.c_str(),L"PredatorSense Native — diagnóstico de teclado",MB_OK|MB_ICONINFORMATION);return 0;}catch(...){MessageBoxW(nullptr,L"No se pudo leer el teclado.",L"PredatorSense Native",MB_OK|MB_ICONWARNING);return 2;}}
-int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,LPWSTR,int){try{int argc=0;auto args=CommandLineToArgvW(GetCommandLineW(),&argc);if(!args)return 2;std::wstring mode=argc==2?args[1]:L"";bool valid=argc==1||(argc==2&&(mode==L"--restore"||mode==L"--hotkeys"||mode==L"--stop-hotkeys"||mode==L"--keyboard-info"));LocalFree(args);if(!valid)return 2;SetProcessDPIAware();if(mode==L"--hotkeys")return hotkeys_host::run(inst);if(mode==L"--stop-hotkeys")return hotkeys_host::stop()?0:2;if(mode==L"--keyboard-info")return keyboard_info();ui.file=preferences_store::path();if(mode==L"--restore")return restore();INITCOMMONCONTROLSEX icc{sizeof(icc),ICC_STANDARD_CLASSES|ICC_BAR_CLASSES|ICC_TAB_CLASSES|ICC_UPDOWN_CLASS};InitCommonControlsEx(&icc);return gui(inst);}catch(...){return 2;}}
+int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,LPWSTR,int){try{int argc=0;auto args=CommandLineToArgvW(GetCommandLineW(),&argc);if(!args)return 2;std::wstring mode=argc==2?args[1]:L"";bool valid=argc==1||(argc==2&&(mode==L"--restore"||mode==L"--restore-aux"||mode==L"--hotkeys"||mode==L"--stop-hotkeys"||mode==L"--keyboard-info"));LocalFree(args);if(!valid)return 2;SetProcessDPIAware();if(mode==L"--hotkeys")return hotkeys_host::run(inst);if(mode==L"--stop-hotkeys")return hotkeys_host::stop()?0:2;if(mode==L"--keyboard-info")return keyboard_info();ui.file=preferences_store::path();if(mode==L"--restore")return restore();if(mode==L"--restore-aux")return restore_aux();INITCOMMONCONTROLSEX icc{sizeof(icc),ICC_STANDARD_CLASSES|ICC_BAR_CLASSES|ICC_TAB_CLASSES|ICC_UPDOWN_CLASS};InitCommonControlsEx(&icc);return gui(inst);}catch(...){return 2;}}

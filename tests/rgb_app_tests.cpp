@@ -65,6 +65,10 @@ int main(){
  // General off must preserve all active/inactive modes, with only three black static reports.
  check(complete(p));check(!complete(Preferences{}));auto muted=p;muted.muted=true;
  auto off=active_reports(muted);check(off.size()==3);for(size_t i=0;i<off.size();++i){const auto& r=off[i];check(r.target==target_at(i)&&r.brightness==0&&r.effect==LedEffect::Static&&same_color(r.color,{0,0,0}));}
+ // Resume restores only configured aux devices, including muted/off state.
+ auto aux=resume_aux_reports(p);check(aux.size()==2);check(led_effect(aux[0])==led_effect(reports(LedTarget::Button,button).front()));check(led_effect(aux[1])==led_effect(reports(LedTarget::Lid,lid).front()));
+ auto aux_off=resume_aux_reports(muted);check(aux_off.size()==2);for(auto l:aux_off)check(l.target!=LedTarget::Keyboard&&l.brightness==0&&same_color(l.color,{0,0,0}));
+ Preferences partial;remember(partial,LedTarget::Keyboard,direct,true);check(resume_aux_reports(partial).empty());remember(partial,LedTarget::Lid,lid,true);auto one=resume_aux_reports(partial);check(one.size()==1&&one[0].target==LedTarget::Lid);check(resume_aux_reports(Preferences{}).empty());
  auto mute_text=encode(muted);check(mute_text.find("muted=1\n")!=std::string::npos);auto reloaded=decode(mute_text);check(reloaded.muted);reloaded.muted=false;check(encode(reloaded)==encoded);
  check(!decode(encoded).muted);check(!decode(encoded+"muted=0\n").muted);
  reject([&]{decode("rgb_version=2\nmuted=1\n");});reject([&]{decode(mute_text+"muted=0\n");});reject([&]{decode(encoded+"muted=2\n");});

@@ -1,3 +1,8 @@
+# v0.5.66
+
+- Reanudación: Hotkeys agenda una única recuperación de botón y tapa por A4 (3 s), mediante `--restore-aux`; no escribe teclado, Fn, perfil ni ventiladores. Se respeta apagado global, configuración ausente y guardas CA/50 %. En alimentación no apta espera un evento de alimentación; reintento temporal único para destinos fallidos.
+- Preferencias RGB de botón/tapa y apagado general se guardan tras aplicación correcta, incluso con la GUI abierta; sin cambios de formato. Pruebas portables de selección de destinos y apagado. Validación MSVC y física pendiente.
+
 # v0.5.65
 
 - Corrección de compilación MSVC C2120 en `apps/PredatorSettings/main.cpp`: se elimina un `void` residual antes de `scroll_system`. Sin cambios funcionales respecto a v0.5.64.
