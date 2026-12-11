@@ -4,8 +4,8 @@
 #include <optional>
 #include <stdexcept>
 namespace predator::settings {
-enum class Field : unsigned { Mux, Battery, Usb, Overdrive, PostAnimation };
-constexpr unsigned count=5;
+enum class Field : unsigned { Mux, Battery, Usb, Overdrive, PostAnimation, WindowsLock };
+constexpr unsigned count=6;
 inline constexpr unsigned cooling_interval_ms() noexcept {return 1000u;}
 // UI-thread-only coalescing: one refresh after any burst, only when visible and idle.
 struct BatteryRefresh {
@@ -24,7 +24,7 @@ inline constexpr int width=520, header_extra=16, panel_top=131+header_extra, mar
 inline constexpr int navigation_top=73,navigation_height=66;
 inline constexpr int mux_y=4, usb_y=64, combo_offset=21, combo_closed_height=32;
 inline constexpr int battery_limit_y=132,overdrive_y=167,timer_y=202,post_y=237,
- battery_header_y=post_y+37,battery_header_height=30;
+ windows_lock_y=post_y+35,battery_header_y=windows_lock_y+37,battery_header_height=30;
 inline constexpr int telemetry_top=battery_header_y+44, telemetry_step=22, telemetry_height=20,telemetry_count=14;
 inline constexpr unsigned calibration_index=13;
 inline constexpr int collapsed_panel_height=battery_header_y+battery_header_height+margin;
@@ -72,7 +72,7 @@ constexpr int clamp_scroll(int pos,int content,int viewport) noexcept {return po
 }
 
 constexpr bool valid(Field f,int i) noexcept {
- switch(f){case Field::Mux:return i>=0&&i<3;case Field::Battery:case Field::Overdrive:case Field::PostAnimation:return i>=0&&i<2;case Field::Usb:return i>=0&&i<4;}return false;
+ switch(f){case Field::Mux:return i>=0&&i<3;case Field::Battery:case Field::Overdrive:case Field::PostAnimation:case Field::WindowsLock:return i>=0&&i<2;case Field::Usb:return i>=0&&i<4;}return false;
 }
 inline MuxMode mux_mode(int i){if(!valid(Field::Mux,i))throw std::invalid_argument("MUX selection");return static_cast<MuxMode>(i+1);}
 inline int mux_index(MuxMode m){const int i=static_cast<int>(m)-1;if(!valid(Field::Mux,i))throw std::runtime_error("Unknown MUX state");return i;}

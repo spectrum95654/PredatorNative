@@ -94,6 +94,7 @@ inline void module_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg,
  }else if(index==3){ // speedometer: explicit upper arc, not GDI's ambiguous Arc direction
   c.curve(4,19,{{-1,13},{4,4},{12,4},{20,4},{25,13},{20,19}});
   c.line(12,15,17,10);c.circle(12,15,1);c.line(6,12,8,12);c.line(12,7,12,9);c.line(16,19,8,19);
+ }else if(index==4){c.curve(9,15,{{9,10},{9,3},{12,3},{15,3},{15,10},{15,15}});c.curve(15,15,{{20,19},{15,23},{12,23},{9,23},{4,19},{9,15}});c.line(12,8,12,18);c.circle(12,19,1);
  }else { // symmetric six-tooth gear and open centre
   c.path({{10,2},{14,2},{15,5},{17,6},{20,5},{22,9},{20,12},{22,15},{20,19},{17,18},{15,19},{14,22},{10,22},{9,19},{7,18},{4,19},{2,15},{4,12},{2,9},{4,5},{7,6},{9,5},{10,2}});c.circle(12,12,4);
  }

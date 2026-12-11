@@ -72,7 +72,7 @@ public:
     const auto power=hotkeys_model::power_card_text(observed->current,observed->hid_ac,observed->windows_ac);
     RECT info{r.left+px(166),r.top+px(19),r.right-px(10),r.top+px(37)};
     constexpr UINT flags=DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS;
-    dark_ui::label(dc,current,power.source,info,flags,dark_ui::muted);
+    auto source=std::wstring(power.source);if(observed->battery<=100)source+=L" · "+std::to_wstring(observed->battery)+L" %";dark_ui::label(dc,current,source.c_str(),info,flags,dark_ui::muted);
     info.top=r.top+px(39);info.bottom=r.top+px(57);dark_ui::label(dc,current,power.reference.cpu[0]?power.reference.cpu.data():L"CPU: PL1/PL2 sin medir",info,flags,dark_ui::fg);
     info.top=r.top+px(59);info.bottom=r.top+px(77);dark_ui::label(dc,current,power.reference.gpu[0]?power.reference.gpu.data():L"GPU: límite sin medir",info,flags,dark_ui::fg);
    }else dark_ui::label(dc,current,L"—",r,DT_CENTER|DT_VCENTER|DT_SINGLELINE,dark_ui::muted);

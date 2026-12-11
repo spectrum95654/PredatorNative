@@ -1,5 +1,17 @@
 # Historial de cambios
 
+## v0.5.72
+
+- 66: inicio de GUI en Perfiles.
+- 67: revisión de geometría de candados de Mayúsculas y Numérico, grosor común de iconos OSD; Equilibrado conservado.
+- 68: se elimina la opción y operación de escritorio del instalador; no se eliminan accesos directos existentes.
+- 69: una sola instancia de GUI, solicitud repetida cierra la ventana; no se inicia el residente desde la GUI. Se conserva el arranque por tarea e IPC existentes.
+- 70: temperatura del sistema (`GetGamingSysInfo(0x0301)`) en Refrigeración; integrada en el ciclo de muestreo rotatorio existente.
+- 71: bloqueo de la tecla Windows mediante WMI; estado compartido con Overdrive, decodificación separada y relectura al entrar en Sistema.
+- 72: batería y alimentación con el resultado ya obtenido por Perfiles, sin A0 02/06 adicionales ni cambios de restricciones.
+- 73 (parcial): editor GDI con ocho perfiles, nombres, curvas CPU/GPU e intervalo de 1–10 min por perfil, sección `[Thermal]` en el INI. Interbloqueo de navegación, adquisición y escrituras de Refrigeración mediante exclusividad IPC. Activación física deshabilitada: los comandos manuales conocidos no prueban regulación automática simultánea ni restauración segura ante fallo o suspensión. No se crea instancia térmica, ni se inicia muestreo o escritura desde el editor.
+- Pruebas portables: 12/12; MSVC y hardware requieren comprobación.
+
 ## v0.5.71
 
 - Margen de anclaje de 12 unidades lógicas y botón de cierre integrado de 36 × 30.

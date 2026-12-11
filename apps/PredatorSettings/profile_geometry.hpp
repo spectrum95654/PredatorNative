@@ -28,9 +28,9 @@ template<class Canvas> void osd(Canvas& c, int state) {
  if(state>=0 && state<5){profile(c,4-state);return;}
  if(state>=5 && state<=8){
   const bool locked=state==5||state==7;
-  c.rounded(9,20,39,43,5);
-  if(locked) c.curve(15,20,{{15,14},{15,5},{24,5},{33,5},{33,14},{33,20}});
-  else {c.curve(15,20,{{15,12},{15,5},{24,5},{33,5},{33,10},{33,12}}); c.line(33,12,33,14);}
+  c.rounded(9,22,39,43,5);
+  if(locked) c.curve(15,22,{{15,14},{15,8},{24,8},{33,8},{33,14},{33,22}});
+  else c.curve(15,22,{{15,14},{15,8},{24,8},{33,8},{33,13},{33,15}});
   if(state==5){c.path({{17,37},{24,25},{31,37}}); c.line(20,33,28,33);}
   else if(state==6){c.curve(29,30,{{26,26},{18,27},{18,33},{18,39},{25,40},{29,35}});c.line(29,27,29,39);}
   else {c.path({{20,28},{24,25},{24,37}});c.line(19,37,29,37);}

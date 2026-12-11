@@ -106,7 +106,6 @@ void save(hotkeys_model::Preferences p){preferences_store::save_hotkeys(p);reloa
 
 bool running() noexcept{return FindWindowW(receiver_class,nullptr)!=nullptr;}
 void notify_profile(predator::Profile p) noexcept{if(auto h=FindWindowW(receiver_class,nullptr))PostMessageW(h,show_profile_message,static_cast<WPARAM>(p),0);}
-bool start() noexcept{try{Handle gate{OpenMutexW(SYNCHRONIZE,FALSE,gate_name)};if(gate.h)return true;return launch(L"--hotkeys");}catch(...){return false;}}
 bool stop() noexcept{Handle signal{OpenEventW(EVENT_MODIFY_STATE,FALSE,stop_name)};if(!signal.h||!SetEvent(signal.h))return false;if(auto h=FindWindowW(receiver_class,nullptr))PostMessageW(h,WM_CANCELMODE,0,0);return true;}
 void open_settings() noexcept{try{if(auto h=FindWindowW(predator_ipc::gui_window,nullptr)){PostMessageW(h,WM_CLOSE,0,0);return;}launch(L"");}catch(...){}}
 int run(HINSTANCE instance){Handle stop_event{CreateEventW(nullptr,TRUE,FALSE,stop_name)};if(!stop_event.h)return 2;Handle gate{CreateMutexW(nullptr,FALSE,gate_name)};auto last=GetLastError();if(!gate.h)return 2;if(last==ERROR_ALREADY_EXISTS)return 0;ResetEvent(stop_event.h);

@@ -97,3 +97,11 @@ Condiciones históricas: CA=0, perfil confirmado, muestras a +5 s y final.
 | Equilibrado | 130/80 | 160/160 | No verificada |
 
 En esa secuencia Eco con CA también mostró 55 W de PL1 dinámico, frente a 45 W en V3/V4. Se conserva la referencia CA de V3/V4, no un límite fijo garantizado. No hay referencia verificada de potencia para USB-C PD.
+
+## Validaciones adicionales del PHN16-73 (2026-12-11)
+
+- `GetGamingProfile(0)` devuelve UInt64; `SetGamingProfile` usa UInt64 y devuelve `gmOutput` UInt32, cero en éxito. Windows habilitada: byte 3=1; bloqueada: byte 3=0. Escritura de bloqueo `0x00000002`, desbloqueo `0x01000002`. La captura mostró `0x0001000001000000` → `0x0001000000000000` → valor inicial, sin variar byte 6 de Overdrive. No se ha comprobado persistencia de este ajuste ni sincronización física Fn+Windows con una nueva lectura.
+- `GetGamingSysInfo(0x0301)` reportó temperatura del sistema (38 °C en la captura). No se incorporan detección de máscara ni otros sensores.
+- HID A0 protocolo 0.6: selectores de consulta 02, 03, 05, 06, 07. Con cargador principal de 330 W: 1, 1, 5, 0, 0; batería: 0, 0, 5, 1, 0; USB-C de 100 W: 0, 4, 5, 1, 0; USB-C de 65 W: 0, 0, 5, 1, 0. Windows detectó CA solo con el cargador principal y USB-C de 100 W. El valor 02 no es potencia medida ni prueba de carga efectiva. 06 indica restricción (usuario confirma Eco/Equilibrado); no reemplaza las guardas de batería. No se incorporan 02/06 a producción, para minimizar accesos y posibles chasquidos.
+- Fn Lock `GetGamingMiscSetting(0x000F)` devolvió `0x01` en las tres lecturas; no se realizaron escrituras. Compatibilidad no demostrada.
+- Control térmico manual: las operaciones conocidas cambian el modo de ventiladores; no prueban un refuerzo que mantenga la regulación autónoma del EC. Activación de curvas bloqueada hasta validar la seguridad.

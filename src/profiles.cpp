@@ -31,6 +31,6 @@ void set_profile(Profile p){
  if(read(h)==p)return;const auto again=source(h);
  if(!same_source(initial,again)||!profile_write_allowed(p,again.raw,again.ac,again.battery))throw std::runtime_error("Power state changed");write_and_verify(h,p);
 }
-ProfileStatus profile_status(){OperationLock lock;HidCollection h;const auto power=source(h);auto current=read(h);unsigned mask=0;for(unsigned i=0;i<5;++i){auto p=static_cast<Profile>(i);if(profile_write_allowed(p,power.raw,power.ac,power.battery))mask|=profile_bit(p);}return {current,mask,power.raw,power.ac};}
+ProfileStatus profile_status(){OperationLock lock;HidCollection h;const auto power=source(h);auto current=read(h);unsigned mask=0;for(unsigned i=0;i<5;++i){auto p=static_cast<Profile>(i);if(profile_write_allowed(p,power.raw,power.ac,power.battery))mask|=profile_bit(p);}return {current,mask,power.raw,power.ac,power.battery};}
 std::optional<ProfileTransition> cycle_profile(unsigned mask){return cycle(mask);}
 }

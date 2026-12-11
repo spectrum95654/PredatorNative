@@ -7,7 +7,7 @@ std::optional<uint16_t> read_sensor(SensorChannel channel,const std::atomic<bool
  if(!sensor_read_allowed(active))return {};OperationLock lock;if(!sensor_read_allowed(active))return {};
  Wmi w(L"ROOT\\WMI");
  uint32_t selector=0;bool temperature=false;
- switch(channel){case SensorChannel::CpuTemperature:selector=0x0101;temperature=true;break;case SensorChannel::CpuRpm:selector=0x0201;break;case SensorChannel::GpuTemperature:selector=0x0a01;temperature=true;break;case SensorChannel::GpuRpm:selector=0x0601;break;default:return {};}
+ switch(channel){case SensorChannel::CpuTemperature:selector=0x0101;temperature=true;break;case SensorChannel::CpuRpm:selector=0x0201;break;case SensorChannel::GpuTemperature:selector=0x0a01;temperature=true;break;case SensorChannel::GpuRpm:selector=0x0601;break;case SensorChannel::SystemTemperature:selector=0x0301;temperature=true;break;default:return {};}
  if(!sensor_read_allowed(active))return {};
  return sensor_value(w.acer_call(L"AcerGamingFunction",L"GetGamingSysInfo",selector),temperature);
 }

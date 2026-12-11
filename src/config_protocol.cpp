@@ -8,7 +8,10 @@ MuxMode decode_mux(uint64_t r){if(r!=0x100&&r!=0x200&&r!=0x300)throw std::runtim
 uint64_t post_animation_command(bool enabled){return enabled?0x0106u:0x0006u;}
 bool decode_post_animation(uint64_t r){if(r!=0&&r!=0x100)throw std::runtime_error("Unexpected POST animation response");return r==0x100;}
 uint64_t overdrive_command(bool enabled){return (uint64_t(enabled)<<48)|0x10;}
-bool decode_overdrive(uint64_t r){if(r!=0x0001000001000000ULL&&r!=0x0000000001000000ULL)throw std::runtime_error("Unexpected LCD profile response");return (r>>48)==1;}
+namespace { void validate_profile_field(uint64_t r,unsigned shift){constexpr uint64_t known=(0xffULL<<24)|(0xffULL<<48);if((r&~known)!=0||((r>>shift)&255)>1)throw std::runtime_error("Unexpected gaming profile response");} }
+bool decode_overdrive(uint64_t r){validate_profile_field(r,48);return ((r>>48)&255)==1;}
+uint64_t windows_lock_command(bool blocked){return blocked?0x00000002ULL:0x01000002ULL;}
+bool decode_windows_lock(uint64_t r){validate_profile_field(r,24);return ((r>>24)&255)==0;}
 static bool valid_cutoff(unsigned n){return n==10||n==20||n==30;}
 uint64_t usb_command(UsbCharge s){if(!valid_cutoff(s.cutoff))throw std::invalid_argument("USB cutoff: 10, 20, 30");return ((s.enabled?s.cutoff:30u)<<16)|((s.enabled?0x0f:0x1f)<<8)|4;}
 UsbCharge decode_usb(uint64_t r){auto state=(r>>8)&255;auto cutoff=static_cast<unsigned>((r>>16)&255);if((r&255)||(r>>24)||!valid_cutoff(cutoff)||(state!=0x0f&&state!=0x1f))throw std::runtime_error("Unexpected USB response");return {state==0x0f,cutoff};}

@@ -1,4 +1,26 @@
-# Auditoría técnica — v0.5.71
+# Auditoría técnica — v0.5.72
+
+## Cambios sobre v0.5.71
+
+| Punto | Estado | Observación |
+|---:|---|---|
+| 66 | Implementado | Inicio en Perfiles. |
+| 67 | Implementado en código | Candados abiertos/cerrados y grosor compartido; apariencia Windows pendiente. |
+| 68 | Implementado | No se crea ni elimina acceso de escritorio. |
+| 69 | Implementado en código | GUI no lanza residente, instancia repetida cierra, IPC y tarea existentes; UAC/ventanas pendientes de prueba. |
+| 70 | Implementado | Sistema en ciclo rotatorio de cinco sensores, sin ampliar detección de máscara. |
+| 71 | Implementado | Dos campos WMI independientes; comando físico validado previamente, GUI pendiente. |
+| 72 | Implementado | Reutiliza estado A0 03 y batería de la evaluación previa, sin A0 02/06. |
+| 73 | Parcial | Editor GDI, ocho slots, configuración y guardas de exclusión. Interruptor deshabilitado; no hay instancia térmica ni control físico nuevo. |
+
+### Límites
+
+No se realizó compilación Windows MSVC ni prueba en equipo físico en esta entrega. No se cuantificó consumo residente o chasquidos. No se puede declarar que las curvas sean seguras, ni que el retorno automático se haya probado. Los puntos 30–80 °C son fijos; sus porcentajes se editan verticalmente y son no decrecientes.
+
+---
+
+## Auditoría histórica v0.5.71
+
 
 Autor y desarrollador: Abel Elias Ledo Amachi. Base: v0.5.70.
 

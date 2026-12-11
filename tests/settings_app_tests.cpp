@@ -114,9 +114,9 @@ int main(){
  std::atomic<bool> sample{false};check(sensor_read_allowed());check(!sensor_read_allowed(&sample));sample.store(true);check(sensor_read_allowed(&sample));sample.store(false);check(!sensor_read_allowed(&sample));
  check(cooling_interval_ms()==1000);
  Sensors cached{};auto channel=SensorChannel::CpuTemperature;
- for(unsigned i=0;i<4;++i){check(static_cast<unsigned>(channel)==i);update_sensor(cached,channel,static_cast<uint16_t>(i+10));channel=next_sensor(channel);}
- check(channel==SensorChannel::CpuTemperature);check(cached.cpu_c==10&&cached.cpu_rpm==11&&cached.gpu_c==12&&cached.gpu_rpm==13);
- update_sensor(cached,SensorChannel::GpuTemperature,std::nullopt);check(!cached.gpu_c&&cached.cpu_c==10&&cached.cpu_rpm==11&&cached.gpu_rpm==13);
+ for(unsigned i=0;i<5;++i){check(static_cast<unsigned>(channel)==i);update_sensor(cached,channel,static_cast<uint16_t>(i+10));channel=next_sensor(channel);}
+ check(channel==SensorChannel::CpuTemperature);check(cached.cpu_c==10&&cached.cpu_rpm==11&&cached.gpu_c==12&&cached.gpu_rpm==13&&cached.auxiliary_c==14);
+ update_sensor(cached,SensorChannel::GpuTemperature,std::nullopt);check(!cached.gpu_c&&cached.cpu_c==10&&cached.cpu_rpm==11&&cached.gpu_rpm==13&&cached.auxiliary_c==14);
  BatteryRefresh refresh;check(!refresh.take(true,true,false,false));
  refresh.request(false);check(!refresh.take(true,true,false,false));
  refresh.request(true);refresh.request(true);
@@ -140,12 +140,12 @@ int main(){
  check(layout::rgb_actions_y+layout::rgb_actions_height<layout::devices_y);
  check(layout::devices_y+34<direct.effect_label);
  check(layout::prefs_top(false,false)>layout::cpu_header_top(false)+layout::cpu_header_height);
- check(layout::battery_header_y==layout::post_y+37);
+ check(layout::battery_header_y==layout::windows_lock_y+37);
  for(bool battery:{false,true})for(bool cpu:{false,true})for(bool prefs:{false,true}){
   check(layout::cpu_header_top(battery)>=layout::battery_header_y+layout::battery_header_height);
   check(layout::system_panel_height(battery,cpu,prefs)==layout::panel_height(battery)+layout::cpu_extra_height(cpu,prefs));
  }
- check(layout::system_panel_height(false,false,false)==398);
+ check(layout::system_panel_height(false,false,false)==433);
  check(layout::system_panel_height(false,false,true)-layout::system_panel_height(false,false,false)==78);
  check(direct.divider>direct.brightness+28&&direct.color>direct.picker+32);
  check(wave.direction>wave.brightness+28);
@@ -153,8 +153,8 @@ int main(){
  check(layout::system_extra(false,false,false,false)==layout::cpu_extra_height(false,false)+40);
  check(layout::system_extra(false,false,true,false)-layout::system_extra(false,false,false,false)==layout::credits_body_height);
  check(layout::system_extra(false,false,false,true)-layout::system_extra(false,false,false,false)==76);
- check(layout::system_height(false)==465);
- check(layout::system_height(true)==843);
+ check(layout::system_height(false)==500);
+ check(layout::system_height(true)==878);
  check(layout::viewport_height(805,600)==600);
  check(layout::viewport_height(400,600)==400);
  check(layout::scroll_limit(674,469)==205);
@@ -165,7 +165,7 @@ int main(){
  check(layout::battery_limit_y+30<=layout::overdrive_y);
  check(layout::overdrive_y+30<=layout::timer_y);
  check(layout::timer_y+30<=layout::post_y);
- check(layout::post_y+30<=layout::battery_header_y);
+ check(layout::post_y+30<=layout::windows_lock_y);check(layout::windows_lock_y+30<=layout::battery_header_y);
  check(layout::battery_header_y+layout::battery_header_height<layout::telemetry_top);
  check(layout::panel_height(true)>=layout::telemetry_top+(layout::telemetry_count-1)*layout::telemetry_step+layout::telemetry_height);
 

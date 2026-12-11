@@ -11,6 +11,8 @@ uint64_t post_animation_command(bool);
 bool decode_post_animation(uint64_t);
 uint64_t overdrive_command(bool);
 bool decode_overdrive(uint64_t);
+uint64_t windows_lock_command(bool blocked);
+bool decode_windows_lock(uint64_t);
 uint64_t usb_command(UsbCharge);
 UsbCharge decode_usb(uint64_t);
 Report keyboard_init();
