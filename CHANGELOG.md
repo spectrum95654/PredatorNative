@@ -1,3 +1,11 @@
+# v0.5.56
+
+- Sistema: selector temporal de brillo A0/A4, apagado por defecto, solo durante la sesión de la GUI. Cambiarlo no escribe HID ni altera el INI.
+- En modo A0, las ediciones exclusivamente de brillo del teclado usan A0 GET/SET/GET con el temporizador leído del EC; cambios de efecto, color, velocidad o dirección mantienen A4 y después sincronizan el brillo mediante A0. Sin A0 en botón ni tapa (protocolo no validado). Se conserva el rango 0–100 para investigar; 10 % no persistió tras inactividad en pruebas físicas previas.
+- No cambia OpMode, Hotkeys, inicio, restauración/importación ni apagado general RGB (rutas A4 originales). No se añade polling, destello, hilos residentes ni dependencias.
+- La relectura verifica el EC, no la intensidad ni el efecto visual. Una edición A0 sin efecto previamente guardado no guarda un efecto ficticio. A4 al configurar un efecto con brillo cero conserva la normalización anterior (negro para Directo/Estático); probar explícitamente la recuperación de colores en ese caso.
+- Validación MSVC y física pendientes.
+
 # v0.5.55
 
 - OSD: los cinco iconos de perfil se componen sobre el fondo oscuro real (30,30,30), sin recuadro blanco; GDI existente.

@@ -5,6 +5,8 @@
 using namespace rgb;
 void check(bool b){if(!b)throw std::runtime_error("RGB app test failed");}
 int main(){
+ for(auto target:{LedTarget::Keyboard,LedTarget::Button,LedTarget::Lid})for(bool experimental:{false,true})for(bool brightness_only:{false,true}){auto route=rgb::brightness_route(experimental,target,brightness_only);bool ec=experimental&&target==LedTarget::Keyboard;check(route.a0==ec);check(route.a4==(!ec||!brightness_only));}
+
  // Unknown/in-flight hardware state must never show or toggle a switch.
  check(!timer_switch_value({},false)&&!timer_switch_request({},false));
  check(!timer_switch_value(0,true)&&!timer_switch_value(30,true));

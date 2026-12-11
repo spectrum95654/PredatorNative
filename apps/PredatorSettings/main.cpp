@@ -56,7 +56,7 @@ struct Ui {
  cooling_panel::Panel cooling; std::optional<cooling::Request> cooling_pending; bool cooling_initial=true; std::atomic<bool> cooling_sample{false}; SensorChannel next_channel=SensorChannel::CpuTemperature; Sensors cooling_readings{}; ULONGLONG cooling_due=0;
  int system_scroll=0, system_content=0, system_viewport=0; bool fitting=false;
  int page=0; bool ready=false,updating=false,close_pending=false;
- rgb::EditQueue edits; unsigned failed_rgb=0, applied_rgb=0;
+ rgb::EditQueue edits; unsigned failed_rgb=0, applied_rgb=0, effect_edits=0; bool experimental_a0=false;
  enum class Work {Idle,RGB,RGBBatch,TimerRead,TimerWrite,CoolingRead,CoolingWrite,SaveRgb}; Work work=Work::Idle;
  std::thread worker;
  struct WorkResult {rgb::Preferences saved; unsigned succeeded=0,failed=0; std::optional<unsigned> timer_observed; std::optional<FansState> fans; std::optional<SensorChannel> channel; std::optional<uint16_t> sensor; bool fans_read=false,save_ok=false,batch_ok=false,all_saved=false;} result;
@@ -251,29 +251,40 @@ void arm_rgb(HWND h){
  auto delay=ui.edits.remaining(GetTickCount64());
  if(!SetTimer(h,RGB_DEBOUNCE,delay?delay:1,nullptr))throw std::runtime_error("RGB debounce timer failed");
 }
-void queue_rgb(HWND h,int page){if(!ui.ready||ui.updating||ui.close_pending||ui.saved.muted||ui.work==Ui::Work::RGBBatch||page<0)return;if(ui.edits.mark(static_cast<unsigned>(page),GetTickCount64()))arm_rgb(h);}
+void queue_rgb(HWND h,int page,bool brightness_only=false){if(!ui.ready||ui.updating||ui.close_pending||ui.saved.muted||ui.work==Ui::Work::RGBBatch||page<0)return;if(ui.edits.mark(static_cast<unsigned>(page),GetTickCount64())){if(!brightness_only)ui.effect_edits|=1u<<page;arm_rgb(h);}}
 // UI thread snapshots all requested device settings. A one-shot worker owns COM,
 // HID; the UI never waits on the hardware mutex during edits.
 void flush_rgb(HWND h,bool force=false){
  KillTimer(h,RGB_DEBOUNCE);if(ui.busy())return;
  const auto pending=ui.edits.take(GetTickCount64(),force);
  if(!pending){arm_rgb(h);return;}
+ const auto effect_edits=ui.effect_edits&pending;ui.effect_edits&=~pending;const bool experimental=ui.experimental_a0;
  std::array<std::optional<rgb::Mode>,3> desired;
  unsigned submitted=0;
  for(int page=0;page<3;++page){const unsigned bit=1u<<page;if(!(pending&bit))continue;
-  try{auto p=collect_ui(page);if((ui.applied_rgb&bit)&&!(ui.failed_rgb&bit)&&rgb::same_target(ui.saved,target_for_page(page),p))continue;desired[page]=std::move(p);submitted|=bit;}
+  try{auto p=collect_ui(page);if(!(experimental&&page==0)&&(ui.applied_rgb&bit)&&!(ui.failed_rgb&bit)&&rgb::same_target(ui.saved,target_for_page(page),p))continue;desired[page]=std::move(p);submitted|=bit;}
   catch(...){ui.failed_rgb|=bit;}
  }
  if(!submitted){rgb_title(h);return;}
  auto saved=ui.saved;
  ui.work=Ui::Work::RGB;timer_display();settings_panel::set_available(false);
- try{ui.worker=std::thread([saved=std::move(saved),desired=std::move(desired),submitted]() mutable {
+ try{ui.worker=std::thread([saved=std::move(saved),desired=std::move(desired),submitted,effect_edits,experimental]() mutable {
   Ui::WorkResult result;result.saved=std::move(saved);
   try{
   for(int page=0;page<3;++page){const unsigned bit=1u<<page;if(!(submitted&bit))continue;
    try{auto next=result.saved;rgb::remember(next,target_for_page(page),*desired[page],true);
     OperationLock lock;
-    ComSession com;set_lights(rgb::reports(target_for_page(page),*desired[page]));result.saved=std::move(next);
+    ComSession com;
+    const bool brightness_only=(effect_edits&bit)==0;
+    const auto route=rgb::brightness_route(experimental,target_for_page(page),brightness_only);
+    if(route.a0&&!route.a4){
+     const auto& active=result.saved.devices[page].active;
+     next=result.saved;
+     if(active&&*active==desired[page]->effect){auto previous=rgb::remembered(result.saved,target_for_page(page),*active);previous.brightness=desired[page]->brightness;rgb::remember(next,target_for_page(page),previous,true);}
+    }
+    if(route.a4)set_lights(rgb::reports(target_for_page(page),*desired[page]));
+    if(route.a0)set_keyboard_brightness(desired[page]->brightness);
+    result.saved=std::move(next);
     result.succeeded|=bit;
    }catch(...){result.failed|=bit;}
   }
@@ -334,7 +345,7 @@ void commit_number(HWND h,HWND edit){int page=numeric_page(edit);if(page<0||!ui.
  auto& r=page==0?ui.keyboard:ui.aux[page-1];bool speed=edit==r.speed_value;auto slider=speed?r.speed:r.brightness;
  auto old=static_cast<unsigned>(slider_pos(slider));auto next=rgb::parse_slider_value(text(edit),speed?1u:0u,speed?rgb::speed_max(target_for_page(page)):100u);
  if(!next){UiUpdate update;set_num(edit,old);return;}
- if(text(edit)!=std::to_wstring(*next)){UiUpdate update;set_num(edit,*next);}if(*next!=old){slider_set(slider,*next);if(speed)r.last_speed=static_cast<int>(*next);else r.last_brightness=static_cast<int>(*next);queue_rgb(h,page);}
+ if(text(edit)!=std::to_wstring(*next)){UiUpdate update;set_num(edit,*next);}if(*next!=old){slider_set(slider,*next);if(speed)r.last_speed=static_cast<int>(*next);else r.last_brightness=static_cast<int>(*next);queue_rgb(h,page,!speed);}
 }
 // Local color preview; only an accepted value enters the existing RGB queue.
 void choose_color(HWND parent,HWND edit){
@@ -566,14 +577,19 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{switch(msg){
  case WM_TIMER:if(w==hotkeys_panel::state_timer){ui.hotkeys.state_changed();return 0;}if(w==COOLING_TICK){if(!ui.cooling_due)return 0;const auto now=GetTickCount64();if(now<ui.cooling_due)return 0;KillTimer(h,COOLING_TICK);ui.cooling_due=0;if(cooling_visible(h)){if(ui.busy()||ui.edits.pending())arm_cooling(h);else pump_cooling(h);}return 0;}if(w==RGB_DEBOUNCE){flush_rgb(h);return 0;}
   if(w==BATTERY_DEBOUNCE){KillTimer(h,BATTERY_DEBOUNCE);if(battery_visible())settings_panel::refresh_battery();return 0;}break;
  case WM_NOTIFY:{if(!ui.ready||ui.updating||ui.close_pending)break;auto header=reinterpret_cast<NMHDR*>(l);if(header&&header->hwndFrom==ui.devices&&header->code==TCN_SELCHANGE){int page=TabCtrl_GetCurSel(ui.devices);if(page>=0&&page<3)show_page(h,0,page);return 0;}if(header&&header->hwndFrom==ui.cooling.modes&&header->code==TCN_SELCHANGE){queue_cooling(h,ui.cooling.request_mode());return 0;}break;}
- case WM_HSCROLL:{auto slider=reinterpret_cast<HWND>(l);if(slider==ui.cooling.sliders[0]||slider==ui.cooling.sliders[1]){const auto code=LOWORD(w);queue_cooling(h,ui.cooling.request_speed(slider,false,code!=TB_THUMBTRACK));return 0;}int page=slider_page(slider);if(ui.ready&&!ui.updating&&!ui.close_pending&&page>=0&&IsWindowEnabled(slider)){auto& r=page==0?ui.keyboard:ui.aux[page-1];bool speed=slider==r.speed;auto& last=speed?r.last_speed:r.last_brightness;int next=slider_pos(slider);if(next!=last){last=next;set_num(speed?r.speed_value:r.brightness_value,static_cast<unsigned>(next));queue_rgb(h,page);}}return 0;}
- case WM_DRAWITEM:{auto& d=*reinterpret_cast<DRAWITEMSTRUCT*>(l);if(d.CtlType==ODT_COMBOBOX){dark_ui::draw_combo_item(d);return TRUE;}int id=static_cast<int>(d.CtlID);if(id>=MODULE&&id<MODULE+4){draw_module(d);return TRUE;}if(ui.hotkeys.draw(d))return TRUE;if(id==TIMER_SWITCH){draw_timer(d);return TRUE;}if(id==RGB_POWER){dark_ui::toggle(d,!ui.saved.muted);return TRUE;}if(id>=PICK_ZONE&&id<PICK_ZONE+4){draw_color(d,ui.zone_color[id-PICK_ZONE]);return TRUE;}if(id>=PICK_AUX&&id<PICK_AUX+2){draw_color(d,ui.aux[id-PICK_AUX].color);return TRUE;}break;}
+ case WM_HSCROLL:{auto slider=reinterpret_cast<HWND>(l);if(slider==ui.cooling.sliders[0]||slider==ui.cooling.sliders[1]){const auto code=LOWORD(w);queue_cooling(h,ui.cooling.request_speed(slider,false,code!=TB_THUMBTRACK));return 0;}int page=slider_page(slider);if(ui.ready&&!ui.updating&&!ui.close_pending&&page>=0&&IsWindowEnabled(slider)){auto& r=page==0?ui.keyboard:ui.aux[page-1];bool speed=slider==r.speed;auto& last=speed?r.last_speed:r.last_brightness;int next=slider_pos(slider);if(next!=last){last=next;set_num(speed?r.speed_value:r.brightness_value,static_cast<unsigned>(next));queue_rgb(h,page,!speed);}}return 0;}
+ case WM_DRAWITEM:{auto& d=*reinterpret_cast<DRAWITEMSTRUCT*>(l);if(d.CtlType==ODT_COMBOBOX){dark_ui::draw_combo_item(d);return TRUE;}int id=static_cast<int>(d.CtlID);if(id>=MODULE&&id<MODULE+4){draw_module(d);return TRUE;}if(ui.hotkeys.draw(d))return TRUE;if(id==TIMER_SWITCH){draw_timer(d);return TRUE;}if(id==settings_panel::experimental_rgb_id){dark_ui::toggle(d,ui.experimental_a0);return TRUE;}if(id==RGB_POWER){dark_ui::toggle(d,!ui.saved.muted);return TRUE;}if(id>=PICK_ZONE&&id<PICK_ZONE+4){draw_color(d,ui.zone_color[id-PICK_ZONE]);return TRUE;}if(id>=PICK_AUX&&id<PICK_AUX+2){draw_color(d,ui.aux[id-PICK_AUX].color);return TRUE;}break;}
  case WM_CLOSE:close_credits();if(ui.close_pending)return 0;remember_position(h);commit_number(h,GetFocus());commit_color(h,GetFocus(),true);queue_cooling(h,ui.cooling.request_speed(GetFocus(),true,true));ui.close_pending=true;ui.hotkeys.close();stop_cooling(h);settings_panel::begin_close();stop_battery_events(h);KillTimer(h,RGB_DEBOUNCE);EnableWindow(h,FALSE);SetWindowTextW(h,L"PredatorSense Native — finalizando…");finish_close(h);return 0;
  case WM_COMMAND:{int id=LOWORD(w);auto code=HIWORD(w);auto source=reinterpret_cast<HWND>(l);
   if(!ui.ready||ui.updating||ui.close_pending)return 0;
   if(id==799&&code==BN_CLICKED){toggle_credits(h,source);return 0;}
   close_credits();
   if(id==RGB_POWER&&code==BN_CLICKED){toggle_rgb_power(h);return 0;}
+  if(id==settings_panel::experimental_rgb_id&&code==BN_CLICKED&&ui.hardware_page&&source==GetDlgItem(settings_panel::window(),id)&&IsWindowEnabled(source)){
+   if(ui.busy()||ui.edits.pending())return 0;
+   ui.experimental_a0=!ui.experimental_a0;ui.applied_rgb&=~1u;
+   SetWindowTextW(source,ui.experimental_a0?L"Brillo A0 experimental activado":L"Brillo A0 experimental desactivado");InvalidateRect(source,nullptr,TRUE);return 0;
+  }
   if(id>=settings_panel::prefs_first_id&&id<settings_panel::prefs_first_id+3&&code==BN_CLICKED){general_preferences(h,id-settings_panel::prefs_first_id+1);return 0;}
   if(ui.hotkeys.command(id,code))return 0;
   if(code==EN_KILLFOCUS){if(ui.cooling.index(source)>=0){queue_cooling(h,ui.cooling.request_speed(source,true,true));return 0;}if(numeric_page(source)>=0)commit_number(h,source);else commit_color(h,source,true);return 0;}

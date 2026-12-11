@@ -37,7 +37,8 @@ constexpr int cpu_body_end(bool open) noexcept {return open?cpu_apply_y+cpu_appl
 inline constexpr int prefs_header_height=30,prefs_button_height=30,prefs_button_step=36;
 constexpr int prefs_top(bool expanded,bool open) noexcept {return cpu_header_top(expanded)+cpu_body_end(open)+section_gap;}
 constexpr int prefs_body_end(bool open) noexcept {return prefs_header_height+(open?section_gap+2*prefs_button_step+prefs_button_height:0);}
-constexpr int info_top(bool expanded,bool open,bool prefs=false) noexcept {return prefs_top(expanded,open)+prefs_body_end(prefs)+section_gap;}
+constexpr int experimental_rgb_top(bool expanded,bool open,bool prefs=false) noexcept {return prefs_top(expanded,open)+prefs_body_end(prefs)+section_gap;}
+constexpr int info_top(bool expanded,bool open,bool prefs=false) noexcept {return experimental_rgb_top(expanded,open,prefs)+40+section_gap;}
 constexpr int system_panel_height(bool expanded,bool open,bool prefs=false) noexcept {return info_top(expanded,open,prefs)+info_height+margin;}
 constexpr int cpu_extra_height(bool open,bool prefs=false) noexcept {return system_panel_height(false,open,prefs)-panel_height(false);}
 // All RGB coordinates below are absolute logical client coordinates. The same

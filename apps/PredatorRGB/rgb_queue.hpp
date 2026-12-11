@@ -1,7 +1,15 @@
 #pragma once
 #include <cstdint>
 #include <optional>
+#include "predator/lighting_protocol.hpp"
 namespace rgb {
+struct BrightnessRoute {bool a4,a0;};
+// Experimental routing only for explicit GUI edits, not startup/import/general power.
+constexpr BrightnessRoute brightness_route(bool experimental,predator::LedTarget target,bool brightness_only) noexcept {
+ if(!experimental||target!=predator::LedTarget::Keyboard)return {true,false};
+ return {!brightness_only,true};
+}
+
 // Only verified hardware values may be displayed or toggled.
 inline std::optional<bool> timer_switch_value(std::optional<unsigned> observed, bool verifying) noexcept {
  if(verifying || !observed || (*observed != 0 && *observed != 30)) return {};

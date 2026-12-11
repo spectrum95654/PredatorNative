@@ -119,7 +119,8 @@ int main(){
  check(layout::rgb_actions_y+layout::rgb_actions_height<169);
  check(169+34<direct.effect_label);
  check(layout::prefs_top(false,false)>layout::cpu_header_top(false)+layout::cpu_header_height);
- check(layout::info_top(false,false,true)==layout::prefs_top(false,false)+layout::prefs_body_end(true)+layout::section_gap);
+ check(layout::experimental_rgb_top(false,false,true)==layout::prefs_top(false,false)+layout::prefs_body_end(true)+layout::section_gap);
+ check(layout::info_top(false,false,true)==layout::experimental_rgb_top(false,false,true)+40+layout::section_gap);
  check(layout::system_panel_height(false,false,true)-layout::system_panel_height(false,false,false)==112);
  check(direct.divider>direct.brightness+28&&direct.color>direct.picker+32);
  check(wave.direction>wave.brightness+28);

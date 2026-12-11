@@ -3,6 +3,7 @@
 namespace settings_panel {
 inline constexpr UINT work_started_message=WM_APP+1;
 inline constexpr int timer_switch_id=400;
+inline constexpr int experimental_rgb_id=401;
 inline constexpr int prefs_first_id=170;
 inline constexpr UINT layout_changed_message=WM_APP+2;
 HWND window() noexcept;

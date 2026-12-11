@@ -1,6 +1,6 @@
 # PredatorSense Native
 
-**v0.5.55 · Windows x64 · Acer Predator Helios Neo 16 PHN16-73**
+**v0.5.56 · Windows x64 · Acer Predator Helios Neo 16 PHN16-73**
 
 Alternativa independiente a PredatorSense, desarrollada en C++17, Win32 y GDI para controlar el hardware mediante HID y WMI. Prioriza el bajo consumo de CPU y RAM, el funcionamiento por eventos y la independencia de sus módulos. No requiere software de usuario Acer, OpenRGB, HWiNFO, .NET, WinUI, Electron ni controladores adicionales propios.
 
@@ -42,6 +42,9 @@ Referencias del PHN16-73 con BIOS V1.28, medidas el 8 de diciembre de 2026 media
 - Escrituras con guardas de alimentación, perfil y temperatura según el protocolo, y relectura. El EC conserva la lógica térmica; no hay curvas propias ni supervisor residente.
 
 ### Iluminación
+
+**Sistema → Brillo A0 (experimental, teclado)**: desactivado al iniciar, sin escritura al alternarlo. Con el selector activo, modificar solo el brillo del teclado usa A0 (lectura, escritura si difiere y relectura), conservando el temporizador. Al cambiar efecto/color/velocidad/dirección se mantiene A4 y después se sincroniza A0. Botón de perfiles y logotipo siguen con A4: no se han identificado equivalentes A0. El inicio, importación/restauración y apagado general conservan la ruta A4. No hay destello al cambiar perfil. El rango 0–100 se conserva para la investigación; 10 % no persistió tras inactividad en una prueba. El EC no verifica el resultado visual.
+
 
 | Dispositivo | Directo | Estático | Efectos dinámicos |
 |---|---|---|---|
@@ -123,7 +126,7 @@ cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release --target PredatorSenseNative_Setup_x64 --parallel
 ```
 
-En GitHub Actions, subir el código incluyendo `.github/workflows/build.yml` y ejecutar **Build PredatorSenseNative x64**. El workflow prueba la lógica portable, compila, verifica AMD64 PE32+ y publica `PredatorSenseNative-v0.5.55-x64` (instalador y ZIP portable). No realiza ensayos físicos.
+En GitHub Actions, subir el código incluyendo `.github/workflows/build.yml` y ejecutar **Build PredatorSenseNative x64**. El workflow prueba la lógica portable, compila, verifica AMD64 PE32+ y publica `PredatorSenseNative-v0.5.56-x64` (instalador y ZIP portable). No realiza ensayos físicos.
 
 Pruebas portables, también en Linux:
 
@@ -137,7 +140,7 @@ Diagnóstico histórico opcional: configurar con `-DPREDATOR_BUILD_DIAGNOSTICS=O
 
 ## Estado y limitaciones
 
-La compatibilidad se basa en capturas y pruebas del PHN16-73. Las pruebas portables no sustituyen MSVC ni validación física. La v0.5.55 requiere validar compilación, Créditos, OSD, posición, primer plano, apagado general, recuperación RGB e importación/restauración en Windows. El brillo RGB ENE y el brillo EC del temporizador pueden ser distintos: se investiga la recuperación a 100 % tras 30 s; `--keyboard-info` realiza una lectura puntual del EC y sale sin modificar ajustes. No se fuerza el brillo ni se cambia el temporizador para ocultar este problema. Pendientes: calibración física, transiciones de alimentación, persistencia tras suspensión, funcionamiento y persistencia sin servicios Acer. Se descartó la frecuencia máxima en MHz (el sistema restablece 5300 MHz incluso sin servicios Acer). No se ofrece fecha de fabricación de batería, sonido POST independiente, personalización Copilot, configuración Fn desde Windows, detección específica de cambios externos de perfil, curvas propias ni modificación de BIOS. El port a Linux todavía no está implementado.
+La compatibilidad se basa en capturas y pruebas del PHN16-73. Las pruebas portables no sustituyen MSVC ni validación física. La v0.5.56 requiere validar compilación, Créditos, OSD, posición, primer plano, apagado general, recuperación RGB e importación/restauración en Windows. El brillo RGB ENE y el brillo EC pueden ser distintos. El selector experimental permite comparar ambos; `--keyboard-info` realiza una lectura puntual del EC y sale sin modificar ajustes. A0 conserva el temporizador leído y no reenvía automáticamente el brillo tras inactividad. Pendientes: calibración física, transiciones de alimentación, persistencia tras suspensión, funcionamiento y persistencia sin servicios Acer. Se descartó la frecuencia máxima en MHz (el sistema restablece 5300 MHz incluso sin servicios Acer). No se ofrece fecha de fabricación de batería, sonido POST independiente, personalización Copilot, configuración Fn desde Windows, detección específica de cambios externos de perfil, curvas propias ni modificación de BIOS. El port a Linux todavía no está implementado.
 
 ## Documentación
 

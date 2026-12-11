@@ -31,6 +31,16 @@ void set_keyboard_timeout(unsigned t,std::ostream* trace){
  try{auto now=read_timer(h,trace);validate_timer_state(now);if(now.brightness!=old.brightness||now.timeout!=t)throw std::runtime_error("Readback mismatch: brightness="+std::to_string(now.brightness)+", timeout="+std::to_string(now.timeout));note(trace,"READBACK VERIFIED: timeout="+std::to_string(t));}
  catch(const std::runtime_error& e){throw std::runtime_error(std::string("Timer verification: ")+e.what()+(ack.empty()?"":"; write stage: "+ack));}
 }
+void set_keyboard_brightness(unsigned b,std::ostream* trace){
+ if(b>100)throw std::invalid_argument("Brightness 0..100");
+ OperationLock l;require_supported_machine();require_ac50();HidCollection h;init_keyboard(h,trace);
+ auto old=read_timer(h,trace);validate_timer_state(old);if(old.brightness==b){note(trace,"Brightness already configured; no write");return;}
+ require_ac50();std::string ack;
+ try{(void)request(h,keyboard_write(b,old.timeout),"Brightness WRITE",trace,[](const Report& r){validate_keyboard_write_ack(r);return true;});}catch(const std::runtime_error& e){ack=e.what();note(trace,"Write stage error: "+ack);}
+ Sleep(20);
+ try{auto now=read_timer(h,trace);validate_timer_state(now);if(now.brightness!=b||now.timeout!=old.timeout)throw std::runtime_error("Brightness readback mismatch");note(trace,"READBACK VERIFIED: brightness="+std::to_string(b));}
+ catch(const std::runtime_error& e){throw std::runtime_error(std::string("Brightness verification: ")+e.what()+(ack.empty()?"":"; write stage: "+ack));}
+}
 }
 
 namespace predator {LockKeys lock_keys_for_current_thread(){return {(GetKeyState(VK_CAPITAL)&1)!=0,(GetKeyState(VK_NUMLOCK)&1)!=0};}}
