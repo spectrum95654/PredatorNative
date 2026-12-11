@@ -1,5 +1,14 @@
 # Historial de cambios
 
+## v0.5.73
+
+- 73 (parcial): adaptador `--thermal`, exclusión IPC, espera por eventos y solicitud de AUTO; el interruptor responde, pero rechaza activación física hasta validar EC y recuperación.
+- 74: lectura de porcentajes solo en modos manuales; una conexión WMI por transacción explícita, sin lectura final duplicada en éxito; comprobaciones esenciales y guardas conservadas. En el adaptador térmico preparado, caché de SET y dos lecturas de temperaturas por muestra.
+- 75: cuatro perfiles térmicos, rango 30–100 °C, resolución 1 °C/1 %, puntos móviles, alta/baja, muestreo, cuantización ascendente e histéresis de descenso. Conserva los slots 5–8 anteriores como archivo en el mismo INI. Sin PI/PID.
+- 76: restauración global tres segundos tras desbloqueo; alternativa diez segundos tras reanudación sin bloqueo. Usa el mismo lote del interruptor general; un reintento independiente por destino si falla.
+- 77–81: enfoque azul sin rectángulo negro punteado en navegación y perfiles, cinco iconos GDI rediseñados, cabecera Térmico con selector/Guardar/switch, cuatro ajustes en 2 × 2 y renombrado contextual, títulos seminegrita; se retira el texto redundante sin alterar la tarjeta azul.
+- Pruebas portables GCC y Clang ASan/UBSan: 12/12 en ambos. Compilación MSVC, pruebas físicas y confirmación de chasquidos/estética pendientes.
+
 ## v0.5.72
 
 - 66: inicio de GUI en Perfiles.

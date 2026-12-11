@@ -9,7 +9,7 @@ HWND window() noexcept;
 bool battery_expanded() noexcept;
 int cpu_extra_height() noexcept;
 unsigned cooling_interval_ms() noexcept;
-HWND create(HWND parent,HFONT font,int dpi);
+HWND create(HWND parent,HFONT font,HFONT heading,int dpi);
 void show(bool active);
 void set_available(bool available);
 void refresh_battery();

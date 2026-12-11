@@ -22,7 +22,7 @@ inline Settings load(){Lock l;return load_unlocked();}
 inline void save_lighting(const rgb::Preferences& lighting){Lock l;auto s=load_unlocked();if(!rgb::preferences_changed(s.lighting,lighting))return;s.lighting=lighting;write_unlocked(path(),s);}
 inline void save_hotkeys(hotkeys_model::Preferences p){Lock l;auto s=load_unlocked();auto next=s;next.hotkeys=p;write_changed(s,next);}
 inline void save_thermal(const thermal_model::Settings& thermal){Lock l;auto s=load_unlocked();auto next=s;next.thermal=thermal;write_changed(s,next);}
-// Reset preferences without storing window coordinates.
-inline void save_all(const Settings& s){Lock l;auto next=s;auto before=load_unlocked();next.window.reset();write_changed(before,next);}
+// Reset RGB/hotkeys only; preserve thermal slots (including archives) and never store window coordinates.
+inline void save_all(const Settings& s){Lock l;auto next=s;auto before=load_unlocked();next.thermal=before.thermal;next.window.reset();write_changed(before,next);}
 
 }

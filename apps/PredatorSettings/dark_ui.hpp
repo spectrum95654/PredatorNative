@@ -30,7 +30,7 @@ inline void toggle(const DRAWITEMSTRUCT& d,bool on,bool known=true){
   const int cx=x+(on?w-scale(d.hwndItem,10):scale(d.hwndItem,10)),cy=y+h/2;
   rounded(dc,{cx-k,cy-k,cx+k,cy+k},2*k,white,white);
  }
- if(d.itemState&ODS_FOCUS)DrawFocusRect(dc,&rc);
+ if(d.itemState&ODS_FOCUS){InflateRect(&rc,-scale(d.hwndItem,1),-scale(d.hwndItem,1));int saved=SaveDC(dc);SelectObject(dc,GetStockObject(NULL_BRUSH));SelectObject(dc,GetStockObject(DC_PEN));SetDCPenColor(dc,outline);RoundRect(dc,rc.left,rc.top,rc.right,rc.bottom,scale(d.hwndItem,8),scale(d.hwndItem,8));RestoreDC(dc,saved);}
 }
 inline void label(HDC dc,HWND h,const wchar_t* str,RECT r,UINT flags,COLORREF c=fg){int s=SaveDC(dc);SetBkMode(dc,TRANSPARENT);SetTextColor(dc,c);if(auto f=SendMessageW(h,WM_GETFONT,0,0))SelectObject(dc,reinterpret_cast<HFONT>(f));DrawTextW(dc,str,-1,&r,flags|DT_NOPREFIX);RestoreDC(dc,s);}
 inline void dot(HDC dc,RECT r,COLORREF color,COLORREF border){int s=SaveDC(dc);SelectObject(dc,GetStockObject(DC_BRUSH));SelectObject(dc,GetStockObject(DC_PEN));SetDCBrushColor(dc,color);SetDCPenColor(dc,border);Ellipse(dc,r.left,r.top,r.right,r.bottom);RestoreDC(dc,s);}
@@ -84,19 +84,17 @@ public:
  void rounded(int l,int t,int r,int b,int rad){if(saved)RoundRect(dc,l,t,r,b,rad,rad);}
 };
 inline void module_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg,COLORREF paper=bg){
- IconCanvas c(dc,cx,cy,size,ink,paper);
- if(index==0){c.rounded(2,5,22,19,4);for(int y:{9,12})for(int x:{5,9,13,17})c.line(x,y,x+2,y);c.line(7,16,17,16);}
- else if(index==1){ // fan: three rounded blades around a clear hub
-  c.circle(12,12,2);
-  c.curve(10,10,{{5,10},{3,6},{6,3},{9,0},{13,3},{13,6},{13,8},{12,9},{12,10}});
-  c.curve(14,11,{{16,6},{21,6},{22,10},{23,14},{20,17},{17,16},{15,15},{14,14},{14,13}});
-  c.curve(12,14,{{15,18},{12,22},{8,21},{4,20},{3,16},{6,14},{8,13},{9,13},{10,13}});
- }else if(index==3){ // speedometer: explicit upper arc, not GDI's ambiguous Arc direction
-  c.curve(4,19,{{-1,13},{4,4},{12,4},{20,4},{25,13},{20,19}});
-  c.line(12,15,17,10);c.circle(12,15,1);c.line(6,12,8,12);c.line(12,7,12,9);c.line(16,19,8,19);
- }else if(index==4){c.curve(9,15,{{9,10},{9,3},{12,3},{15,3},{15,10},{15,15}});c.curve(15,15,{{20,19},{15,23},{12,23},{9,23},{4,19},{9,15}});c.line(12,8,12,18);c.circle(12,19,1);
- }else { // symmetric six-tooth gear and open centre
-  c.path({{10,2},{14,2},{15,5},{17,6},{20,5},{22,9},{20,12},{22,15},{20,19},{17,18},{15,19},{14,22},{10,22},{9,19},{7,18},{4,19},{2,15},{4,12},{2,9},{4,5},{7,6},{9,5},{10,2}});c.circle(12,12,4);
+ IconCanvas c(dc,cx,cy,size,ink,paper,24,2);
+ if(index==0){ // illumination: sun
+  c.circle(12,12,4);c.line(12,2,12,5);c.line(12,19,12,22);c.line(2,12,5,12);c.line(19,12,22,12);c.line(5,5,7,7);c.line(17,17,19,19);c.line(5,19,7,17);c.line(17,7,19,5);
+ }else if(index==1){ // three-blade fan
+  c.circle(12,12,2);c.curve(10,10,{{5,10},{4,6},{7,4},{10,2},{13,5},{12,9}});c.curve(14,11,{{17,7},{21,9},{21,12},{21,16},{17,17},{14,14}});c.curve(12,14,{{14,18},{11,22},{8,20},{4,18},{6,14},{10,13}});
+ }else if(index==2){ // system: adjustable controls
+  c.line(4,5,7,5);c.line(11,5,20,5);c.line(4,12,14,12);c.line(18,12,20,12);c.line(4,19,8,19);c.line(12,19,20,19);c.rounded(7,2,11,8,3);c.rounded(14,9,18,15,3);c.rounded(8,16,12,22,3);
+ }else if(index==3){ // performance: gauge
+  c.curve(4,18,{{0,12},{5,5},{12,5},{19,5},{24,12},{20,18}});c.line(4,18,20,18);c.line(12,15,17,10);c.circle(12,15,1);
+ }else{ // thermal: thermometer
+  c.curve(9,15,{{9,11},{9,6},{9,5},{9,1},{15,1},{15,5},{15,8},{15,12},{15,15}});c.curve(15,15,{{19,17},{18,22},{12,22},{6,22},{5,17},{9,15}});c.line(12,8,12,17);c.circle(12,18,1);
  }
 }
 inline void profile_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg,COLORREF paper=bg){

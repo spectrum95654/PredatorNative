@@ -101,6 +101,20 @@ int restore(){
  return 2;
 }
 
+// Use the same complete A4/A0 batch as the general illumination switch.
+// One retry, no persistent process; reload preferences on each attempt.
+int restore_after_unlock(){
+ Handle gate{CreateMutexW(nullptr,FALSE,predator_ipc::restore_gate)};if(!gate.h)return 2;if(GetLastError()==ERROR_ALREADY_EXISTS)return 0;
+ try{OperationLock transaction;apply_lights(preferences_store::load().lighting);return 0;}catch(...){}
+ Sleep(3000);
+ // If the batch failed, retain independent recovery of available destinations.
+ try{OperationLock transaction;auto plan=rgb::restore_plan(preferences_store::load().lighting);
+  for(unsigned i=0;i<3;++i)if(plan.pending&(1u<<i)){try{set_lights(plan.targets[i]);plan.a4_done(i);}catch(...){}}
+  if(plan.needs_a0()){try{set_keyboard_brightness(*plan.keyboard,nullptr,true);plan.a0_done(true);}catch(...){plan.a0_done(false);}}
+  return plan.pending?2:0;
+ }catch(...){return 2;}
+}
+
 int px(int n){return MulDiv(n,ui.dpi,96);}
 HWND control(HWND parent,const wchar_t* cls,const wchar_t* text,DWORD style,int x,int y,int w,int h,int id=0,DWORD ex=0){auto hnd=CreateWindowExW(ex,cls,text,WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS|dark_ui::style_for(cls,style),px(x),px(y),px(w),px(h),parent,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);if(!hnd)throw std::runtime_error("Cannot create control");SendMessageW(hnd,WM_SETFONT,reinterpret_cast<WPARAM>(ui.font),TRUE);dark_ui::attach(hnd,cls,style);if(ui.collect_rgb_controls)ui.rgb_controls.push_back(hnd);return hnd;}
 void add(HWND c,const wchar_t* s){SendMessageW(c,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(s));}
@@ -379,20 +393,8 @@ void start_cooling(HWND h,std::optional<cooling::Request> request,bool full){
   try{ComSession com;OperationLock lock;
    if(thermal_panel::active()){result.fans_read=false;result.cooling_error="Thermal control active";ui.result=std::move(result);return;}
    if(!request&&!sensor_read_allowed(&ui.cooling_sample)){result.fans_read=false;ui.result=std::move(result);return;}
-   if(request){try{if(!cooling::valid(*request))throw std::invalid_argument("Invalid fan request");auto old=read_fans();if(!cooling::recognized(old.behavior)||(request->expected&&old.behavior!=request->expected))throw std::runtime_error("Fan behavior changed");
-    if(request->mode==cooling::Mode::Auto)set_fans(FanMode::Auto);
-    else if(request->mode==cooling::Mode::Maximum){if(old.behavior!=0x82){if(old.behavior!=0x41)set_fans(FanMode::Auto);set_fans(FanMode::MaxBoth);}}
-    else {
-     const auto mask=request->mask;const auto target=cooling::manual_behavior(mask);
-     const auto manual_channel=mask==1?ManualFan::Cpu:mask==2?ManualFan::Gpu:ManualFan::Both;
-     if(request->channel>=0&&(old.behavior!=target||!cooling::percent(old.cpu_percent)||!cooling::percent(old.gpu_percent)))throw std::runtime_error("Manual mode no longer confirmed");
-     const unsigned c=request->channel==0?request->cpu:cooling::percent(old.cpu_percent)?old.cpu_percent:request->cpu;
-     const unsigned g=request->channel==1?request->gpu:cooling::percent(old.gpu_percent)?old.gpu_percent:request->gpu;
-     if(old.behavior!=target&&old.behavior!=0x41)set_fans(FanMode::Auto);
-     set_manual_fans(manual_channel,c,g);
-    }
-   }catch(const std::exception& e){result.cooling_error=e.what();}catch(...){result.cooling_error="Unknown fan error";}}
-   if(result.fans_read){try{result.fans=read_fans();}catch(const std::exception& e){if(request&&result.cooling_error.empty())result.cooling_error=e.what();}catch(...){if(request&&result.cooling_error.empty())result.cooling_error="Fan readback unavailable";}}
+   if(request){try{if(!cooling::valid(*request))throw std::invalid_argument("Invalid fan request");result.fans=configure_fans(static_cast<uint16_t>(request->expected),request->mode==cooling::Mode::Manual?request->mask:0,request->mode==cooling::Mode::Maximum,request->cpu,request->gpu,request->channel);}catch(const std::exception& e){result.cooling_error=e.what();}catch(...){result.cooling_error="Unknown fan error";}}
+   if(result.fans_read&&!result.fans){try{result.fans=read_fans();}catch(const std::exception& e){if(request&&result.cooling_error.empty())result.cooling_error=e.what();}catch(...){if(request&&result.cooling_error.empty())result.cooling_error="Fan readback unavailable";}}
    if(!request&&!full&&sensor_read_allowed(&ui.cooling_sample)){result.channel=channel;try{result.sensor=read_sensor(channel,&ui.cooling_sample);}catch(...){}}
   }catch(const std::exception& e){if(request)result.cooling_error=e.what();}catch(...){if(request)result.cooling_error="Unknown fan error";}ui.result=std::move(result);
  });}catch(...){ui.work=Ui::Work::Idle;cooling_enable(false);sync_settings();timer_display();arm_rgb(h);arm_cooling(h);throw;}
@@ -404,7 +406,7 @@ void pump_cooling(HWND h){
  if(cooling_visible(h)){const bool full=ui.cooling_initial;ui.cooling_initial=false;if(full){ui.cooling_readings={};ui.cooling.readings(ui.cooling_readings);}start_cooling(h,{},full);}
 }
 void queue_cooling(HWND h,std::optional<cooling::Request> r){if(!r||!cooling::valid(*r)||!cooling_visible(h)||ui.cooling_pending)return;ui.cooling_pending=r;cooling_enable(true);if(!ui.busy())pump_cooling(h);}
-void draw_module(const DRAWITEMSTRUCT& d){int i=static_cast<int>(d.CtlID)-MODULE;bool active=i==(ui.thermal_page?4:ui.hotkeys_page?3:ui.hardware_page?2:ui.cooling_page?1:0);auto rc=d.rcItem;dark_ui::fill(d.hDC,rc,dark_ui::bg);dark_ui::rounded(d.hDC,rc,px(9),active?RGB(231,242,251):dark_ui::tab,active?dark_ui::outline:dark_ui::line);dark_ui::module_icon(d.hDC,(rc.left+rc.right)/2,rc.top+px(20),px(28),i,(d.itemState&ODS_DISABLED)?dark_ui::disabled:active?dark_ui::blue:dark_ui::fg,active?RGB(231,242,251):dark_ui::tab);wchar_t text[64]{};GetWindowTextW(d.hwndItem,text,64);rc.top+=px(36);dark_ui::label(d.hDC,d.hwndItem,text,rc,DT_CENTER|DT_VCENTER|DT_SINGLELINE,(d.itemState&ODS_DISABLED)?dark_ui::disabled:dark_ui::fg);if(d.itemState&ODS_FOCUS){InflateRect(&rc,-px(3),-px(2));DrawFocusRect(d.hDC,&rc);}}
+void draw_module(const DRAWITEMSTRUCT& d){int i=static_cast<int>(d.CtlID)-MODULE;bool active=i==(ui.thermal_page?4:ui.hotkeys_page?3:ui.hardware_page?2:ui.cooling_page?1:0);auto rc=d.rcItem;dark_ui::fill(d.hDC,rc,dark_ui::bg);dark_ui::rounded(d.hDC,rc,px(9),active?RGB(231,242,251):dark_ui::tab,(active||(d.itemState&ODS_FOCUS))?dark_ui::outline:dark_ui::line);dark_ui::module_icon(d.hDC,(rc.left+rc.right)/2,rc.top+px(20),px(28),i,(d.itemState&ODS_DISABLED)?dark_ui::disabled:active?dark_ui::blue:dark_ui::fg,active?RGB(231,242,251):dark_ui::tab);wchar_t text[64]{};GetWindowTextW(d.hwndItem,text,64);rc.top+=px(36);dark_ui::label(d.hDC,d.hwndItem,text,rc,DT_CENTER|DT_VCENTER|DT_SINGLELINE,(d.itemState&ODS_DISABLED)?dark_ui::disabled:dark_ui::fg);}
 // Only the normal close path writes preferences, after all workers and queued edits.
 void finish_close(HWND h){
  if(ui.cooling_pending&&!ui.busy()){pump_cooling(h);if(ui.busy())return;}
@@ -489,7 +491,7 @@ void make_ui(HWND h){
   SendMessageW(ui.zone_color[i],EM_SETLIMITTEXT,6,0);
  }
  // General RGB switch belongs above the device selector.
- control(h,L"STATIC",L"Iluminación general",0,16,settings::layout::rgb_actions_y+5,405,23);
+ SendMessageW(control(h,L"STATIC",L"Iluminación general",0,16,settings::layout::rgb_actions_y+5,405,23),WM_SETFONT,reinterpret_cast<WPARAM>(ui.heading),TRUE);
  ui.rgb_power=control(h,L"BUTTON",L"Iluminación general",BS_OWNERDRAW|WS_TABSTOP,460,settings::layout::rgb_actions_y,44,30,RGB_POWER);
  ui.collect_rgb_controls=false;
 
@@ -514,12 +516,12 @@ void sync_battery_events(HWND h){
 }
 void show_page(HWND h,int module,int page){
  if(module==1&&thermal_panel::active()){ui_status::show(h,L"Refrigeración bloqueada por Térmico");return;}
- if(module==4&&!ui.thermal){auto panel=std::make_unique<thermal_panel::Panel>();try{panel->create(h,ui.font,ui.dpi,settings::layout::panel_top);}catch(...){if(panel->panel)DestroyWindow(panel->panel);throw;}ui.thermal=std::move(panel); }
+ if(module==4&&!ui.thermal){auto panel=std::make_unique<thermal_panel::Panel>();try{panel->create(h,ui.font,ui.heading,ui.dpi,settings::layout::panel_top);}catch(...){if(panel->panel)DestroyWindow(panel->panel);throw;}ui.thermal=std::move(panel); }
  close_picker(h);ui_status::show(h,L"");
- if(module==1&&!ui.cooling.panel)ui.cooling.create(h,ui.font,ui.dpi,settings::layout::panel_top);
+ if(module==1&&!ui.cooling.panel)ui.cooling.create(h,ui.font,ui.heading,ui.dpi,settings::layout::panel_top);
  if(module==3&&!ui.profiles_created){ui.hotkeys.create(h,ui.font,ui.heading,ui.dpi,settings::layout::panel_top);ui.profiles_created=true;}
  if(module==2&&!settings_panel::window()){
-  auto panel=settings_panel::create(h,ui.font,ui.dpi);
+  auto panel=settings_panel::create(h,ui.font,ui.heading,ui.dpi);
   control(panel,L"STATIC",L"Apagar teclado tras 30 s de inactividad",0,16,settings::layout::timer_y,410,24);
   ui.timer=control(panel,L"BUTTON",L"",BS_OWNERDRAW|WS_TABSTOP,456,settings::layout::timer_y-5,48,30,TIMER_SWITCH);visible(ui.timer,false);EnableWindow(ui.timer,FALSE);
  }
@@ -551,7 +553,7 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{switch(msg){
  case WM_SYSKEYDOWN:if(w==VK_F4&&(l&(1L<<29))){PostMessageW(h,WM_CLOSE,0,0);return 0;}break;
  case WM_SYSCOMMAND:if((w&0xfff0)==SC_MOVE||(w&0xfff0)==SC_SIZE)return 0;if((w&0xfff0)==SC_MINIMIZE){PostMessageW(h,WM_CLOSE,0,0);return 0;}break;
  case WM_PAINT:if(ui.hotkeys_page){PAINTSTRUCT ps{};auto dc=BeginPaint(h,&ps);ui.hotkeys.paint(dc);EndPaint(h,&ps);return 0;}break;
- case predator_ipc::thermal_state_message:if(thermal_panel::active()){ui.cooling_pending.reset();stop_cooling(h);if(ui.cooling.panel)cooling_enable(true);if(ui.cooling_page)show_page(h,4,ui.page);}if(ui.modules[1])EnableWindow(ui.modules[1],!thermal_panel::active());if(ui.thermal)ui.thermal->refresh_state();return 0;
+ case predator_ipc::thermal_state_message:if(thermal_panel::active()){ui.cooling_pending.reset();stop_cooling(h);if(ui.cooling.panel)cooling_enable(true);if(ui.cooling_page)show_page(h,4,ui.page);}if(ui.modules[1])EnableWindow(ui.modules[1],!thermal_panel::active());if(ui.thermal)ui.thermal->state_changed(w);return 0;
  case hotkeys_host::profile_error_message:ui_status::show(h,L"Perfil no confirmado");return 0;
  case hotkeys_host::state_message:ui.hotkeys.state_changed();return 0;
  case hotkeys_host::profile_message:if(!ui.close_pending)ui.hotkeys.refresh();return 0;
@@ -641,4 +643,4 @@ int gui(HINSTANCE inst){Handle gate{CreateMutexW(nullptr,FALSE,predator_ipc::gui
  if(ui.worker.joinable())ui.worker.join();settings_panel::join();ui.hotkeys.join_for_shutdown();if(IsWindow(h))DestroyWindow(h);if(ui.font)DeleteObject(ui.font);if(ui.heading)DeleteObject(ui.heading);return exit_code;}
 }
 // Dispatch only the supported execution modes.
-int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,LPWSTR,int){try{int argc=0;auto args=CommandLineToArgvW(GetCommandLineW(),&argc);if(!args)return 2;std::wstring mode=argc==2?args[1]:L"";bool valid=argc==1||(argc==2&&(mode==L"--restore"||mode==L"--hotkeys"||mode==L"--stop-hotkeys"));LocalFree(args);if(!valid)return 2;SetProcessDPIAware();if(mode==L"--hotkeys")return hotkeys_host::run(inst);if(mode==L"--stop-hotkeys")return hotkeys_host::stop()?0:2;if(mode==L"--restore")return restore();INITCOMMONCONTROLSEX icc{sizeof(icc),ICC_STANDARD_CLASSES|ICC_BAR_CLASSES|ICC_TAB_CLASSES|ICC_UPDOWN_CLASS};InitCommonControlsEx(&icc);return gui(inst);}catch(...){return 2;}}
+int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,LPWSTR,int){try{int argc=0;auto args=CommandLineToArgvW(GetCommandLineW(),&argc);if(!args)return 2;std::wstring mode=argc==2?args[1]:L"";bool valid=argc==1||(argc==2&&(mode==L"--restore"||mode==L"--restore-unlock"||mode==L"--thermal"||mode==L"--hotkeys"||mode==L"--stop-hotkeys"));LocalFree(args);if(!valid)return 2;SetProcessDPIAware();if(mode==L"--hotkeys")return hotkeys_host::run(inst);if(mode==L"--stop-hotkeys")return hotkeys_host::stop()?0:2;if(mode==L"--restore")return restore();if(mode==L"--restore-unlock")return restore_after_unlock();if(mode==L"--thermal")return thermal_runtime::run(inst);INITCOMMONCONTROLSEX icc{sizeof(icc),ICC_STANDARD_CLASSES|ICC_BAR_CLASSES|ICC_TAB_CLASSES|ICC_UPDOWN_CLASS};InitCommonControlsEx(&icc);return gui(inst);}catch(...){return 2;}}

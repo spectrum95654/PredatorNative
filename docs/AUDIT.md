@@ -1,3 +1,45 @@
+# Auditoría técnica — v0.5.73 (fuentes, validación parcial)
+
+Base exacta: `PredatorNative_v0.5.72_source.zip` (120 archivos). La entrega conserva las rutas y todos los archivos anteriores. No se ha producido ni ejecutado un binario Windows en este entorno.
+
+| Punto | Estado en fuentes | Observación |
+|---|---|---|
+| 73 | Parcial, adaptador implementado; habilitación física bloqueada | `thermal_runtime.hpp` prepara `--thermal`, evento de parada, exclusividad y retorno a AUTO. `hardware_validated=false` bloquea toda ejecución física; el switch muestra el motivo. No se ha validado EC autónomo, pérdida de CA, suspensión, cierre forzado ni recuperación. |
+| 74 | Implementado parcialmente | AUTO/MAX: un GET de modo y cero GET de porcentajes al abrir Refrigeración. Manual: una conexión WMI por transacción, relecturas necesarias, omisión de lectura final duplicada al éxito. Adaptador térmico preparado: dos GET de temperatura, caché SET, sin RPM ni lectura rutinaria de modo. Chasquidos, efectos de SET, estabilidad de control y limitación temporal adicional todavía no verificados. |
+| 75 | Editor y modelo implementados | Cuatro perfiles; 1 °C/1 %, rango 30–100 °C, extremos fijos horizontalmente, curvas monótonas, alta/baja y movimiento; 1 s–10 min, cuantización ascendente, histéresis. Predeterminados nuevos 5 s/2 %/2 °C. Sin PI/PID. |
+| 76 | Implementado en fuentes | Desbloqueo 3 s; reanudación sin bloqueo 10 s. Timer cancelable y fecha límite monotónica; lote de Iluminación general más un reintento separado por destino a 3 s. Conserva CA/50 %. Pendiente de verificar RGB físico. |
+| 77 | Implementado en fuentes | Foco azul sólido en navegación y mosaicos de perfiles, sin rectángulo punteado en esas filas. |
+| 78 | Implementado en fuentes | Cinco iconos vectoriales GDI con trazos de 2/24 unidades; no se modifica el OSD. |
+| 79 | Implementado en fuentes | Título, selector, Guardar perfil y switch; dos filas/dos columnas; nombre temporal por menú contextual. |
+| 80 | Implementado en fuentes | Fuente seminegrita existente reutilizada en títulos, Regular en etiquetas. Revisión visual y DPI pendientes. |
+| 81 | Implementado en fuentes | Elimina texto redundante y recupera 18 unidades lógicas. Mantiene tarjeta azul, datos y botones. |
+
+## Seguridad y limitaciones
+
+- El control físico no se considera habilitado. El código previo exige CA y batería ≥50 % incluso al intentar restaurar AUTO. Una desconexión podría impedir esa escritura. No se ha retirado la guarda ni se recomienda cambiar `hardware_validated` a `true`.
+- Los perfiles nuevos tienen nombres distintos, pero la misma curva inicial de referencia; no se inventan calibraciones de hardware. Los cuatro primeros perfiles anteriores conservan las curvas y sus intervalos en segundos (los valores genéricos se renombran). Los slots 5–8 se conservan como `Archive5`–`Archive8` en el mismo INI cuando se guarda. El selector vuelve al primer perfil si estaba en uno archivado. Restaurar preferencias RGB/Hotkeys conserva los perfiles térmicos.
+- Los límites del editor no son límites seguros. En el adaptador, una lectura inválida, GPU dormida o temperatura ≥80 °C solicita salida y retorno a AUTO. No se garantiza que Windows permita completar la recuperación al suspender, apagar, perder alimentación, terminar forzosamente el proceso o cambiar a una fuente no admitida. No hay un watchdog independiente. La exclusión se mantiene si la recuperación falla mientras el proceso siga vivo.
+- La estimación de consultas se refiere a las llamadas WMI de modo/porcentaje, no a todo el tráfico del portátil. No se ha probado acústica ni rendimiento en Windows. El intervalo del adaptador se espera después de cada transacción, por lo que su cadencia real incluye latencia WMI.
+- La restauración RGB verifica respuestas del protocolo, no el color visual real. No se afirma resuelto el fallo del botón/tapa hasta probar suspensión, desbloqueo y apagado general.
+
+## Validaciones realizadas
+
+- CMake `PREDATOR_PROTOCOL_TESTS_ONLY=ON`, GCC Debug: 12/12 pruebas aprobadas.
+- CMake `PREDATOR_PROTOCOL_TESTS_ONLY=ON`, Clang Debug con AddressSanitizer y UndefinedBehaviorSanitizer: 12/12 aprobadas.
+- Pruebas portátiles cubren conversión de preferencias, puntos, interpolación, cuantización, histéresis y preservación de slots anteriores, además del conjunto existente. No compilan ni ejecutan Win32, WMI, HID, GDI o instalador. MSVC y Windows SDK no disponibles aquí.
+
+## Validación de aceptación pendiente (equipo físico)
+
+1. Compilar x64 con Visual Studio 2022 y ejecutar las pruebas MSVC del repositorio.
+2. Verificar editor, guardado, renombrado, cierre/apertura, navegación con teclado y escalado DPI.
+3. Comprobar RGB de teclado, botón y tapa tras bloqueo/desbloqueo y suspensión/reanudación, con iluminación general ON/OFF; comprobar que no se alteran perfiles.
+4. Comprobar Refrigeración AUTO/MAX/manual, cambios individuales, retorno a AUTO y chasquidos; registrar resultados antes de utilizar el adaptador térmico.
+5. Validar con un protocolo físico supervisado y acotado la protección autónoma y retorno a AUTO, también cuando cambia la alimentación, la sesión se suspende o la aplicación falla. No probar cargas prolongadas o intervalos largos sin esa evidencia. La activación de producción permanece bloqueada.
+
+---
+
+## Auditoría histórica de v0.5.72 (referencia)
+
 # Auditoría técnica — v0.5.72
 
 ## Cambios sobre v0.5.71

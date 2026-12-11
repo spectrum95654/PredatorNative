@@ -44,21 +44,20 @@ public:
  ~Panel(){if(worker.joinable())worker.join();}
  void create(HWND h,HFONT f,HFONT title,int d,int y){parent=h;font=f;heading=title;dpi=d;top=y;
   control(L"STATIC",L"Perfiles de rendimiento",0,29,8,460,19,0,true);
-  control(L"STATIC",L"Perfil actual · referencia energética PHN16-73",0,29,28,460,17);
-  current=control(L"BUTTON",L"Perfil actual",BS_OWNERDRAW,29,46,462,hotkeys_model::layout::card_height,profile_card);
-  control(L"STATIC",L"Seleccionar perfil",0,29,116+card_extra,460,17);
-  for(unsigned i=0;i<5;++i)tiles[i]=control(L"BUTTON",hotkeys_model::names[i],BS_OWNERDRAW|WS_TABSTOP,29+93*static_cast<int>(i),135+card_extra,90,60,tile+static_cast<int>(i));
-  headers[0]=control(L"BUTTON",L"Ciclo de perfiles ▾",WS_TABSTOP,16,203+card_extra,488,30,section_cycle);
-  section=0;for(unsigned i=0;i<5;++i)cycles[i]=control(L"BUTTON",hotkeys_model::names[i],BS_AUTOCHECKBOX|WS_TABSTOP,29+154*static_cast<int>(i%3),238+card_extra+26*static_cast<int>(i/3),150,24,cycle+static_cast<int>(i));
-  control(L"STATIC",L"Perfiles incluidos al pulsar el botón físico.",0,29,294+card_extra,462,19);
+  current=control(L"BUTTON",L"Perfil actual",BS_OWNERDRAW,29,28,462,hotkeys_model::layout::card_height,profile_card);
+  control(L"STATIC",L"Seleccionar perfil",0,29,98+card_extra,460,17);
+  for(unsigned i=0;i<5;++i)tiles[i]=control(L"BUTTON",hotkeys_model::names[i],BS_OWNERDRAW|WS_TABSTOP,29+93*static_cast<int>(i),117+card_extra,90,60,tile+static_cast<int>(i));
+  headers[0]=control(L"BUTTON",L"Ciclo de perfiles ▾",WS_TABSTOP,16,185+card_extra,488,30,section_cycle,true);
+  section=0;for(unsigned i=0;i<5;++i)cycles[i]=control(L"BUTTON",hotkeys_model::names[i],BS_AUTOCHECKBOX|WS_TABSTOP,29+154*static_cast<int>(i%3),220+card_extra+26*static_cast<int>(i/3),150,24,cycle+static_cast<int>(i));
+  control(L"STATIC",L"Perfiles incluidos al pulsar el botón físico.",0,29,276+card_extra,462,19);
   section=-1;
   layout();
  }
- int height()const{return 241+card_extra+(expanded[0]?80:0);}
+ int height()const{return 223+card_extra+(expanded[0]?80:0);}
  void layout(){SetWindowTextW(headers[0],expanded[0]?L"Ciclo de perfiles ▴":L"Ciclo de perfiles ▾");for(auto c:sections[0]){base_positions[c]={};ShowWindow(c,shown&&expanded[0]?SW_SHOW:SW_HIDE);}}
  void show(bool on){bool entering=on&&!shown;shown=on;for(auto h:controls)if(!base_positions.count(h))ShowWindow(h,on?SW_SHOW:SW_HIDE);layout();notifications(on&&window_visible&&!IsIconic(parent));if(!on){pending=false;InvalidateRect(parent,nullptr,TRUE);return;}if(entering){try{prefs=hotkeys_host::load();loaded=true;}catch(...){loaded=false;}observed.reset();sync();start_work();}else sync();InvalidateRect(parent,nullptr,TRUE);}
  void visible(bool on){bool restored=on&&!window_visible;window_visible=on;notifications(shown&&on);if(shown&&restored)refresh();}
- void paint(HDC dc){if(!shown)return;frame(dc,2,196+card_extra);}
+ void paint(HDC dc){if(!shown)return;frame(dc,2,178+card_extra);}
  bool draw(const DRAWITEMSTRUCT& d){int id=static_cast<int>(d.CtlID);auto r=d.rcItem;auto dc=d.hDC;
   if(id==profile_card){
    dark_ui::fill(dc,r,dark_ui::bg);dark_ui::rounded(dc,r,px(9),observed?RGB(231,242,251):dark_ui::tab,observed?dark_ui::outline:dark_ui::line);
@@ -78,7 +77,7 @@ public:
    }else dark_ui::label(dc,current,L"—",r,DT_CENTER|DT_VCENTER|DT_SINGLELINE,dark_ui::muted);
    return true;
   }
-  if(id>=tile&&id<tile+5){unsigned i=static_cast<unsigned>(id-tile);bool chosen=observed&&observed->current==hotkeys_model::from_tile(i),enabled=(d.itemState&ODS_DISABLED)==0;auto color=chosen?dark_ui::blue:enabled?dark_ui::fg:dark_ui::disabled;dark_ui::fill(dc,r,dark_ui::bg);dark_ui::rounded(dc,r,px(9),chosen?RGB(231,242,251):dark_ui::tab,chosen?dark_ui::outline:dark_ui::line);dark_ui::profile_icon(dc,(r.left+r.right)/2,r.top+px(19),px(28),static_cast<int>(i),color,chosen?RGB(231,242,251):dark_ui::tab);r.top+=px(34);dark_ui::label(dc,d.hwndItem,hotkeys_model::names[i],r,DT_CENTER|DT_VCENTER|DT_SINGLELINE,color);if(d.itemState&ODS_FOCUS){InflateRect(&r,-px(2),-px(1));DrawFocusRect(dc,&r);}return true;}
+  if(id>=tile&&id<tile+5){unsigned i=static_cast<unsigned>(id-tile);bool chosen=observed&&observed->current==hotkeys_model::from_tile(i),enabled=(d.itemState&ODS_DISABLED)==0;auto color=chosen?dark_ui::blue:enabled?dark_ui::fg:dark_ui::disabled;dark_ui::fill(dc,r,dark_ui::bg);dark_ui::rounded(dc,r,px(9),chosen?RGB(231,242,251):dark_ui::tab,(chosen||(d.itemState&ODS_FOCUS))?dark_ui::outline:dark_ui::line);dark_ui::profile_icon(dc,(r.left+r.right)/2,r.top+px(19),px(28),static_cast<int>(i),color,chosen?RGB(231,242,251):dark_ui::tab);r.top+=px(34);dark_ui::label(dc,d.hwndItem,hotkeys_model::names[i],r,DT_CENTER|DT_VCENTER|DT_SINGLELINE,color);return true;}
   return false;
  }
  bool command(int id,int code){if(!shown)return false;if(id==section_cycle&&code==BN_CLICKED){expanded[0]=!expanded[0];layout();InvalidateRect(parent,nullptr,TRUE);SendMessageW(parent,settings_panel::layout_changed_message,0,0);return true;}if(id<profile_card||id>=cycle+5)return false;
