@@ -6,20 +6,20 @@
 #include <winioctl.h>
 #include <poclass.h>
 #include <vector>
-namespace predator {BatteryLimit read_battery_limit(){OperationLock l;require_supported_machine();Wmi w(L"ROOT\\WMI");return w.battery_limit();}
+namespace predator {BatteryLimit read_battery_limit(){OperationLock l;Wmi w(L"ROOT\\WMI");return w.battery_limit();}
 void set_battery_limit(bool enabled){
-OperationLock l;require_supported_machine();require_ac50();Wmi w(L"ROOT\\WMI");const auto before=w.battery_limit();if(before.limited()==enabled)return;if(battery_calibration_status(before)==CalibrationStatus::Active||battery_calibration_status(before)==CalibrationStatus::Unknown)throw std::runtime_error("Calibration active or unknown");require_ac50();w.battery_set_limit(enabled);Sleep(1000);if(w.battery_limit().limited()!=enabled)throw std::runtime_error("Battery limit readback mismatch");}}
+OperationLock l;require_ac50();Wmi w(L"ROOT\\WMI");const auto before=w.battery_limit();if(before.limited()==enabled)return;if(battery_calibration_status(before)==CalibrationStatus::Active||battery_calibration_status(before)==CalibrationStatus::Unknown)throw std::runtime_error("Calibration active or unknown");require_ac50();w.battery_set_limit(enabled);Sleep(1000);if(w.battery_limit().limited()!=enabled)throw std::runtime_error("Battery limit readback mismatch");}}
 
 namespace predator {
 void set_battery_calibration(bool enabled){
- OperationLock l;require_supported_machine();Wmi w(L"ROOT\\WMI");const auto before=w.battery_limit();
+ OperationLock l;Wmi w(L"ROOT\\WMI");const auto before=w.battery_limit();
  if(enabled){SYSTEM_POWER_STATUS power{};if(!GetSystemPowerStatus(&power)||!calibration_start_allowed(before,power.ACLineStatus==1,power.BatteryLifePercent))throw std::runtime_error("Calibration precondition");}
  else if(!calibration_cancel_allowed(before))throw std::runtime_error("Calibration not active");
  w.battery_set_calibration(enabled);Sleep(1000);
  if(battery_calibration_status(w.battery_limit())!=(enabled?CalibrationStatus::Active:CalibrationStatus::Inactive))throw std::runtime_error("Calibration readback mismatch");
 }
 }
-namespace predator {BatteryHealth read_battery_health(){OperationLock l;require_supported_machine();Wmi w(L"ROOT\\WMI");BatteryHealth result;auto stat=w.query(L"SELECT InstanceName, DesignedCapacity FROM BatteryStaticData WHERE Active = TRUE");if(stat.size()!=1)return result;try{auto full=w.query(L"SELECT InstanceName, FullChargedCapacity FROM BatteryFullChargedCapacity WHERE Active = TRUE");if(full.size()!=1||wmi_text(stat[0].Get(),L"InstanceName")!=wmi_text(full[0].Get(),L"InstanceName"))return result;auto d=wmi_number(stat[0].Get(),L"DesignedCapacity"),f=wmi_number(full[0].Get(),L"FullChargedCapacity");if(!d||!f||d>=0xffffffffULL||f>=0xffffffffULL)return result;result.designed_mwh=d;result.full_mwh=f;result.health_percent=100.0*static_cast<double>(f)/static_cast<double>(d);}catch(const std::exception&){}return result;}}
+namespace predator {BatteryHealth read_battery_health(){OperationLock l;Wmi w(L"ROOT\\WMI");BatteryHealth result;auto stat=w.query(L"SELECT InstanceName, DesignedCapacity FROM BatteryStaticData WHERE Active = TRUE");if(stat.size()!=1)return result;try{auto full=w.query(L"SELECT InstanceName, FullChargedCapacity FROM BatteryFullChargedCapacity WHERE Active = TRUE");if(full.size()!=1||wmi_text(stat[0].Get(),L"InstanceName")!=wmi_text(full[0].Get(),L"InstanceName"))return result;auto d=wmi_number(stat[0].Get(),L"DesignedCapacity"),f=wmi_number(full[0].Get(),L"FullChargedCapacity");if(!d||!f||d>=0xffffffffULL||f>=0xffffffffULL)return result;result.designed_mwh=d;result.full_mwh=f;result.health_percent=100.0*static_cast<double>(f)/static_cast<double>(d);}catch(const std::exception&){}return result;}}
 
 namespace predator {
 namespace {
@@ -72,7 +72,7 @@ BatteryTelemetry read_native_battery_telemetry(){
 }
 }
 BatteryTelemetry read_battery_telemetry(){
- OperationLock lock;require_supported_machine();
+ OperationLock lock;
  BatteryTelemetry result=read_native_battery_telemetry();
  if(!result.temperature_c){
   try{Wmi w(L"ROOT\\WMI");result.temperature_c=w.battery_temperature();}

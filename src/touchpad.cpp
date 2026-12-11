@@ -24,6 +24,6 @@ public:
 };
 }
 struct TouchpadMonitor::Impl {Wmi w{L"ROOT\\WMI"};ComPtr<TouchSink> sink;bool registered=false;~Impl(){if(sink)sink->disable();if(registered)w.services()->CancelAsyncCall(sink.Get());}};
-TouchpadMonitor::TouchpadMonitor(HWND h,UINT msg){if(!IsWindow(h)||msg<WM_APP||msg>0xbfff)throw std::invalid_argument("Invalid touchpad receiver");require_supported_machine();impl_=std::make_unique<Impl>();impl_->sink.Attach(new TouchSink(h,msg));BSTR lang=SysAllocString(L"WQL"),q=SysAllocString(L"SELECT * FROM APGeEvent");if(!lang||!q){SysFreeString(lang);SysFreeString(q);throw std::bad_alloc();}auto hr=impl_->w.services()->ExecNotificationQueryAsync(lang,q,0,nullptr,impl_->sink.Get());SysFreeString(lang);SysFreeString(q);hr_check(hr,"APGeEvent subscription");impl_->registered=true;}
+TouchpadMonitor::TouchpadMonitor(HWND h,UINT msg){if(!IsWindow(h)||msg<WM_APP||msg>0xbfff)throw std::invalid_argument("Invalid touchpad receiver");impl_=std::make_unique<Impl>();impl_->sink.Attach(new TouchSink(h,msg));BSTR lang=SysAllocString(L"WQL"),q=SysAllocString(L"SELECT * FROM APGeEvent");if(!lang||!q){SysFreeString(lang);SysFreeString(q);throw std::bad_alloc();}auto hr=impl_->w.services()->ExecNotificationQueryAsync(lang,q,0,nullptr,impl_->sink.Get());SysFreeString(lang);SysFreeString(q);hr_check(hr,"APGeEvent subscription");impl_->registered=true;}
 TouchpadMonitor::~TouchpadMonitor()=default;
 }

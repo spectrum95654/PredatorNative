@@ -1,9 +1,13 @@
-build/
-out/
-.vs/
+# Local build and package outputs
+/build*/
+/portable/
+/out/
+/dist/
+/CMakeUserPresets.json
+# IDE and local settings
+/.vs/
 *.user
 *.suo
-local_assets/
-
-portable/
-dist/
+/local_assets/
+/settings.ini
+/settings.ini.tmp

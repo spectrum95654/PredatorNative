@@ -32,14 +32,13 @@ inline constexpr int calibration_buttons_y=calibration_note_y+24;
 inline constexpr int expanded_panel_height=calibration_buttons_y+28+margin;
 constexpr int panel_height(bool expanded) noexcept {return expanded?expanded_panel_height:collapsed_panel_height;}
 inline constexpr int section_gap=10, cpu_header_height=30, cpu_selector_y=58, cpu_note_y=98,
- cpu_field_y=144, cpu_field_step=38,cpu_apply_y=296,cpu_apply_height=28, info_height=30;
+ cpu_field_y=144, cpu_field_step=38,cpu_apply_y=296,cpu_apply_height=28;
 constexpr int cpu_header_top(bool expanded) noexcept {return panel_height(expanded)-margin+section_gap;}
 constexpr int cpu_body_end(bool open) noexcept {return open?cpu_apply_y+cpu_apply_height:cpu_header_height;}
 inline constexpr int prefs_header_height=30,prefs_button_height=30,prefs_button_step=36;
 constexpr int prefs_top(bool expanded,bool open) noexcept {return cpu_header_top(expanded)+cpu_body_end(open)+section_gap;}
 constexpr int prefs_body_end(bool open) noexcept {return prefs_header_height+(open?section_gap+2*prefs_button_step+prefs_button_height:0);}
-constexpr int info_top(bool expanded,bool open,bool prefs=false) noexcept {return prefs_top(expanded,open)+prefs_body_end(prefs)+section_gap;}
-constexpr int system_panel_height(bool expanded,bool open,bool prefs=false) noexcept {return info_top(expanded,open,prefs)+info_height+margin;}
+constexpr int system_panel_height(bool expanded,bool open,bool prefs=false) noexcept {return prefs_top(expanded,open)+prefs_body_end(prefs)+margin;}
 constexpr int cpu_extra_height(bool open,bool prefs=false) noexcept {return system_panel_height(false,open,prefs)-panel_height(false);}
 // All RGB coordinates below are absolute logical client coordinates. The same
 // model drives placement and window height; hidden rows never reserve space.

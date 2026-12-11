@@ -3,7 +3,9 @@
 namespace predator {
 static unsigned allowed(LedTarget t){switch(t){case LedTarget::Keyboard:return 15;case LedTarget::Button:case LedTarget::Lid:return 1;}throw std::invalid_argument("Invalid LED target");}
 LedReport led_select(LedTarget t){allowed(t);return {0xa2,static_cast<std::uint8_t>(t)};}
-void validate_led_targets(const LedReport& r){if(r[0]!=0xa1||r[1]!=3)throw std::runtime_error("Unexpected A1 target list");unsigned seen=0;for(unsigned i=2;i<5;++i){unsigned bit=r[i]==0x21?1:r[i]==0x65?2:r[i]==0x83?4:0;if(!bit||(seen&bit))throw std::runtime_error("Unexpected or duplicate target");seen|=bit;}if(seen!=7)throw std::runtime_error("Missing target");}
+unsigned led_target_mask(const LedReport& r){if(r[0]!=0xa1||r[1]<1||r[1]>3)throw std::runtime_error("Unexpected A1 target list");unsigned seen=0;for(unsigned i=2;i<2u+r[1];++i){unsigned bit=r[i]==0x21?1:r[i]==0x65?2:r[i]==0x83?4:0;if(!bit||(seen&bit))throw std::runtime_error("Unexpected or duplicate target");seen|=bit;}return seen;}
+unsigned led_target_bit(LedTarget t){switch(t){case LedTarget::Keyboard:return 1;case LedTarget::Button:return 2;case LedTarget::Lid:return 4;}throw std::invalid_argument("Invalid LED target");}
+bool led_target_available(unsigned mask,LedTarget t){if(!mask||(mask&~7u))throw std::invalid_argument("Invalid LED availability mask");return (mask&led_target_bit(t))!=0;}
 LedCaps parse_led_caps(const LedReport& r,LedTarget t){unsigned n=allowed(t)==15?4:1;if(r[0]!=0xa3||r[1]!=static_cast<std::uint8_t>(t)||r[4]!=n)throw std::runtime_error("Unexpected A3 capabilities");std::uint32_t modes=0;for(unsigned i=0;i<4;++i)modes|=std::uint32_t(r[5+i])<<(8*i);return {t,n,modes};}
 bool led_supports(const LedCaps& c,LedEffect e) noexcept {
  unsigned n=e==LedEffect::Direct?2u:static_cast<unsigned>(e);
@@ -37,6 +39,4 @@ LedReport led_wire_effect(const LedSettings& s,const LedCaps& caps){
  }
  return r;
 }
-// Historical helper used by the opt-in diagnostic: mask selects direct zones.
-LedReport led_static(LedTarget t,unsigned mask,unsigned brightness,LedColor c){return led_effect({t,mask,LedEffect::Direct,brightness,0,0,c});}
 }

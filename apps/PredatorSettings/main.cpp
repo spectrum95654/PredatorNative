@@ -1,3 +1,4 @@
+#include "../common/ipc_names.hpp"
 #include "predator_version.hpp"
 #include <windows.h>
 #include <shellapi.h>
@@ -27,7 +28,6 @@
 #include "hotkeys_host.hpp"
 #include "hotkeys_panel.hpp"
 #include "predator/activation.hpp"
-#include "predator/config.hpp"
 #include "predator/lighting.hpp"
 #include "predator/keyboard.hpp"
 #include "predator/platform.hpp"
@@ -38,7 +38,7 @@ constexpr int TIMER_SWITCH=settings_panel::timer_switch_id, DEVICES=102;
 constexpr UINT_PTR RGB_DEBOUNCE=1, BATTERY_DEBOUNCE=2, COOLING_TICK=3, BRIGHTNESS_TICK=23;
 constexpr int MODULE=800, CREDITS=799;
 constexpr wchar_t credits_class[]=L"PredatorSettings.Credits";
-constexpr std::array<const wchar_t*,5> credits_lines{L"By Abel Elias Ledo Amachi",L"a.ledo.amachi@gmail.com",L"PredatorSense Native v" PREDATOR_VERSION_W L" · PHN16-73",L"C++17 / Win32 · AMD64",L"Proyecto independiente de Acer"};
+constexpr std::array<const wchar_t*,5> credits_lines{L"By Abel Elias Ledo Amachi",L"a.ledo.amachi@gmail.com",L"PredatorSense Native v" PREDATOR_VERSION_W L"",L"C++17 / Win32 · AMD64",L"Proyecto independiente de Acer"};
 // Power source and remaining-charge notifications, using documented Windows GUIDs.
 constexpr GUID acdc_source={0x5d3e9a59,0xe9D5,0x4b00,{0xa6,0xbd,0xff,0x34,0xff,0x51,0x65,0x48}};
 constexpr GUID battery_percent={0xa7ad8041,0xb45a,0x4cae,{0x87,0xa3,0xee,0xcb,0xb4,0x68,0xa9,0xe1}};
@@ -71,25 +71,26 @@ struct UiUpdate {bool old=ui.updating;UiUpdate(){ui.updating=true;}~UiUpdate(){u
 struct Handle { HANDLE h=nullptr; ~Handle(){if(h)CloseHandle(h);} };
 
 // Same global hardware mutex as the existing libraries; nested acquisition is recursive on Windows.
-void apply_lights(const rgb::Preferences& p){
+void apply_lights(const rgb::Preferences& p,LedAvailability policy=LedAvailability::RequireAll){
  auto adjusted=p;std::optional<unsigned> keyboard;
  if(p.devices[0].active){auto e=*p.devices[0].active;auto m=rgb::remembered(p,LedTarget::Keyboard,e);keyboard=p.muted?0u:rgb::keyboard_brightness(m.brightness);if(!p.muted){m.brightness=*keyboard?*keyboard:100u;rgb::remember(adjusted,LedTarget::Keyboard,m,true);}}
- auto batch=rgb::active_reports(adjusted);if(p.muted)batch.erase(std::remove_if(batch.begin(),batch.end(),[](const auto& l){return l.target==LedTarget::Keyboard;}),batch.end());if(batch.empty()&&!keyboard)return;ComSession com;if(!batch.empty())set_lights(batch);if(keyboard)set_keyboard_brightness(*keyboard,nullptr,true);
+ auto batch=rgb::active_reports(adjusted);if(p.muted)batch.erase(std::remove_if(batch.begin(),batch.end(),[](const auto& l){return l.target==LedTarget::Keyboard;}),batch.end());if(batch.empty()&&!keyboard)return;if(!batch.empty())set_lights(batch,policy);if(keyboard)set_keyboard_brightness(*keyboard,nullptr,true);
 }
-int restore(){try{OperationLock lock;apply_lights(preferences_store::load().lighting);return 0;}catch(...){return 2;}}
-// Transient resume process; never touches the keyboard or Fn brightness.
-int restore_aux(){try{
- Handle gate{CreateMutexW(nullptr,FALSE,L"Local\\PredatorNative.ResumeAux.PHN16-73")};const auto existed=GetLastError();if(!gate.h)return 2;if(existed==ERROR_ALREADY_EXISTS)return 0;
- ComSession com;unsigned pending=6;
- for(unsigned attempt=0;attempt<2&&pending;++attempt){
-  try{OperationLock lock;auto batch=rgb::resume_aux_reports(preferences_store::load().lighting);unsigned failed=0;
-   for(const auto& l:batch){const unsigned bit=1u<<rgb::target_index(l.target);if(!(pending&bit))continue;try{set_lights({l});}catch(...){failed|=bit;}}
-   pending=failed;
-  }catch(...){}
-  if(pending&&attempt==0)Sleep(2000);
+// Display-only model: local registry, never a hardware gate.
+std::wstring machine_label(){
+ std::wstring result=L"V" PREDATOR_VERSION_W;wchar_t model[128]{};DWORD bytes=sizeof(model);
+ if(RegGetValueW(HKEY_LOCAL_MACHINE,L"HARDWARE\\DESCRIPTION\\System\\BIOS",L"SystemProductName",RRF_RT_REG_SZ,nullptr,model,&bytes)==ERROR_SUCCESS&&model[0]){result+=L" · ";result+=model;}
+ return result;
+}
+// Both logon and resume invoke this same full RGB restore path.
+int restore(){
+ Handle gate{CreateMutexW(nullptr,FALSE,predator_ipc::restore_gate)};if(!gate.h)return 2;if(GetLastError()==ERROR_ALREADY_EXISTS)return 0;
+ for(unsigned attempt=0;attempt<2;++attempt){
+  try{OperationLock lock;apply_lights(preferences_store::load().lighting,LedAvailability::SkipAbsent);return 0;}catch(...){}
+  if(attempt==0)Sleep(3000);
  }
- return pending?2:0;
-}catch(...){return 2;}}
+ return 2;
+}
 int px(int n){return MulDiv(n,ui.dpi,96);}
 constexpr int credits_padding=10,credits_row=18,credits_rule_gap=6,credits_radius=8;
 constexpr COLORREF credits_bg=RGB(250,250,250);
@@ -292,15 +293,14 @@ void flush_rgb(HWND h,bool force=false){
   for(int page=0;page<3;++page){const unsigned bit=1u<<page;if(!(submitted&bit))continue;
    try{auto next=result.saved;rgb::remember(next,target_for_page(page),*desired[page],true);
     OperationLock lock;
-    ComSession com;
     const bool brightness_only=(effect_edits&bit)==0;
     const auto route=rgb::brightness_route(target_for_page(page),brightness_only);
     if(route.a0&&!route.a4){next=result.saved;auto active=next.devices[0].active;if(active){auto remembered=rgb::remembered(next,LedTarget::Keyboard,*active);remembered.brightness=desired[page]->brightness;rgb::remember(next,LedTarget::Keyboard,remembered,true);}}
     if(route.a4){auto effect=*desired[page];if(page==0&&effect.brightness==0)effect.brightness=100;set_lights(rgb::reports(target_for_page(page),effect));}
     if(route.a0)set_keyboard_brightness(desired[page]->brightness,nullptr,route.a4);
     result.saved=std::move(next);
-    // Persist aux settings even if the GUI remains open during suspension.
-    if(page!=0)preferences_store::save_lighting(result.saved);
+    // Persist all applied RGB settings even if the GUI remains open during suspension.
+    preferences_store::save_lighting(result.saved);
     result.succeeded|=bit;
    }catch(...){result.failed|=bit;}
   }
@@ -405,7 +405,7 @@ void start_brightness(HWND h){
  KillTimer(h,RGB_DEBOUNCE);ui.work=Ui::Work::BrightnessRead;timer_display();settings_panel::set_available(false);
  try{ui.worker=std::thread([saved=std::move(saved)]() mutable {
   Ui::WorkResult r;r.saved=std::move(saved);
-  try{ComSession com;r.ec_observed=read_keyboard().brightness;}catch(...){}
+  try{r.ec_observed=read_keyboard().brightness;}catch(...){}
   ui.result=std::move(r);
  });}catch(...){ui.work=Ui::Work::Idle;timer_display();settings_panel::set_available(!ui.close_pending);arm_rgb(h);throw;}
 }
@@ -420,7 +420,7 @@ void start_timer(HWND h,std::optional<unsigned> requested){
  KillTimer(h,RGB_DEBOUNCE);ui.work=requested?Ui::Work::TimerWrite:Ui::Work::TimerRead;timer_display();sync_settings();
  try{ui.worker=std::thread([saved=std::move(saved),requested]() mutable {
   Ui::WorkResult result;result.saved=std::move(saved);
-  try{ComSession com;OperationLock lock;
+  try{OperationLock lock;
    if(requested){try{set_keyboard_timeout(*requested);result.timer_observed=*requested;}catch(...){result.timer_observed=read_keyboard().timeout;}}
    else {auto state=read_keyboard();result.timer_observed=state.timeout;result.ec_observed=state.brightness;}
   }catch(...){}ui.result=std::move(result);
@@ -519,7 +519,7 @@ void make_ui(HWND h){
  ui.heading=CreateFontW(-px(14),0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
  ui.credits_small=CreateFontW(-px(11),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
  if(!ui.font||!ui.heading||!ui.credits_small)throw std::runtime_error("Cannot create font");
- control(h,L"STATIC",L"V" PREDATOR_VERSION_W L" · PHN16-73",0,16,9,400,18);
+ const auto model=machine_label();control(h,L"STATIC",model.c_str(),0,16,9,400,18);
  auto credits=control(h,L"BUTTON",L"Créditos",WS_TABSTOP,424,4,80,24,CREDITS);
  SendMessageW(credits,WM_SETFONT,reinterpret_cast<WPARAM>(ui.credits_small),TRUE);
  control(h,L"STATIC",L"",SS_ETCHEDHORZ,16,61-settings::layout::header_reduction,488,2);
@@ -643,7 +643,7 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{switch(msg){
   if(id==TIMER_SWITCH&&code==BN_CLICKED&&source==ui.timer&&ui.hardware_page&&!ui.busy()){if(auto requested=rgb::timer_switch_request(ui.timer_state,false))start_timer(h,requested);return 0;}break;}
  case WM_DESTROY:close_credits();KillTimer(h,BRIGHTNESS_TICK);ui.hotkeys.close();stop_cooling(h);ui.ready=false;ui.close_pending=true;stop_battery_events(h);KillTimer(h,RGB_DEBOUNCE);PostQuitMessage(0);return 0;
  }}catch(const std::exception&){if(msg==WM_CREATE)return -1;if(ui.close_pending){ui.close_pending=false;settings_panel::cancel_close();EnableWindow(h,TRUE);if(ui.hotkeys_page)ui.hotkeys.show(true);timer_display();sync_battery_events(h);sync_settings();}SetWindowTextW(h,L"PredatorSense Native — operación sin guardar");return 0;}return DefWindowProcW(h,msg,w,l);}
-int gui(HINSTANCE inst){Handle gate{CreateMutexW(nullptr,FALSE,L"Local\\PredatorSettings_GUI_PHN16_73")};if(!gate.h)throw std::runtime_error("Cannot create instance gate");if(GetLastError()==ERROR_ALREADY_EXISTS){if(auto h=FindWindowW(L"PredatorSettings.Native",nullptr))predator::restore_window(h);return 0;}ui.dpi=static_cast<int>(GetDpiForSystem());WNDCLASSW wc{};wc.lpfnWndProc=proc;wc.hInstance=inst;wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.hIcon=LoadIconW(inst,MAKEINTRESOURCEW(101));wc.hbrBackground=dark_ui::brush();wc.lpszClassName=L"PredatorSettings.Native";if(!RegisterClassW(&wc))throw std::runtime_error("RegisterClass failed");RECT rect{0,0,px(settings::layout::width),px(settings::layout::rgb_layout(false,false,true).height)};DWORD style=WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX|WS_CLIPCHILDREN;AdjustWindowRectEx(&rect,style,FALSE,WS_EX_TOOLWINDOW);HWND h=CreateWindowExW(WS_EX_TOOLWINDOW,wc.lpszClassName,L"PredatorSense Native",style,CW_USEDEFAULT,CW_USEDEFAULT,rect.right-rect.left,rect.bottom-rect.top,nullptr,nullptr,inst,nullptr);if(!h){if(ui.worker.joinable())ui.worker.join();settings_panel::join();ui.hotkeys.join_for_shutdown();if(ui.font)DeleteObject(ui.font);if(ui.heading)DeleteObject(ui.heading);if(ui.credits_small)DeleteObject(ui.credits_small);return 2;}
+int gui(HINSTANCE inst){Handle gate{CreateMutexW(nullptr,FALSE,predator_ipc::gui_gate)};if(!gate.h)throw std::runtime_error("Cannot create instance gate");if(GetLastError()==ERROR_ALREADY_EXISTS){if(auto h=FindWindowW(predator_ipc::gui_window,nullptr))predator::restore_window(h);return 0;}ui.dpi=static_cast<int>(GetDpiForSystem());WNDCLASSW wc{};wc.lpfnWndProc=proc;wc.hInstance=inst;wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.hIcon=LoadIconW(inst,MAKEINTRESOURCEW(101));wc.hbrBackground=dark_ui::brush();wc.lpszClassName=predator_ipc::gui_window;if(!RegisterClassW(&wc))throw std::runtime_error("RegisterClass failed");RECT rect{0,0,px(settings::layout::width),px(settings::layout::rgb_layout(false,false,true).height)};DWORD style=WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX|WS_CLIPCHILDREN;AdjustWindowRectEx(&rect,style,FALSE,WS_EX_TOOLWINDOW);HWND h=CreateWindowExW(WS_EX_TOOLWINDOW,wc.lpszClassName,L"PredatorSense Native",style,CW_USEDEFAULT,CW_USEDEFAULT,rect.right-rect.left,rect.bottom-rect.top,nullptr,nullptr,inst,nullptr);if(!h){if(ui.worker.joinable())ui.worker.join();settings_panel::join();ui.hotkeys.join_for_shutdown();if(ui.font)DeleteObject(ui.font);if(ui.heading)DeleteObject(ui.heading);if(ui.credits_small)DeleteObject(ui.credits_small);return 2;}
  const BOOL dark=FALSE; (void)DwmSetWindowAttribute(h,20,&dark,sizeof(dark));
  const COLORREF caption=dark_ui::field,caption_text=dark_ui::fg; (void)DwmSetWindowAttribute(h,35,&caption,sizeof(caption)); (void)DwmSetWindowAttribute(h,36,&caption_text,sizeof(caption_text));
  const DWM_WINDOW_CORNER_PREFERENCE corner=DWMWCP_ROUND;
@@ -690,6 +690,5 @@ int gui(HINSTANCE inst){Handle gate{CreateMutexW(nullptr,FALSE,L"Local\\Predator
  }
  if(ui.worker.joinable())ui.worker.join();settings_panel::join();ui.hotkeys.join_for_shutdown();if(IsWindow(h))DestroyWindow(h);if(ui.font)DeleteObject(ui.font);if(ui.heading)DeleteObject(ui.heading);if(ui.credits_small)DeleteObject(ui.credits_small);return exit_code;}
 }
-// Temporary, on-demand EC readback; no RGB or timer writes.
-int keyboard_info(){try{auto state=predator::read_keyboard();auto msg=L"Brillo EC: "+std::to_wstring(state.brightness)+L" %\nTemporizador: "+std::to_wstring(state.timeout)+L" s\nEstado: "+std::to_wstring(state.state);MessageBoxW(nullptr,msg.c_str(),L"PredatorSense Native — diagnóstico de teclado",MB_OK|MB_ICONINFORMATION);return 0;}catch(...){MessageBoxW(nullptr,L"No se pudo leer el teclado.",L"PredatorSense Native",MB_OK|MB_ICONWARNING);return 2;}}
-int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,LPWSTR,int){try{int argc=0;auto args=CommandLineToArgvW(GetCommandLineW(),&argc);if(!args)return 2;std::wstring mode=argc==2?args[1]:L"";bool valid=argc==1||(argc==2&&(mode==L"--restore"||mode==L"--restore-aux"||mode==L"--hotkeys"||mode==L"--stop-hotkeys"||mode==L"--keyboard-info"));LocalFree(args);if(!valid)return 2;SetProcessDPIAware();if(mode==L"--hotkeys")return hotkeys_host::run(inst);if(mode==L"--stop-hotkeys")return hotkeys_host::stop()?0:2;if(mode==L"--keyboard-info")return keyboard_info();ui.file=preferences_store::path();if(mode==L"--restore")return restore();if(mode==L"--restore-aux")return restore_aux();INITCOMMONCONTROLSEX icc{sizeof(icc),ICC_STANDARD_CLASSES|ICC_BAR_CLASSES|ICC_TAB_CLASSES|ICC_UPDOWN_CLASS};InitCommonControlsEx(&icc);return gui(inst);}catch(...){return 2;}}
+// Dispatch only the supported execution modes.
+int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,LPWSTR,int){try{int argc=0;auto args=CommandLineToArgvW(GetCommandLineW(),&argc);if(!args)return 2;std::wstring mode=argc==2?args[1]:L"";bool valid=argc==1||(argc==2&&(mode==L"--restore"||mode==L"--hotkeys"||mode==L"--stop-hotkeys"));LocalFree(args);if(!valid)return 2;SetProcessDPIAware();if(mode==L"--hotkeys")return hotkeys_host::run(inst);if(mode==L"--stop-hotkeys")return hotkeys_host::stop()?0:2;if(mode==L"--restore")return restore();ui.file=preferences_store::path();INITCOMMONCONTROLSEX icc{sizeof(icc),ICC_STANDARD_CLASSES|ICC_BAR_CLASSES|ICC_TAB_CLASSES|ICC_UPDOWN_CLASS};InitCommonControlsEx(&icc);return gui(inst);}catch(...){return 2;}}

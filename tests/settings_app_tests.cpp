@@ -65,7 +65,7 @@ int main(){
  check(std::wcscmp(hotkeys_model::power_card_text(Profile::Balanced,1,0).source,L"Alimentación no verificada")==0);
  check(!hotkeys_model::power_card_text(static_cast<Profile>(255),1,1).has_ac_reference);
  // Hotkeys backups reuse the exact parser of the resident configuration.
- {hotkeys_model::Preferences hp{};hp.osd=7;hp.action=2;hp.tray=false;auto data=hotkeys_model::encode(hp);auto parsed=hotkeys_model::decode(data);check(parsed.profiles==hp.profiles&&parsed.osd==7&&parsed.action==2&&!parsed.tray);check(hotkeys_model::encode(parsed)==data);reject([&]{hotkeys_model::decode(data+"tray=1\n");});reject([&]{hotkeys_model::decode("version=1\nprofiles=0\nosd=31\naction=0\ntray=1\n");});reject([&]{hotkeys_model::decode("version=1\n");});reject([&]{hotkeys_model::decode(std::string(513,'x'));});}
+ {hotkeys_model::Preferences hp{7};auto data=hotkeys_model::encode(hp);auto parsed=hotkeys_model::decode(data);check(parsed.profiles==hp.profiles);check(hotkeys_model::encode(parsed)==data);reject([&]{hotkeys_model::decode(data+"tray=1\n");});reject([&]{hotkeys_model::decode("profiles=0\n");});reject([&]{hotkeys_model::decode("profiles=32\n");});reject([&]{hotkeys_model::decode("version=1\n");});reject([&]{hotkeys_model::decode(std::string(513,'x'));});}
  check(hotkeys_model::layout::card_height==96&&hotkeys_model::layout::card_extra==33);
  auto battery_eco=hotkeys_model::power_card_text(Profile::Eco,0,0);
  check(std::wcscmp(battery_eco.reference.cpu.data(),L"CPU: PL1 55 W · PL2 50 W")==0&&!battery_eco.reference.gpu[0]);
@@ -79,7 +79,7 @@ int main(){
  check(!predator::next_available_profile(Profile::Eco,1,1,100,0));check(!predator::next_available_profile(Profile::Eco,1,1,100,32));
  check(predator::next_available_profile(Profile::Balanced,1,1,100,1)==Profile::Turbo);
  check(!predator::next_available_profile(Profile::Balanced,1,1,49,1));check(!predator::next_available_profile(Profile::Balanced,4,1,100,1));
- hotkeys_model::Preferences hot;check(hotkeys_model::valid(hot));hot.osd=2;check(hotkeys_model::osd_enabled(hot,predator::OsdState::CapsOn));check(!hotkeys_model::osd_enabled(hot,predator::OsdState::NumOn));hot.profiles=0;check(!hotkeys_model::valid(hot));
+ hotkeys_model::Preferences hot;check(hotkeys_model::valid(hot));hot.profiles=0;check(!hotkeys_model::valid(hot));
 
  using cooling::Mode;
  check(cooling::mode(0x41)==Mode::Auto);check(cooling::mode(0x82)==Mode::Maximum);check(cooling::mode(0xc3)==Mode::Manual);
@@ -122,10 +122,9 @@ int main(){
  check(layout::battery_header_y==layout::post_y+37);
  for(bool battery:{false,true})for(bool cpu:{false,true})for(bool prefs:{false,true}){
   check(layout::cpu_header_top(battery)>=layout::battery_header_y+layout::battery_header_height);
-  check(layout::info_top(battery,cpu,prefs)==layout::prefs_top(battery,cpu)+layout::prefs_body_end(prefs)+layout::section_gap);
   check(layout::system_panel_height(battery,cpu,prefs)==layout::panel_height(battery)+layout::cpu_extra_height(cpu,prefs));
  }
- check(layout::system_panel_height(false,false,false)==438);
+ check(layout::system_panel_height(false,false,false)==398);
  check(layout::system_panel_height(false,false,true)-layout::system_panel_height(false,false,false)==112);
  check(direct.divider>direct.brightness+28&&direct.color>direct.picker+32);
  check(wave.direction>wave.brightness+28);

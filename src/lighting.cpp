@@ -7,6 +7,7 @@ extern "C" {
 }
 #include <setupapi.h>
 #include <vector>
+#include <optional>
 #include <cstddef>
 #include <stdexcept>
 namespace predator { namespace {
@@ -25,23 +26,19 @@ public:
  LedCaps caps(LedTarget t){send(led_select(t));return parse_led_caps(get(0xa3),t);}
 };
 }
-std::array<LedCaps,3> lighting_capabilities(){require_supported_machine();OperationLock lock;Ene e;validate_led_targets(e.get(0xa1));return {e.caps(LedTarget::Keyboard),e.caps(LedTarget::Button),e.caps(LedTarget::Lid)};}
-std::array<std::optional<LedReport>,3> probe_lighting_reports(){
- require_supported_machine();OperationLock lock;Ene e;validate_led_targets(e.get(0xa1));
- std::array<std::optional<LedReport>,3> out{};
- const std::array<LedTarget,3> targets{LedTarget::Keyboard,LedTarget::Button,LedTarget::Lid};
- for(size_t i=0;i<targets.size();++i){try{(void)e.caps(targets[i]);out[i]=e.get(0xa4);}catch(const std::runtime_error&){}}
- return out;
-}
-void set_lights(const std::vector<LedSettings>& settings){
+void set_lights(const std::vector<LedSettings>& settings,LedAvailability policy){
  if(settings.empty())return;
- std::vector<LedReport> reports;unsigned masks[3]{};
- for(const auto& s:settings){reports.push_back(led_effect(s));unsigned i=s.target==LedTarget::Keyboard?0:s.target==LedTarget::Button?1:2;if(masks[i]&s.mask)throw std::invalid_argument("Overlapping LED zones");masks[i]|=s.mask;}
- require_supported_machine();OperationLock lock;require_ac50();Ene e;validate_led_targets(e.get(0xa1));
- for(auto t:{LedTarget::Keyboard,LedTarget::Button,LedTarget::Lid}){bool used=false;for(const auto& s:settings)if(s.target==t)used=true;if(!used)continue;auto c=e.caps(t);for(size_t i=0;i<settings.size();++i)if(settings[i].target==t)reports[i]=led_wire_effect(settings[i],c);}
- // A4 addresses its target explicitly. Select it again before each group for compatibility.
- for(size_t i=0;i<reports.size();++i){require_ac50();e.send(led_select(settings[i].target));e.send(reports[i]);}
+ std::vector<LedReport> reports;reports.reserve(settings.size());unsigned masks[3]{};
+ for(const auto& s:settings){reports.push_back(led_effect(s));const auto bit=led_target_bit(s.target);unsigned i=bit==1?0:bit==2?1:2;if(masks[i]&s.mask)throw std::invalid_argument("Overlapping LED zones");masks[i]|=s.mask;}
+ OperationLock lock;require_ac50();Ene e;const auto available=led_target_mask(e.get(0xa1));
+ if(policy==LedAvailability::RequireAll)for(const auto& s:settings)if(!led_target_available(available,s.target))throw std::runtime_error("Requested LED target unavailable");
+ for(auto t:{LedTarget::Keyboard,LedTarget::Button,LedTarget::Lid}){
+  if(!led_target_available(available,t))continue;
+  bool used=false;for(const auto& s:settings)if(s.target==t)used=true;if(!used)continue;
+  auto c=e.caps(t);for(size_t i=0;i<settings.size();++i)if(settings[i].target==t)reports[i]=led_wire_effect(settings[i],c);
+ }
+ // Only targets in a validated A1 list can receive A4. An invalid A3 still aborts preflight.
+ std::optional<LedTarget> selected;
+ for(size_t i=0;i<reports.size();++i){if(!led_target_available(available,settings[i].target))continue;require_ac50();if(!selected||*selected!=settings[i].target){e.send(led_select(settings[i].target));selected=settings[i].target;}e.send(reports[i]);}
 }
-void set_light(const LedSettings& settings){set_lights({settings});}
-void set_static_light(LedTarget t,unsigned mask,unsigned brightness,LedColor color){set_light({t,mask,LedEffect::Direct,brightness,0,0,color});}
 }

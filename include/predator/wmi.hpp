@@ -13,7 +13,9 @@ void hr_check(HRESULT hr,const char* operation);
 struct ComSession { ComSession();~ComSession();ComSession(const ComSession&)=delete;ComSession& operator=(const ComSession&)=delete; };
 class Wmi {
  ComPtr<IWbemServices> svc_;
- // One class definition per short-lived COM session; never cache active instance or state.
+ // Class and instance path are cached only during this short-lived transaction.
+ // Hardware state is never cached. Failures invalidate discovery.
+ mutable std::wstring cached_path_;
  mutable std::wstring cached_class_;
  mutable WmiObject cached_def_;
 public:

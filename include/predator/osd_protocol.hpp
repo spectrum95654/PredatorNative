@@ -15,6 +15,4 @@ struct OsdPosition {int x,y;};
 constexpr OsdPosition osd_position(int left,int top,int width,int height,int image_width,unsigned margin=osd_proportional_margin) noexcept {
  return {left+(width-image_width)/2,top+(margin==osd_proportional_margin?height/50:static_cast<int>(margin))};
 }
-const wchar_t* osd_filename(OsdState);
-std::wstring osd_size_folder(unsigned dpi);
 }

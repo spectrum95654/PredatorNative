@@ -18,7 +18,7 @@ inline constexpr GUID source_guid={0x5d3e9a59,0xe9d5,0x4b00,{0xa6,0xbd,0xff,0x34
 inline constexpr GUID percent_guid={0xa7ad8041,0xb45a,0x4cae,{0x87,0xa3,0xee,0xcb,0xb4,0x68,0xa9,0xe1}};
 class Panel {
  HWND parent{},current{};
- std::array<HWND,5> tiles{},cycles{};std::vector<HWND> controls;std::array<std::vector<HWND>,3> sections;std::array<HWND,3> headers{};std::array<bool,3> expanded{};std::map<HWND,POINT> base_positions;int section=-1;
+ std::array<HWND,5> tiles{},cycles{};std::vector<HWND> controls;std::array<std::vector<HWND>,1> sections;std::array<HWND,1> headers{};std::array<bool,1> expanded{};std::map<HWND,POINT> base_positions;int section=-1;
  HFONT font{},heading{};int dpi=96,top=0;bool shown=false,loaded=false,window_visible=true;
  hotkeys_model::Preferences prefs{};std::optional<predator::ProfileStatus> observed;
  HPOWERNOTIFY source_notify{},percent_notify{};
@@ -32,7 +32,7 @@ class Panel {
  void start_work(std::optional<predator::Profile> target={}){
   if(worker.joinable()){pending=true;return;}result={};
   worker=std::thread([this,target]{Result r;
-   try{predator::ComSession com;if(target){auto before=predator::get_profile();try{predator::set_profile(*target);if(before!=*target)r.changed=*target;}catch(...){r.failed=true;}}r.profile=predator::profile_status();}catch(...){if(target)r.failed=true;}
+   try{if(target){auto before=predator::get_profile();try{predator::set_profile(*target);if(before!=*target)r.changed=*target;}catch(...){r.failed=true;}}r.profile=predator::profile_status();}catch(...){if(target)r.failed=true;}
    result=std::move(r);
   });sync();
  }
@@ -43,7 +43,7 @@ public:
  ~Panel(){if(worker.joinable())worker.join();}
  void create(HWND h,HFONT f,HFONT title,int d,int y){parent=h;font=f;heading=title;dpi=d;top=y;
   control(L"STATIC",L"Perfiles de rendimiento",0,29,8,460,19,0,true);
-  control(L"STATIC",L"Perfil actual",0,29,28,460,17);
+  control(L"STATIC",L"Perfil actual · referencia energética PHN16-73",0,29,28,460,17);
   current=control(L"BUTTON",L"Perfil actual",BS_OWNERDRAW,29,46,462,hotkeys_model::layout::card_height,profile_card);
   control(L"STATIC",L"Seleccionar perfil",0,29,116+card_extra,460,17);
   for(unsigned i=0;i<5;++i)tiles[i]=control(L"BUTTON",hotkeys_model::names[i],BS_OWNERDRAW|WS_TABSTOP,29+93*static_cast<int>(i),135+card_extra,90,47,tile+static_cast<int>(i));

@@ -19,9 +19,22 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Configure x64
-        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DPREDATOR_BUILD_TESTS=OFF -DPREDATOR_BUILD_DIAGNOSTICS=OFF
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DPREDATOR_BUILD_TESTS=ON
       - name: Compile PredatorSenseNative
-        run: cmake --build build --config Release --target PredatorSenseNative_Setup_x64 --parallel
+        run: cmake --build build --config Release --parallel
+      - name: Run protocol and model tests on MSVC
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Inspect executable imports
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw "Visual Studio not found" }
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $dumpbin) { throw "dumpbin not found" }
+          foreach ($name in @('PredatorSenseNative','PredatorSenseNative_Setup_x64')) {
+            & $dumpbin.FullName /dependents "build/Release/$name.exe"
+            if ($LASTEXITCODE -ne 0) { throw "Import inspection failed: $name" }
+          }
       - name: Verify AMD64 executables
         shell: pwsh
         run: |

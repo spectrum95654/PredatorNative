@@ -20,14 +20,12 @@ public:
 #ifdef _WIN32
 #include <windows.h>
 namespace predator {
-enum class LockKey { Caps, Num };
 // Explicit host opt-in. One raw keyboard registration per process; does not suppress keys.
 // Receives key-release notification, NOT a confirmed global toggle state.
 class RawLockKeyMonitor {
 public:
  explicit RawLockKeyMonitor(HWND receiver);~RawLockKeyMonitor();
  RawLockKeyMonitor(const RawLockKeyMonitor&)=delete;RawLockKeyMonitor& operator=(const RawLockKeyMonitor&)=delete;
- static std::optional<LockKey> released(LPARAM raw_input);
  static std::optional<SpecialKey> special_released(LPARAM raw_input);
 };
 }

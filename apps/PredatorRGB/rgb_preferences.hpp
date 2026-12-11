@@ -22,7 +22,6 @@ struct Preferences {std::array<Device,3> devices;bool muted=false;};
 Mode default_mode(LedTarget,LedEffect);
 std::vector<LedSettings> reports(LedTarget,const Mode&);
 std::vector<LedSettings> active_reports(const Preferences&);
-std::vector<LedSettings> resume_aux_reports(const Preferences&);
 bool complete(const Preferences&) noexcept;
 Preferences default_preferences();
 Mode remembered(const Preferences&,LedTarget,LedEffect);

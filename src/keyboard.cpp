@@ -19,10 +19,10 @@ void init_keyboard(HidCollection& h,std::ostream* trace){request(h,keyboard_init
 KeyboardState read_timer(HidCollection& h,std::ostream* trace){return request(h,keyboard_read(),"Timer read",trace,decode_keyboard);}
 void validate_timer_state(const KeyboardState& s){if(s.state!=1||s.brightness>100||(s.timeout!=0&&s.timeout!=30))throw std::runtime_error("Unexpected timer state; state="+std::to_string(s.state)+", brightness="+std::to_string(s.brightness)+", timeout="+std::to_string(s.timeout));}
 }
-KeyboardState read_keyboard(std::ostream* trace){OperationLock l;note(trace,"Validate machine");require_supported_machine();note(trace,"Open COL01");HidCollection h;init_keyboard(h,trace);auto s=read_timer(h,trace);validate_timer_state(s);note(trace,"Read verified: timeout="+std::to_string(s.timeout));return s;}
+KeyboardState read_keyboard(std::ostream* trace){OperationLock l;note(trace,"Open COL01");HidCollection h;init_keyboard(h,trace);auto s=read_timer(h,trace);validate_timer_state(s);note(trace,"Read verified: timeout="+std::to_string(s.timeout));return s;}
 void set_keyboard_timeout(unsigned t,std::ostream* trace){
  if(t!=0&&t!=30)throw std::invalid_argument("Timeout 0 or 30");
- OperationLock l;note(trace,"Validate machine and power");require_supported_machine();require_ac50();note(trace,"Open COL01");HidCollection h;init_keyboard(h,trace);
+ OperationLock l;note(trace,"Validate power");require_ac50();note(trace,"Open COL01");HidCollection h;init_keyboard(h,trace);
  auto old=read_timer(h,trace);validate_timer_state(old);note(trace,"Before: brightness="+std::to_string(old.brightness)+", timeout="+std::to_string(old.timeout));if(old.timeout==t){note(trace,"Already configured; no write needed");return;}
  require_ac50();std::string ack;
  try{(void)request(h,keyboard_write(old.brightness,t),"Timer WRITE",trace,[](const Report& r){validate_keyboard_write_ack(r);return true;});}catch(const std::runtime_error& e){ack=e.what();note(trace,"Write stage error: "+ack);}
@@ -33,7 +33,7 @@ void set_keyboard_timeout(unsigned t,std::ostream* trace){
 }
 void set_keyboard_brightness(unsigned b,std::ostream* trace,bool force){
  if(b>100||b%25!=0)throw std::invalid_argument("Brightness 0,25,50,75,100");
- OperationLock l;require_supported_machine();require_ac50();HidCollection h;init_keyboard(h,trace);
+ OperationLock l;require_ac50();HidCollection h;init_keyboard(h,trace);
  auto old=read_timer(h,trace);validate_timer_state(old);if(old.brightness==b&&!force){note(trace,"Brightness already configured; no write");return;}
  require_ac50();std::string ack;
  try{(void)request(h,keyboard_write(b,old.timeout),"Brightness WRITE",trace,[](const Report& r){validate_keyboard_write_ack(r);return true;});}catch(const std::runtime_error& e){ack=e.what();note(trace,"Write stage error: "+ack);}
@@ -47,7 +47,6 @@ namespace predator {LockKeys lock_keys_for_current_thread(){return {(GetKeyState
 namespace predator {
 RawLockKeyMonitor::RawLockKeyMonitor(HWND receiver){if(!IsWindow(receiver))throw std::invalid_argument("Raw input receiver");RAWINPUTDEVICE device{1,6,RIDEV_INPUTSINK,receiver};if(!RegisterRawInputDevices(&device,1,sizeof(device)))throw std::runtime_error("Raw keyboard registration failed");}
 RawLockKeyMonitor::~RawLockKeyMonitor(){RAWINPUTDEVICE device{1,6,RIDEV_REMOVE,nullptr};RegisterRawInputDevices(&device,1,sizeof(device));}
-std::optional<LockKey> RawLockKeyMonitor::released(LPARAM input){RAWINPUT raw{};UINT size=sizeof(raw);auto n=GetRawInputData(reinterpret_cast<HRAWINPUT>(input),RID_INPUT,&raw,&size,sizeof(RAWINPUTHEADER));if(n==static_cast<UINT>(-1)||n<sizeof(RAWINPUTHEADER)+sizeof(RAWKEYBOARD)||raw.header.dwType!=RIM_TYPEKEYBOARD||!(raw.data.keyboard.Flags&RI_KEY_BREAK))return {};switch(raw.data.keyboard.VKey){case VK_CAPITAL:return LockKey::Caps;case VK_NUMLOCK:return LockKey::Num;default:return {};}}
 std::optional<SpecialKey> RawLockKeyMonitor::special_released(LPARAM input){
  RAWINPUT raw{};UINT size=sizeof(raw);auto n=GetRawInputData(reinterpret_cast<HRAWINPUT>(input),RID_INPUT,&raw,&size,sizeof(RAWINPUTHEADER));
  if(n==static_cast<UINT>(-1)||n<sizeof(RAWINPUTHEADER)+sizeof(RAWKEYBOARD)||raw.header.dwType!=RIM_TYPEKEYBOARD||!raw.header.hDevice)return {};

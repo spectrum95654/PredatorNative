@@ -1,7 +1,7 @@
 #pragma once
 #include "predator/protocol.hpp"
 namespace predator {
-// Exact order tested by AcerEC_Prueba_Boton_Ciclo_V5 on conventional AC.
+// Profile order observed on conventional AC.
 struct ProfileTransition { Profile before, after; };
 constexpr std::optional<Profile> next_ac_profile(Profile current) noexcept {
  switch(current){
@@ -39,9 +39,5 @@ constexpr std::optional<Profile> next_available_profile(Profile current,uint8_t 
   candidate=next_ac_profile(*candidate);
  }
  return std::nullopt;
-}
-// Conservative test envelope, not official Acer restrictions. HID 01 = conventional AC.
-constexpr bool ac_cycle_allowed(uint8_t hid_ac, uint8_t windows_ac, uint8_t battery) noexcept {
- return hid_ac==1 && windows_ac==1 && battery>=50 && battery<=100;
 }
 }

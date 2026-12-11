@@ -46,8 +46,6 @@ int main(){
  for(unsigned i=0;i<4;++i){auto r=led_effect(mb[i]);check(r==LedReport{0xa4,0x21,2,50,0,2,multi.colors[i].r,multi.colors[i].g,multi.colors[i].b,static_cast<uint8_t>(1u<<i),0});}
  auto experimental=p;remember(experimental,LedTarget::Keyboard,multi,true);check(!same_target(experimental,LedTarget::Keyboard,stat));
  auto roundtrip=decode(encode(experimental));check(same_target(roundtrip,LedTarget::Keyboard,multi));check(same_color(remembered(roundtrip,LedTarget::Keyboard,LedEffect::Direct).colors[3],direct.colors[3]));
- auto migrated=decode("rgb_version=2\nmode=0,2,50,0,0,255,0,255,0,0,0,0,0,0,0,0,0\nactive=0,2\n");
- check(same_target(migrated,LedTarget::Keyboard,stat));check(encode(migrated).find("rgb_version=3\n")==0);
  auto black=multi;for(auto& color:black.colors)color={0,0,0};remember(experimental,LedTarget::Keyboard,black,true);check(same_target(decode(encode(experimental)),LedTarget::Keyboard,black));
  auto button=default_mode(LedTarget::Button,LedEffect::Breathing);button.brightness=50;button.colors[0]={0,0,255};
  check(led_effect(reports(LedTarget::Button,button).front())==LedReport{0xa4,0x65,4,50,3,0,0,0,255,0,0});remember(p,LedTarget::Button,button,true);
@@ -60,19 +58,20 @@ int main(){
  reject([&]{auto m=direct;m.effect=LedEffect::OperatingMode;remember(p,LedTarget::Keyboard,m,true);});
  reject([&]{auto m=direct;m.brightness=101;remember(p,LedTarget::Keyboard,m,true);});
  reject([&]{auto m=default_mode(LedTarget::Keyboard,LedEffect::Wave);remember(p,LedTarget::Lid,m,true);});
- for(auto s:{"rgb_version=2\nactive=0,6\n","rgb_version=2\nactive=0,12\n","rgb_version=4\n","rgb_version=2\nactive=3,2\n","rgb_version=2\nactive=0,256\n"})reject([&]{decode(s);});
+ for(auto s:{"rgb_version=2\n","rgb_version=2\nactive=0,12\n","rgb_version=4\n","rgb_version=2\nactive=3,2\n","rgb_version=2\nactive=0,256\n"})reject([&]{decode(s);});
  reject([&]{decode(encoded+"active=0,2\n");});
  // General off must preserve all active/inactive modes, with only three black static reports.
  check(complete(p));check(!complete(Preferences{}));auto muted=p;muted.muted=true;
  auto off=active_reports(muted);check(off.size()==3);for(size_t i=0;i<off.size();++i){const auto& r=off[i];check(r.target==target_at(i)&&r.brightness==0&&r.effect==LedEffect::Static&&same_color(r.color,{0,0,0}));}
- // Resume restores only configured aux devices, including muted/off state.
- auto aux=resume_aux_reports(p);check(aux.size()==2);check(led_effect(aux[0])==led_effect(reports(LedTarget::Button,button).front()));check(led_effect(aux[1])==led_effect(reports(LedTarget::Lid,lid).front()));
- auto aux_off=resume_aux_reports(muted);check(aux_off.size()==2);for(auto l:aux_off)check(l.target!=LedTarget::Keyboard&&l.brightness==0&&same_color(l.color,{0,0,0}));
- Preferences partial;remember(partial,LedTarget::Keyboard,direct,true);check(resume_aux_reports(partial).empty());remember(partial,LedTarget::Lid,lid,true);auto one=resume_aux_reports(partial);check(one.size()==1&&one[0].target==LedTarget::Lid);check(resume_aux_reports(Preferences{}).empty());
+ // Logon and resume use the same full RGB preferences, including partial configurations.
+ auto restored=active_reports(loaded);check(restored.size()==6);check(restored[0].target==LedTarget::Keyboard);
+ check(led_effect(restored[4])==led_effect(reports(LedTarget::Button,button).front()));
+ check(led_effect(restored[5])==led_effect(reports(LedTarget::Lid,lid).front()));
+ Preferences partial;remember(partial,LedTarget::Keyboard,direct,true);check(active_reports(partial).size()==4);remember(partial,LedTarget::Lid,lid,true);auto some=active_reports(partial);check(some.size()==5&&some.back().target==LedTarget::Lid);
  auto mute_text=encode(muted);check(mute_text.find("muted=1\n")!=std::string::npos);auto reloaded=decode(mute_text);check(reloaded.muted);reloaded.muted=false;check(encode(reloaded)==encoded);
  check(!decode(encoded).muted);check(!decode(encoded+"muted=0\n").muted);
  reject([&]{decode("rgb_version=2\nmuted=1\n");});reject([&]{decode(mute_text+"muted=0\n");});reject([&]{decode(encoded+"muted=2\n");});
- auto defaults=default_preferences();check(complete(defaults)&&!defaults.muted&&active_reports(defaults).size()==6);check(remembered(defaults,LedTarget::Button,LedEffect::Direct).brightness==100);check(remembered(defaults,LedTarget::Keyboard,LedEffect::Direct).brightness==50);
+ auto defaults=default_preferences();check(complete(defaults)&&!defaults.muted&&active_reports(defaults).size()==3);check(remembered(defaults,LedTarget::Button,LedEffect::Static).brightness==50);check(remembered(defaults,LedTarget::Keyboard,LedEffect::Static).brightness==50);
  // No preference means no writes. Persistence only after real changes; empty preferences never restored.
  check(active_reports(Preferences{}).empty());check(!preferences_changed(p,p));
  check(preferences_changed(p,loaded));check(preferences_changed(p,muted));

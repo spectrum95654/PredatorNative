@@ -31,13 +31,16 @@ struct BatteryTelemetry {
  std::wstring manufacturer;
 };
 inline std::optional<uint32_t> battery_capacity(uint32_t raw,bool absolute) noexcept {
- if(!absolute||raw==0xffffffffu)return std::nullopt;return raw;
+ if(!absolute||raw==0xffffffffu)return std::nullopt;
+ return raw;
 }
 inline std::optional<uint32_t> battery_voltage(uint32_t raw) noexcept {
- if(!raw||raw==0xffffffffu)return std::nullopt;return raw;
+ if(!raw||raw==0xffffffffu)return std::nullopt;
+ return raw;
 }
 inline std::optional<int32_t> battery_rate(int32_t raw,bool absolute) noexcept {
- if(!absolute||raw==(std::numeric_limits<int32_t>::min)())return std::nullopt;return raw;
+ if(!absolute||raw==(std::numeric_limits<int32_t>::min)())return std::nullopt;
+ return raw;
 }
 inline std::optional<double> battery_current_a(const BatteryTelemetry& b) noexcept {
  if(!b.rate_mw||!b.voltage_mv||!*b.voltage_mv)return std::nullopt;

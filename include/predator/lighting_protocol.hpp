@@ -8,7 +8,9 @@ struct LedColor { std::uint8_t r,g,b; };
 struct LedCaps { LedTarget target; unsigned zones; std::uint32_t modes; };
 LedReport led_select(LedTarget target);
 LedCaps parse_led_caps(const LedReport&,LedTarget);
-void validate_led_targets(const LedReport&);
+unsigned led_target_mask(const LedReport&);
+unsigned led_target_bit(LedTarget);
+bool led_target_available(unsigned mask,LedTarget);
 // Logical modes. Direct is a software-only ID; both Direct and Static use wire ID 0x02.
 // 0x06 (Operating Mode) is historical and deliberately not writable.
 enum class LedEffect : std::uint8_t { Static=2, Breathing=4, Neon=5, OperatingMode=6, Wave=7, Shifting=8, Zoom=9, Meteor=10, Twinkling=11, Direct=12 };
@@ -17,5 +19,4 @@ bool led_supports(const LedCaps&,LedEffect) noexcept;
 LedReport led_effect(const LedSettings&);
 // Encode actual hardware transmission, preserving saved static color when brightness is zero.
 LedReport led_wire_effect(const LedSettings&, const LedCaps&);
-LedReport led_static(LedTarget,unsigned mask,unsigned brightness,LedColor);
 }

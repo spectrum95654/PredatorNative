@@ -1,27 +1,51 @@
-# v0.5.66
+# Historial de cambios
+
+## v0.5.69 — Segunda auditoría
+
+- Documentación autocontenida: sin referencias a archivos de investigación ausentes ni rutas de respaldo retiradas.
+- Restauración RGB: omite destinos ausentes de una respuesta A1 válida; las operaciones explícitas siguen siendo estrictas. Las capacidades A3 se comprueban antes de escribir.
+- Retira funciones Raw Input y ramas de prueba históricas sin consumidores de producción; las pruebas del botón ejercitan la lógica real de ciclo. Las referencias de RAM quedan únicamente en documentación. CI ejecuta también las pruebas nativas de modelos y protocolos, y registra dependencias PE.
+- Consulta el estado de los 52 puntos en `docs/AUDIT.md`. Compilación física y mediciones Windows pendientes.
+
+## v0.5.68 — Refactorización
+
+- Retira restricciones por modelo/BIOS, Información del equipo, diagnóstico obsoleto, scripts y respaldos históricos.
+- Simplifica bibliotecas, preferencias, recursos, dependencias y CI. Esquema INI estricto, sin migración; RGB blanco estático al 50 %.
+- Optimiza enumeración/selección HID y consultas WMI dentro de las transacciones, recuperación por eventos y coordinación de procesos.
+- Mantiene las guardas de hardware, restauración RGB independiente de perfiles y arquitectura nativa AMD64.
+- Consolida documentación y pruebas. Véase `docs/AUDIT.md` para el estado de verificación.
+
+Las entradas anteriores son históricas; pueden mencionar rutas, opciones o mecanismos que ya no existen.
+
+## v0.5.67
+
+- Reanudación: elimina `--restore-aux` y reutiliza `--restore` de inicio de sesión para los tres dispositivos RGB. Espera única de 10 s, programación antes de reconectar las fuentes de Runtime, alternativa PBT_APMRESUMESUSPEND si falta la notificación automática. Eventos de alimentación para recuperación pendiente. Mantiene guardas y apagado general. Reintento global único tras 3 s en caso de error. Sin polling ni servicios nuevos.
+- Guarda también los ajustes de teclado aplicados desde la GUI sin esperar al cierre. El brillo restaurado es el último guardado; cambios Fn con GUI cerrada no se persisten automáticamente. Validación MSVC y física pendiente.
+
+## v0.5.66
 
 - Reanudación: Hotkeys agenda una única recuperación de botón y tapa por A4 (3 s), mediante `--restore-aux`; no escribe teclado, Fn, perfil ni ventiladores. Se respeta apagado global, configuración ausente y guardas CA/50 %. En alimentación no apta espera un evento de alimentación; reintento temporal único para destinos fallidos.
 - Preferencias RGB de botón/tapa y apagado general se guardan tras aplicación correcta, incluso con la GUI abierta; sin cambios de formato. Pruebas portables de selección de destinos y apagado. Validación MSVC y física pendiente.
 
-# v0.5.65
+## v0.5.65
 
 - Corrección de compilación MSVC C2120 en `apps/PredatorSettings/main.cpp`: se elimina un `void` residual antes de `scroll_system`. Sin cambios funcionales respecto a v0.5.64.
 
-# v0.5.64
+## v0.5.64
 
 - Refrigeración: se elimina el bloqueo histórico a Equilibrado en `set_fans` y `set_manual_fans`. Se verifica que el perfil no cambie durante cada operación; se mantienen las guardas existentes y la recuperación AUTO manual. Se muestran errores de escritura y relectura. Prueba física en Eco y Silencioso pendiente.
 - Iluminación: etiqueta única Brillo (%) para los tres dispositivos, sin alterar la lectura automática A0 del teclado. Rendimiento: se retira la línea de límites medidos y se mantienen las referencias CPU/GPU.
 
-# v0.5.63
+## v0.5.63
 
 - Créditos: botón compacto normal, sin flecha ni cambio de texto. Conserva la ventana emergente independiente de versiones anteriores, sin expandir ni redimensionar la GUI. Se mantienen las dimensiones y fuente de v0.5.62 y los mecanismos de cierre existentes. Sin cambios en los demás módulos.
 
-# v0.5.62
+## v0.5.62
 
 - Se recupera el botón Créditos y su panel desplegable de la v0.5.60, sin recuperar el título duplicado ni los créditos de la bandeja. Botón de 80 × 24 píxeles lógicos, fuente Segoe UI de 11 píxeles lógicos, junto a la versión; altura de cabecera sin cambios.
 - Sin cambios en HID, OSD, arranque, preferencias, ciclo de perfiles ni lógica residente. Validación visual y MSVC pendientes.
 
-# v0.5.61
+## v0.5.61
 
 - Brillo definitivo: A0 solo teclado, A4 botón y tapa. Teclado con cinco niveles nativos, lectura automática y sincronización visual sin escrituras; A4 conserva colores/efectos (incluidas cuatro zonas). Se retiran selector experimental y botón de lectura. El brillo de botón/tapa mostrado sigue siendo el valor configurado; lectura real pendiente de protocolo validado.
 - Restauración/importación/apagado general usan A0 para brillo del teclado. Valores antiguos no nativos se redondean al nivel más cercano al aplicar; no se modifican preferencias al abrir únicamente.
@@ -30,31 +54,31 @@
 - Sin polling residente nuevo. Lectura automática cada 1,5 s únicamente con teclado en primer plano; se suspende cuando hay edición o trabajo pendiente.
 - Validación: pruebas portables; MSVC y hardware pendientes.
 
-# v0.5.60
+## v0.5.60
 
 - Iluminación: brillo EC leído del teclado en la etiqueta del brillo, con consulta puntual al entrar y tras operaciones RGB. Se conserva independiente del ajuste A4 y no se alteran preferencias ni deslizadores.
 - Botón Leer brillo en las tres pestañas: consulta EC y prueba GetFeature A4 de los tres destinos ENE usando selección A2 y capacidades A3. Muestra tramas crudas o ausencia de respuesta, sin deducir brillo ni confirmar lectura independiente. No envía A4 SET ni A0 SET de brillo. Sin polling permanente.
 - Validación física y MSVC pendientes.
 
-# v0.5.59
+## v0.5.59
 
 - Estático de teclado: cuatro selectores RGB reutilizando la UI existente. Con colores distintos se envían cuatro tramas A4 modo 02, byte 5 = 02 y máscaras 01/02/04/08; con colores iguales se conserva la trama global validada (0F). Directo sigue usando byte 5 = 00 y conserva su paleta independiente.
 - RGB v3: lectura de v2 con réplica del antiguo color global de Estático a las cuatro zonas; sin cambios al formato exterior de settings.ini. Los lectores v2 no admiten RGB v3. El apagado general mantiene tres tramas negras globales y no cambia las paletas recordadas.
 - Hipótesis de memorias físicas separadas no demostrada. Pruebas físicas pendientes. Sin cambios en A0/A4 experimental, otros dispositivos, OpMode, tareas ni polling.
 
-# v0.5.58
+## v0.5.58
 
 - Sistema: el selector temporal A0/A4 después de POST se aplica a los controles de brillo de teclado, botón de perfiles y logotipo.
 - Para los tres dispositivos se utiliza el mismo comando A0 de brillo del EC ya validado en teclado; no se introducen IDs ni subcomandos hipotéticos. Los ajustes de botón/tapa pueden cambiar el teclado y no confirman control independiente.
 - Solo brillo: A0 sin A4 al activar el selector. Efecto/color/velocidad/dirección: A4 con la configuración del dispositivo, seguido de A0. Las pruebas A0 de solo brillo de botón/tapa no se guardan como preferencias verificadas; la ruta de teclado conserva la política previa.
 - Alternar el selector no escribe HID, invalida la deduplicación de los tres dispositivos y no cambia preferencias persistentes. Sin cambios en OpMode, restauración, apagado general, tareas, polling ni requisitos de seguridad. Validación física y MSVC pendientes.
 
-# v0.5.57
+## v0.5.57
 
 - Sistema: selector experimental A0/A4 inmediatamente después de Animación de arranque (POST), antes de Batería. Posición fija dentro del panel, independiente de las secciones desplegables. Sin cambios en la lógica HID, RGB ni preferencias.
 - Pruebas de geometría actualizadas.
 
-# v0.5.56
+## v0.5.56
 
 - Sistema: selector temporal de brillo A0/A4, apagado por defecto, solo durante la sesión de la GUI. Cambiarlo no escribe HID ni altera el INI.
 - En modo A0, las ediciones exclusivamente de brillo del teclado usan A0 GET/SET/GET con el temporizador leído del EC; cambios de efecto, color, velocidad o dirección mantienen A4 y después sincronizan el brillo mediante A0. Sin A0 en botón ni tapa (protocolo no validado). Se conserva el rango 0–100 para investigar; 10 % no persistió tras inactividad en pruebas físicas previas.
@@ -62,7 +86,7 @@
 - La relectura verifica el EC, no la intensidad ni el efecto visual. Una edición A0 sin efecto previamente guardado no guarda un efecto ficticio. A4 al configurar un efecto con brillo cero conserva la normalización anterior (negro para Directo/Estático); probar explícitamente la recuperación de colores en ese caso.
 - Validación MSVC y física pendientes.
 
-# v0.5.55
+## v0.5.55
 
 - OSD: los cinco iconos de perfil se componen sobre el fondo oscuro real (30,30,30), sin recuadro blanco; GDI existente.
 - Créditos: ventana emergente propiedad de la GUI, sin activación ni borde de sistema; región redondeada y dibujo explícito de nombre, correo y tres líneas restantes en su DC independiente. No cambia el tamaño ni la distribución. Cierre con botón, fuera, Escape o movimiento. Validación visual pendiente.
@@ -71,12 +95,12 @@
 - Añade versión PE a ambos ejecutables, generada por CMake, y verificación en GitHub Actions. No se afirma que un binario anterior estuviera mal compilado; se facilita verificarlo.
 - Brillo del teclado tras temporizador: investigación pendiente. `--keyboard-info` consulta brillo EC y temporizador una vez; no modifica brillo ni firmware ni incorpora actividad residente. No se toca el brillo RGB ni las tramas de escritura hasta confirmar comportamiento físico.
 
-# v0.5.54
+## v0.5.54
 
 - Batería usa el mismo botón Win32, texto centrado y flechas que Procesador y Preferencias; elimina dibujo especial.
 - Créditos: panel hijo opaco y redondeado, etiquetas estáticas nativas independientes para autor, correo y datos del proyecto, ancho medido y cierre existente. Se elimina WS_EX_TRANSPARENT para evitar conflictos de repintado. Sin cambios en configuración, protocolos ni actividad residente. Compilación MSVC y verificación visual pendientes.
 
-# v0.5.53
+## v0.5.53
 
 - Interruptor RGB general encima de dispositivos; Preferencias centralizadas en Sistema.
 - INI común en la raíz de PredatorNative. Sin migración de archivos antiguos: inicio limpio por decisión del usuario.
@@ -215,7 +239,7 @@
 - Sin cambios a protocolos de hardware, monitorización u OSD.
 - Pruebas portables 12/12; instalación Windows pendiente.
 
-# v0.5.33
+## v0.5.33
 
 - Nombre y objetivo CMake PredatorSenseNative; icono ICO integrado y compartido con bandeja. Créditos en menú desplegable. Pestañas Rendimiento, Refrigeración, Iluminación y Sistema; Rendimiento inicial y tres secciones plegables.
 - OSD propios GDI para cinco perfiles y ocho estados de teclas, arriba centrados, referencia 178x128 / 2 % / 1 s (margen y duración exactos pendientes). Sin recursos gráficos externos en producción.
@@ -223,31 +247,31 @@
 - Se conservan protocolos de hardware, intervalo Cooling 1 s, preferencias, tareas y separación de procesos. Actualizar las rutas de tareas existentes al nuevo EXE. No se cambia automáticamente política de CPU al cambiar perfil.
 - Pendientes: MSVC, comprobación física, clases de eficiencia, OSD exacto, persistencia tras suspensión, Copilot, sonido POST, MHz e instalador definitivo.
 
-# v0.5.32
+## v0.5.32
 
 - PredatorHotkeys: perfil actual, selección directa y filtro de perfiles del botón físico, con iconos propios GDI (hoja, luna, balanza, rayo y llama).
 - Bandeja nativa `Shell_NotifyIconW`, recuperación `TaskbarCreated`, selección de perfil, apertura y salida; se conserva una sola instancia residente.
 - Interruptores de escucha, inicio de sesión mediante Task Scheduler, bandeja y OSD independientes; botón Predator configurable. Preferencias independientes de RGB, actualización por mensajes sin sondeo continuo.
 - Se mantienen las guardas de perfil, orden del ciclo, RGB/Cooling/Sistema independientes y monitorización de Cooling de v0.5.31. Pruebas portables 12/12; MSVC y hardware pendientes.
 
-# v0.5.31
+## v0.5.31
 
 - Cooling: intervalo fijo de 1 s; eliminado el selector.
 - PredatorHotkeys: cuarto módulo y modo residente separado `--hotkeys`, con parada explícita, OSD nativo y tarea de inicio opcional.
 - Sin cambios a settings.ini ni restauración RGB. MSVC y prueba física pendientes.
 
-# v0.5.30
+## v0.5.30
 
 - Cooling: un GetGamingSysInfo por turno, rotación de cuatro sensores; modo/consignas al entrar y al modificar, sin sondeo repetido de configuración.
 - Sistema: intervalo de consulta 1/2 segundos, 2 por defecto, solo en RAM. Sin cambios al INI, guardas térmicas, protocolos de escritura ni logs.
 - Mantener las últimas lecturas de los otros sensores, cancelar al salir/minimizar y evitar temporizadores adelantados.
 
-# v0.5.29
+## v0.5.29
 
 - PredatorCooling: cancelar la pasada de sensores al salir del módulo, ocultar, minimizar o cerrar; verificar la cancelación antes de cada lectura WMI de temperatura/RPM. No mostrar una pasada cancelada. Mantener las guardas térmicas y relecturas de las escrituras aceptadas.
 - Sin cambios visuales, de protocolos, persistencia ni frecuencia de muestreo.
 
-# v0.5.28 — PredatorCooling: paneles y modos independientes
+## v0.5.28 — PredatorCooling: paneles y modos independientes
 
 - Paneles CPU/GPU con temperatura y RPM destacadas, controles 0–100 % (paso 1) e interruptores Automático independientes.
 - Reconocimiento de 0x43, 0xC1 y 0xC3 como Personalizado. Ambos automáticos se representa mediante 0x41.
@@ -256,7 +280,7 @@
 - 0 % y 10 % confirmados por usuario mediante PredatorSense y WMI, no mediante escritura de esta versión.
 - Sin logs, servicios, dependencias adicionales ni cambios a RGB o Sistema. 12 pruebas portables; MSVC y hardware pendientes.
 
-# v0.5.27 — Tres módulos y PredatorCooling
+## v0.5.27 — Tres módulos y PredatorCooling
 
 - Navegación principal PredatorRGB / PredatorCooling / Sistema, botones nativos con iconos GDI; subpestañas RGB conservadas.
 - Ventiladores Auto, Máximo y Personalizado, lectura de CPU/GPU y RPM únicamente en Cooling visible; pausa al minimizar o cambiar de módulo.
@@ -265,57 +289,57 @@
 - Altura adaptable y un turno de trabajo temporal compartido.
 - 12 pruebas portables; MSVC y hardware pendientes.
 
-# v0.5.26 — Telemetría de batería solo al desplegar
+## v0.5.26 — Telemetría de batería solo al desplegar
 
 - Los seis ajustes de Sistema se leen al abrir y se verifican individualmente al modificarlos. Sin consulta inicial de telemetría.
 - Suscripciones de alimentación y refrescos solo en Sistema con Batería expandida; cancelar peticiones pendientes al ocultar. La lectura en curso puede concluir sin reintentos.
 - Sin cambios de estética, protocolos, persistencia, dependencias ni logs.
 
-# v0.5.25 — Batería actualizada por eventos de Windows
+## v0.5.25 — Batería actualizada por eventos de Windows
 
 - Refresca la información al expandir Batería y al volver a Sistema; con la sección visible, atiende cambios de alimentación, porcentaje y reanudación mediante notificaciones Win32 y un temporizador de agrupación de una sola ejecución (500 ms).
 - Conserva la corrección COM/DCOM de temperatura y serializa la consulta con las operaciones existentes. Sin consultas periódicas, logs, cambios de interfaz ni persistencia.
 
-# v0.5.24 — Temperatura de batería por COM/DCOM
+## v0.5.24 — Temperatura de batería por COM/DCOM
 
 - BatteryControl.GetBattInfoInterface admite ReturnValue ausente o nulo tras ExecMethod exitoso. Se rechazan False explícito, tipos inesperados, errores y temperaturas inválidas. El usuario confirmó 2964 (23,25 °C) sin ReturnValue por DCOM.
 - Sin cambios estéticos salvo versión, sin nuevas consultas, escrituras, registros ni dependencias.
 
-# v0.5.23 — Límite de carga fuera del desplegable
+## v0.5.23 — Límite de carga fuera del desplegable
 
 - Sistema muestra el límite del 80 % justo después de Carga USB apagado, independientemente de la expansión. Batería contiene únicamente las trece filas de lectura. Altura cliente 405/703 px a 96 DPI. Sin cambios de protocolo ni persistencia.
 
-# v0.5.22 — Batería desplegable en Sistema
+## v0.5.22 — Batería desplegable en Sistema
 
 - Sección Batería contraída por defecto, con límite de carga al 80 % y 13 filas informativas; ancho fijo, altura dinámica.
 - Consulta puntual nativa de estado, capacidades, tensión, potencia y fabricante; corriente y porcentaje calculados. Se rechazan unidades relativas y valores desconocidos. Salud WMI y temperatura WMI alternativa se conservan.
 - Sin sondeo, registros, nuevas dependencias ni cambios al INI.
 
-# v0.5.21 — Temperatura de batería mediante WMI Acer
+## v0.5.21 — Temperatura de batería mediante WMI Acer
 
 - Conserva ciclos y temperatura nativos; si BatteryTemperature no está disponible, consulta BatteryControl.GetBattInfoInterface (batería 1, índice 0x08). Requiere ReturnValue TRUE y temperatura válida. El usuario confirmó 2963 (23,15 °C) en PHN16-73; no se realizan escrituras.
 - Sin cambios visuales (salvo versión), logs, sondeo ni dependencias nuevas. La temperatura desconocida sigue mostrándose como —.
 
-# v0.5.20 — Corrección de compilación MSVC
+## v0.5.20 — Corrección de compilación MSVC
 
 - Incluye winioctl.h antes de poclass.h en src/battery.cpp para las macros IOCTL de batería con WIN32_LEAN_AND_MEAN. Sin cambios funcionales ni visuales.
 
-# v0.5.19 — Cabecera compacta y persistencia de brillo RGB
+## v0.5.19 — Cabecera compacta y persistencia de brillo RGB
 
 - Cabecera Segoe UI seminegrita de 13 px lógicos (antes 16).
 - Conserva el brillo de los tres dispositivos al cerrar, incluso el último valor editable en Modo operativo; el reporte HID de ese modo mantiene brillo cero. Compatible con INI anteriores. Sin logs ni escrituras periódicas.
 
-# v0.5.18 — Animación POST y altura adaptable
+## v0.5.18 — Animación POST y altura adaptable
 
 - Sistema incorpora el interruptor de animación POST (WMI selector 0x06), lectura confirmada y escritura con relectura. No controla el sonido independiente.
 - Ventana de ancho fijo y altura automática según pestaña y efecto; se excluye la lista desplegable del cálculo. Sin logs ni nuevos hilos.
 - Desactivación física validada por el usuario; reactivación física y persistencia pendientes de comprobar.
 
-# v0.5.17 — Telemetría de batería
+## v0.5.17 — Telemetría de batería
 
 - Sistema muestra ciclos y temperatura de batería mediante IOCTL de Windows, una lectura al abrir. Sin logs ni sondeo; datos no disponibles se muestran como —.
 
-# v0.5.16 — Interfaz clara unificada sin logs
+## v0.5.16 — Interfaz clara unificada sin logs
 
 - Cuatro pestañas Win32: Teclado, Botón de perfiles, Logotipo exterior y Sistema. GDI claro, selectores y deslizadores a ancho completo; cuatro colores en una fila.
 - Eliminadas casillas de dispositivo y zona; cada edición aplica el dispositivo completo, sin modificar preferencias de dispositivos no editados. Brillo cero o negro para apagar.
@@ -323,7 +347,7 @@
 - Eliminados todos los archivos de registro y trazas de PredatorSettings, incluido --restore. No se borran archivos de versiones anteriores. Se mantiene settings.ini con guardado atómico al cierre.
 - Sin cambios en protocolos, elevación, tarea RGB ni requisitos de alimentación.
 
-# v0.5.15 — Tema oscuro nativo y permisos WMI
+## v0.5.15 — Tema oscuro nativo y permisos WMI
 
 - GDI y controles Win32: pestañas oscuras, contorno azul, selectores y campos redondeados, barras finas e interruptores azules; efectos dinámicos usan el ancho disponible.
 - Manifest de administrador para PredatorSettings; tarea RGB con HighestAvailable, registrar nuevamente con la misma cuenta.
@@ -331,19 +355,19 @@
 - Lecturas iniciales de Sistema tras el temporizador, incluso si Sistema aún no está visible. No hay sondeo periódico.
 - Sin cambios en los comandos de hardware ni en la persistencia RGB al cerrar.
 
-# v0.5.14 — Persistencia RGB al cerrar
+## v0.5.14 — Persistencia RGB al cerrar
 
 - Carga inicial del INI; aplicación automática al hardware y cambios exitosos en RAM. Guardado atómico único al cierre normal si existen diferencias RGB efectivas, sin respaldo permanente.
 - El temporizador se consulta y modifica exclusivamente en hardware; el modo --restore solo restaura RGB. El campo legado del temporizador se ignora y se retira al siguiente guardado efectivo.
 - El cierre espera los trabajos y cambios pendientes; si falla el guardado permite reintentar cerrando de nuevo. Sin modificaciones de interfaz ni protocolo.
 
-# v0.5.13 — Navegación y temporizador
+## v0.5.13 — Navegación y temporizador
 
 - Sistema pasa a un botón en la esquina superior derecha de la cabecera; alterna con la última pestaña RGB.
 - Temporizador de 30 s trasladado a Sistema; mantiene lectura inicial y verificación de cambios.
 - Eliminados los botones Releer. Si falla una consulta, se muestra Sin verificar; reabrir permite repetirla. Sin polling ni cambios de protocolo.
 
-# v0.5.12 — PredatorSettings unificado
+## v0.5.12 — PredatorSettings unificado
 
 - Una sola ventana con pestañas Teclado, Botón de perfiles, Logotipo exterior y Sistema; cabecera PredatorSettings V0.5.12 PHN16-73. Se mantienen controles RGB, guardado automático, lectura real del temporizador y aplicación automática por ajuste WMI.
 - Sistema utiliza dos columnas, la misma tipografía e interruptores de RGB; batería y Overdrive con interruptores, MUX y USB con selectores. No hay botones Aplicar. Oculta controles hasta verificar el hardware y durante la escritura; Releer no escribe.
@@ -351,20 +375,20 @@
 - Único objetivo y artefacto PredatorSettings.exe. --restore mantiene la ruta de preferencias RGB y no toca ajustes del equipo. Se conserva el nombre de la tarea RGB para reemplazar la acción antigua al volver a ejecutar el instalador.
 - Retirado apps/PredatorRGB/main.cpp; el punto de entrada está ahora en apps/PredatorSettings/main.cpp. Las bibliotecas y protocolos no cambian.
 
-# v0.5.11 — Primera aplicación PredatorSettings y compilación dual
+## v0.5.11 — Primera aplicación PredatorSettings y compilación dual
 
 - Nueva GUI Win32 compacta e independiente para MUX, límite de carga, carga USB apagado y Overdrive; salud de batería de solo lectura. Consulta inicial antes de habilitar controles, cambios explícitos por fila y relectura.
 - Operaciones WMI en un único hilo temporal por tarea, espera de eventos sin polling, cierre tras finalizar, sin tareas de arranque ni restauración de Settings. Se conservan validaciones existentes de modelo/BIOS, alimentación, firma WMI y MUX.
 - CMake y GitHub Actions generan PredatorRGB y PredatorSettings en Release AMD64 /MT; artefactos separados, verificación PE y SHA256. Cooling y Hotkeys no se compilan como ejecutables. RGB solo cambia su cabecera de versión.
 - Nueva suite portable settings_app: conversiones MUX/USB, límites, estados no verificados y bloqueo de cambios redundantes; 12/12 suites superadas en Linux. Compilación MSVC y prueba física pendientes.
 
-# v0.5.10 — Estado inicial real del temporizador
+## v0.5.10 — Estado inicial real del temporizador
 
 - Inicia la consulta HID antes de mostrar la ventana; el interruptor permanece oculto hasta verificar 0 o 30 s. Nunca se deduce el estado desde disco.
 - Durante una lectura/escritura muestra un texto de progreso, sin interruptor provisional. Si falla la verificación, permite releer manualmente sin escribir. Sin sondeo ni reintentos automáticos nuevos.
 - Se conserva la restauración programada, preferencias RGB y protocolo HID.
 
-# v0.5.9 — Auditoría de eventos, operaciones y preferencias RGB
+## v0.5.9 — Auditoría de eventos, operaciones y preferencias RGB
 
 - Un solo hilo temporal para operaciones RGB o temporizador; el hilo GUI espera mensajes o finalización del hilo mediante `MsgWaitForMultipleObjectsEx`, sin sondeo ni notificaciones de finalización que se puedan perder. Cierre espera las operaciones iniciadas y drena los cambios pendientes una vez; no reintenta indefinidamente.
 - Cola de cambios con plazo monotónico de 300 ms; un WM_TIMER antiguo no adelanta un cambio nuevo. Se descartan notificaciones redundantes de deslizadores y se evitan escrituras al cargar o cambiar pestañas.
@@ -373,50 +397,50 @@
 - La comprobación WMI de modelo/BIOS se almacena solo tras éxito por proceso; se conserva la comprobación de alimentación por operación. Sin cambios de protocolo, dependencias o servicios. Registro de errores por lote; si el temporizador se aplicó pero no pudo guardarse, se distingue de una lectura no verificada.
 - CI ejecuta pruebas portables antes de compilar y publicar únicamente PredatorRGB.exe. No se han realizado pruebas físicas ni compilación MSVC local.
 
-# v0.5.8 — Pestañas y valores numéricos editables
+## v0.5.8 — Pestañas y valores numéricos editables
 
 - Tres pestañas Win32 nativas, cliente compacto de 520×406 px lógicos, controles de cada dispositivo independientes.
 - Brillo 0–100 y velocidad 1–9 / 1–5 mediante barra o campo numérico editable; Enter o pérdida de foco confirma, valores inválidos restauran el anterior sin escribir. Cierre confirma campo activo.
 - Se mantiene guardado automático, colores estáticos, dirección solo Onda y temporizador independiente. Sin cambios de protocolo ni archivos eliminados.
 
-# v0.5.7 — Aplicación y guardado RGB automáticos
+## v0.5.7 — Aplicación y guardado RGB automáticos
 
 - Retirado el botón Aplicar y guardar RGB; agrupa cambios durante 300 ms y aplica solo el dispositivo editado.
 - La apertura y selección de dispositivo no escriben RGB. El cierre procesa cambios pendientes.
 - Preserva preferencias de otros dispositivos y del temporizador; evita escrituras equivalentes y conserva el último guardado si falla.
-- Sin diálogos de confirmación; error discreto en el título y diagnóstico en last_apply.log.
+- Sin diálogos de confirmación; error discreto en el título y diagnóstico local de esa versión.
 
-# v0.5.6 — Panel de dispositivos, barras y respuesta del temporizador
+## v0.5.6 — Panel de dispositivos, barras y respuesta del temporizador
 - Diseño inspirado en la organización de OpenRGB: lista de teclado, botón de perfiles y tapa; parámetros del seleccionado al centro y colores estáticos con muestras RGB a la derecha. Win32 nativo, Segoe UI 12/16, sin Qt, sin cambio de arquitectura.
 - Barras de velocidad enteras 1–9 (teclado) y 1–5 (botón y tapa); brillo 0–100 en todos los dispositivos salvo OPMODE. El brillo del botón vuelve a editarse y se preserva en preferencias. Se mantienen colores editables solo en estático, dirección solo en Onda y OPMODE experimental. La eficacia física del brillo del botón debe comprobarse.
 - Evidencia v0.5.5: timer WRITE retorna A0 00 E0 0A 00 + FF; relectura posterior verificó 30 s, conservando brillo 100. Nuevo validador específico reconoce esa respuesta sin reintentos innecesarios; exige relectura del estado real antes de informar éxito. No se repite ninguna escritura. Si falla guardado de preferencias, no se informa éxito.
 - Actions continúa publicando exclusivamente PredatorRGB.exe. Sin archivos nuevos o eliminados. Bibliotecas y backup intactos.
 
-# v0.5.5 — Editor compacto y diagnóstico del temporizador
+## v0.5.5 — Editor compacto y diagnóstico del temporizador
 - Cabecera `PredatorRGB V0.5.5 PHN16-73`, créditos conservados. Segoe UI 12 px, cabecera 16 px, cliente 630×398 a 96 DPI; fondo uniforme y controles compactos. Esquinas DWM conservadas.
 - Zona 01–04 (máscaras internas 01/02/04/08 intactas).
 - Botón de perfiles 65 sin edición de brillo; byte fijo 100 excepto OPMODE 0. Estático transmite RGB exacto, incluido negro. Preferencias antiguas de brillo 0 ya no significan apagado; seleccionar negro. Observación física del usuario: Operating Mode apaga el LED del botón; propósito no confirmado, sigue experimental.
 - Temporizador conserva tramas originales de 65 bytes y añade trazas completas de TX/RX, estado SetFeature y errores Win32. Reintenta GetFeature sin repetir SetFeature; pausa tras init/escritura. No se declara corregido físicamente; comprobar logs.
 - Actions solo PredatorRGB.exe. Sin archivos nuevos/eliminados, 26 bibliotecas y backup intactos.
 
-# v0.5.4 — Temporizador y editor RGB
+## v0.5.4 — Temporizador y editor RGB
 - Orden visual, separación de teclado, iluminación adicional y temporizador, Segoe UI y encabezado con créditos.
 - Color editable solo en Static; campos de color ocultos para efectos dinámicos, valores anteriores conservados al cargar; nuevos efectos reciben color fijo 00AEC7 (referencia visual Acer, no modo automático probado).
-- Temporizador 0/30 s mediante interruptor GDI/Win32, lectura inicial y escritura puntual en hilo temporal; estado sin verificar si falla; registro `last_timer.log`.
+- Temporizador 0/30 s mediante interruptor GDI/Win32, lectura inicial y escritura puntual en hilo temporal; estado sin verificar si falla; diagnóstico local de esa versión.
 - Espera de respuesta escalonada 20/60/120 ms en consultas de temporizador; verificación posterior aunque falle la respuesta de escritura, sin repetir escrituras. El fallo físico previo aún no está confirmado resuelto.
 - Botón 65 en estático a brillo 0: A4 modo 01 si el bit de capacidad 0 se anuncia, RGB negro en caso contrario. No se usa modo 01 en teclado (puede ignorar máscaras). Preferencia de color original conservada. Pendiente validación física PHN16-73.
 - Operating Mode 06 se conserva, etiquetado experimental: significado físico no confirmado en este modelo. No se coordina con Hotkeys.
 - Actions publica solo PredatorRGB.exe. Sin archivos eliminados ni bibliotecas nuevas.
 
-# v0.5.3 — Interfaz nativa y selector de color
+## v0.5.3 — Interfaz nativa y selector de color
 - Cabecera `PredatorRGB Version PHN16-73` y `By Abel Elias Ledo Amachi`.
 - Selector Win32 ChooseColorW para zonas estáticas, color global, botón y tapa; edición hexadecimal conservada.
 - Dirección solo para Onda; normalización a 0 para otros efectos en edición y restauración. Etiquetas izquierda/derecha pendientes de comprobar físicamente.
 - Estilos Common Controls v6 y esquinas de ventana DWM Windows 11; sin frameworks.
-- Sin leyenda de casillas ni barra de mensajes ni cuadros modales de éxito/error de guardado. Diagnóstico manual en `last_apply.log` y botones Reintentar en caso de error.
+- Sin leyenda de casillas ni barra de mensajes ni cuadros modales de éxito/error de guardado. Diagnóstico manual local y botones Reintentar en caso de error.
 - Preferencias, temporizador independiente, protecciones de hardware, bibliotecas y backup conservados. Actions publica solo PredatorRGB.exe.
 
-# v0.5.2 — Lógica RGB y preferencias
+## v0.5.2 — Lógica RGB y preferencias
 
 - Teclado con un único selector de efecto y brillo global; colores por máscara 01/02/04/08 solo en Static. Efectos dinámicos emiten un único A4 con máscara 0F. Botón y tapa independientes.
 - Carga automática de preferencias al abrir, sin botón Recargar. No se inventa lectura actual del hardware. Preferencias anteriores incompatibles se presentan para revisión y no se restauran automáticamente como efectos parciales.
@@ -424,7 +448,7 @@
 - Recuperada consulta inicial de versión COL01 del script original, lecturas de estado con reintentos acotados y cabecera hexadecimal en errores. Sin reintento de escrituras.
 - Actions publica solo PredatorRGB.exe, AMD64. Sin comprobación de servicios Acer.
 
-# v0.5.1 — PredatorRGB ejecutable independiente
+## v0.5.1 — PredatorRGB ejecutable independiente
 
 - Actions compila solo el objetivo PredatorRGB en Release AMD64 y publica solo PredatorRGB.exe; verifica la cabecera PE y calcula SHA-256 en el registro de CI.
 - Eliminadas la función require_isolated, la enumeración de servicios/procesos y todas sus llamadas en el código activo. Se mantienen modelo/BIOS, validación HID/WMI, exclusión de transacciones y guardas de alimentación/temperatura existentes.
@@ -440,13 +464,13 @@
 - Se conservan las 26 bibliotecas, diagnóstico y respaldo de monitorización.
 - 11 suites portables; MSVC y hardware pendientes.
 
-# v0.4.4 — Respaldo de monitorización
+## v0.4.4 — Respaldo de monitorización
 
-- Código anterior CPU/RAM/GPU preservado en `backup/monitorizacion/v0.4.2/`, con cabeceras, diagnóstico y CMake originales.
+- El código de monitorización CPU/RAM/GPU se apartó de producción en esa versión; se retiró definitivamente en v0.5.68.
 - Parser y pruebas históricas WDDM trasladados a un proyecto independiente, fuera de la compilación principal.
 - Scripts originales conservados sin cambios. Las 26 bibliotecas activas permanecen intactas.
 
-# v0.4.3 — Recorte de monitorización
+## v0.4.3 — Recorte de monitorización
 
 - Eliminados PDH, consultas WDDM, DXGI y monitorización CPU/RAM/GPU del binario.
 - telemetry conserva únicamente referencias estáticas; graphics verifica NVIDIA solo al seleccionar MUX exclusivo.
@@ -454,7 +478,7 @@
 - Se conservan 26 bibliotecas, referencias HWiNFO, temperaturas y RPM, OSD y demás controles.
 - Objetivo 2 MiB de RAM privada residente, todavía no medido.
 
-# v0.4.2 — Consolidación de investigación
+## v0.4.2 — Consolidación de investigación
 
 - 26 bibliotecas sin módulos adicionales. Política de perfiles compartida para selección y ciclo; CA cinco, batería/PD Eco y Equilibrado; comprobaciones de fuente y márgenes conservadores explícitos.
 - Catálogo de 33 recursos adicionales originales (19 SVG + 14 logotipos), sin redistribuir archivos Acer.
@@ -463,13 +487,13 @@
 - Selector auxiliar 0301 optativo y no clasificado. Referencias de HWiNFO conservadas.
 - Matriz de 26 bibliotecas, índice de evidencia y novena suite portable. Compilación Windows y validación física pendientes.
 
-# v0.4.1
+## v0.4.1
 
 - Portado de efectos RGB A4 y validación de capacidades por dispositivo.
 - Decodificadores Raw Input Predator/Caps/Num/mic y APGeEvent touchpad.
 - Setters recuperados de batería, USB y Overdrive; firma BatteryControl corregida.
 - Runtime de eventos modular, listener HID cancelable, diagnóstico físico de OSD y activación.
-- 26 bibliotecas conservadas. Ver `docs/PORTADO_041.md` para límites y pruebas.
+- 26 bibliotecas conservadas.
 
 # Changelog
 
@@ -502,4 +526,4 @@
 - Pruebas portables de power y OSD. Compilación Windows y ensayos físicos pendientes.
 
 ## 0.2.0
-- 16 bibliotecas, portado de ventiladores manuales, MUX, batería, USB, LCD y teclado. Véase docs/portado_v020.md.
+- 16 bibliotecas, portado de ventiladores manuales, MUX, batería, USB, LCD y teclado.
