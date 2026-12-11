@@ -45,6 +45,7 @@ inline PowerCardText power_card_text(predator::Profile p,uint8_t hid_ac,uint8_t 
  }
 }
 struct Preferences { unsigned profiles=predator::all_profiles_mask, osd=31, action=0;bool tray=true; };
+constexpr Preferences fixed_options(Preferences p) noexcept {p.osd=31;p.action=0;p.tray=true;return p;}
 constexpr bool valid(Preferences p) noexcept {return predator::valid_profile_mask(p.profiles)&&p.osd<=31&&p.action<=2;}
 inline std::string encode(Preferences p){if(!valid(p))throw std::invalid_argument("Hotkeys preferences");return "version=1\nprofiles="+std::to_string(p.profiles)+"\nosd="+std::to_string(p.osd)+"\naction="+std::to_string(p.action)+"\ntray="+std::to_string(p.tray?1:0)+"\n";}
 inline Preferences decode(std::string_view content){

@@ -20,10 +20,10 @@ struct BatteryRefresh {
 };
 // Logical client geometry at 96 DPI. Combo dropdown lists are not part of the closed page height.
 namespace layout {
-inline constexpr int width=520, panel_top=131, margin=14, rgb_actions_y=130,rgb_actions_height=30,rgb_actions_extra=40;
+inline constexpr int width=520, header_reduction=28, panel_top=131-header_reduction, margin=14, rgb_actions_y=130-header_reduction,rgb_actions_height=30,rgb_actions_extra=40, devices_y=169-header_reduction;
 inline constexpr int mux_y=4, usb_y=64, combo_offset=21, combo_closed_height=32;
-inline constexpr int battery_limit_y=132,overdrive_y=167,timer_y=202,post_y=237,experimental_rgb_y=274,experimental_rgb_height=40,
- battery_header_y=experimental_rgb_y+experimental_rgb_height+10,battery_header_height=30;
+inline constexpr int battery_limit_y=132,overdrive_y=167,timer_y=202,post_y=237,
+ battery_header_y=post_y+37,battery_header_height=30;
 inline constexpr int telemetry_top=battery_header_y+44, telemetry_step=22, telemetry_height=20,telemetry_count=14;
 inline constexpr unsigned calibration_index=13;
 inline constexpr int collapsed_panel_height=battery_header_y+battery_header_height+margin;
@@ -44,13 +44,13 @@ constexpr int cpu_extra_height(bool open,bool prefs=false) noexcept {return syst
 // All RGB coordinates below are absolute logical client coordinates. The same
 // model drives placement and window height; hidden rows never reserve space.
 struct RgbLayout {
- int effect_label=169+rgb_actions_extra,effect=189+rgb_actions_extra,speed_label=221+rgb_actions_extra,speed=241+rgb_actions_extra;
+ int effect_label=169+rgb_actions_extra-header_reduction,effect=189+rgb_actions_extra-header_reduction,speed_label=221+rgb_actions_extra-header_reduction,speed=241+rgb_actions_extra-header_reduction;
  int brightness_label,brightness,direction_label,direction,divider,color_label,picker,color,height;
 };
 constexpr RgbLayout rgb_layout(bool speed,bool direction,bool colors) noexcept {
  RgbLayout r{};
- r.speed_label=229+rgb_actions_extra;r.speed=249+rgb_actions_extra;
- r.brightness_label=(speed?285:229)+rgb_actions_extra;r.brightness=r.brightness_label+20;
+ r.speed_label=229+rgb_actions_extra-header_reduction;r.speed=249+rgb_actions_extra-header_reduction;
+ r.brightness_label=(speed?285:229)+rgb_actions_extra-header_reduction;r.brightness=r.brightness_label+20;
  int end=r.brightness+28;
  r.direction_label=end+8;r.direction=r.direction_label+20;
  if(direction)end=r.direction+28;

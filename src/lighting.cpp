@@ -26,6 +26,13 @@ public:
 };
 }
 std::array<LedCaps,3> lighting_capabilities(){require_supported_machine();OperationLock lock;Ene e;validate_led_targets(e.get(0xa1));return {e.caps(LedTarget::Keyboard),e.caps(LedTarget::Button),e.caps(LedTarget::Lid)};}
+std::array<std::optional<LedReport>,3> probe_lighting_reports(){
+ require_supported_machine();OperationLock lock;Ene e;validate_led_targets(e.get(0xa1));
+ std::array<std::optional<LedReport>,3> out{};
+ const std::array<LedTarget,3> targets{LedTarget::Keyboard,LedTarget::Button,LedTarget::Lid};
+ for(size_t i=0;i<targets.size();++i){try{(void)e.caps(targets[i]);out[i]=e.get(0xa4);}catch(const std::runtime_error&){}}
+ return out;
+}
 void set_lights(const std::vector<LedSettings>& settings){
  if(settings.empty())return;
  std::vector<LedReport> reports;unsigned masks[3]{};

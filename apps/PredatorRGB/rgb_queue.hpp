@@ -4,23 +4,12 @@
 #include "predator/lighting_protocol.hpp"
 namespace rgb {
 struct BrightnessRoute {bool a4,a0;};
-// Experimental routing only for explicit GUI edits, not startup/import/general power.
-constexpr BrightnessRoute brightness_route(bool experimental,predator::LedTarget target,bool brightness_only) noexcept {
- if(!experimental)return {true,false};
- switch(target){
- case predator::LedTarget::Keyboard:
- case predator::LedTarget::Button:
- case predator::LedTarget::Lid:
-  // Same verified EC keyboard command for each experimental origin. No target-specific A0 command is known.
-  return {!brightness_only,true};
- }
- return {true,false};
+// A0 controls only the keyboard; A4 still configures colors/effects.
+constexpr BrightnessRoute brightness_route(predator::LedTarget target,bool brightness_only) noexcept {
+ return target==predator::LedTarget::Keyboard?BrightnessRoute{!brightness_only,true}:BrightnessRoute{true,false};
 }
-// A0 readback verifies the keyboard EC setting, not auxiliary brightness.
-constexpr bool remember_a0_only(predator::LedTarget target) noexcept {
- return target==predator::LedTarget::Keyboard;
-}
-
+constexpr unsigned keyboard_brightness(unsigned n) noexcept {return n>=100?100:((n+12)/25)*25;}
+constexpr bool native_keyboard_brightness(unsigned n) noexcept {return n<=100&&n%25==0;}
 // Only verified hardware values may be displayed or toggled.
 inline std::optional<bool> timer_switch_value(std::optional<unsigned> observed, bool verifying) noexcept {
  if(verifying || !observed || (*observed != 0 && *observed != 30)) return {};

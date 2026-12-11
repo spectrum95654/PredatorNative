@@ -7,6 +7,7 @@ template<class F> void reject(F f){try{f();}catch(const std::exception&){return;
 int main(){
  Settings empty{};auto text=encode(empty);check(encode(decode(text))==text);check(rgb::active_reports(decode(text).lighting).empty());
  Settings s{};s.lighting=rgb::default_preferences();s.lighting.muted=true;s.hotkeys={5,11,1,false};auto encoded=encode(s);auto saved=decode(encoded);check(encode(saved)==encoded);check(saved.lighting.muted&&rgb::complete(saved.lighting));
+ auto fixed=hotkeys_model::fixed_options(saved.hotkeys);check(fixed.profiles==5&&fixed.osd==31&&fixed.action==0&&fixed.tray);
  auto edited=saved;edited.hotkeys.action=2;check(rgb::encode(decode(encode(edited)).lighting)==rgb::encode(s.lighting));
  edited=saved;edited.lighting.muted=false;check(hotkeys_model::encode(decode(encode(edited)).hotkeys)==hotkeys_model::encode(s.hotkeys));
  auto crlf=encoded;for(size_t pos=0;(pos=crlf.find('\n',pos))!=std::string::npos;pos+=2)crlf.insert(pos,1,'\r');check(encode(decode(crlf))==encoded);

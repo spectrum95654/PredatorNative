@@ -1,12 +1,14 @@
 # PredatorSense Native
 
-**v0.5.59 · Windows x64 · Acer Predator Helios Neo 16 PHN16-73**
+**v0.5.63 · Windows x64 · Acer Predator Helios Neo 16 PHN16-73**
 
 Alternativa independiente a PredatorSense, desarrollada en C++17, Win32 y GDI para controlar el hardware mediante HID y WMI. Prioriza el bajo consumo de CPU y RAM, el funcionamiento por eventos y la independencia de sus módulos. No requiere software de usuario Acer, OpenRGB, HWiNFO, .NET, WinUI, Electron ni controladores adicionales propios.
 
 **Diseño y desarrollo:** Abel Elias Ledo Amachi. Proyecto independiente de Acer.
 
 ## Funcionalidades
+
+El botón Créditos compacto, sin flecha, se encuentra en la cabecera a la derecha de la versión. Abre una ventana emergente independiente, sin expandir la interfaz; se cierra al pulsar de nuevo el botón, fuera o Escape. Los créditos no aparecen en la bandeja.
 
 ### Rendimiento
 
@@ -28,11 +30,11 @@ Referencias del PHN16-73 con BIOS V1.28, medidas el 8 de diciembre de 2026 media
 
 ### Predator Hotkeys e indicadores OSD
 
-- Activación y detención explícitas del residente; inicio con Windows y bandeja configurables independientemente.
-- Botón físico de perfiles con ciclo personalizado. Botón Predator configurable: Abrir PredatorSense Native, Administrador de tareas o Sin acción. La apertura restaura y eleva la ventana existente, intenta activar el primer plano y no deja una ventana siempre visible; Windows puede denegar el foco de teclado.
-- OSD para perfiles, Bloq Mayús, Bloq Num, micrófono y panel táctil, activables individualmente.
-- Icono de bandeja opcional con menú de perfiles y acceso a la GUI. Funcionamiento por eventos sin sondeo continuo del hardware en reposo.
-- Las preferencias de Hotkeys se gestionan desde Sistema junto con RGB. No cambia el perfil activo, el inicio con Windows ni el estado del residente.
+- Residente, inicio con Windows y bandeja siempre activos. El instalador registra e inicia Hotkeys; al abrir la aplicación se inicia el residente si no existe.
+- Botón físico de perfiles con ciclo personalizado. Botón Predator: abrir PredatorSense Native. Si ya existe una ventana, se intenta traer al primer plano. La apertura restaura y eleva la ventana existente, intenta activar el primer plano y no deja una ventana siempre visible; Windows puede denegar el foco de teclado.
+- OSD para perfiles, Bloq Mayús, Bloq Num, micrófono y panel táctil, siempre activos.
+- Icono de bandeja con menú de perfiles y acceso a la GUI; sin títulos, créditos ni Salir en el menú. La ventana no aparece en la barra de tareas y cerrar/minimizar libera la GUI, dejando el residente. Funcionamiento por eventos sin sondeo continuo del hardware en reposo.
+- El ciclo de perfiles se configura en Rendimiento, debajo de los perfiles, mediante un panel desplegable de dos filas. Las opciones antiguas de OSD, bandeja y botón se normalizan al leer preferencias. No cambia el perfil activo, el inicio con Windows ni el estado del residente.
 
 ### Refrigeración
 
@@ -43,7 +45,7 @@ Referencias del PHN16-73 con BIOS V1.28, medidas el 8 de diciembre de 2026 media
 
 ### Iluminación
 
-**Sistema → Brillo A0 (experimental, tres dispositivos)**, inmediatamente después de Animación de arranque (POST): desactivado al iniciar, sin escritura al alternarlo. Con el selector activo, modificar solo el brillo de teclado, botón de perfiles o logotipo usa el mismo comando A0 del EC (lectura, escritura si difiere y relectura), conservando el temporizador. No hay comandos A0 independientes identificados para botón y tapa: sus controles prueban si el comando común los afecta y también pueden modificar el teclado. El último ajuste A0 prevalece; no implica tres niveles independientes. Una edición de solo brillo A0 de botón/tapa no guarda ese valor como confirmado. Al cambiar efecto/color/velocidad/dirección se mantiene A4 (incluye el brillo de la trama) y después se sincroniza A0; las preferencias de ese dispositivo corresponden a la configuración A4 enviada correctamente. Con el selector apagado se recupera la ruta A4 para nuevas ediciones, no se restaura el hardware automáticamente. El inicio, importación/restauración y apagado general conservan A4. No hay destello al cambiar perfil. Rango 0–100 para investigación; 10 % no persistió tras inactividad en una prueba. El EC no verifica la intensidad visual.
+**Brillo definitivo:** A0 para teclado (0, 25, 50, 75 y 100 %); A4 para botón de perfiles y tapa (0–100 %). Sin selector experimental. A4 sigue configurando efectos y colores, y A0 fija el brillo general del teclado; no se escribe RGB al cambiar de perfil.
 
 
 | Dispositivo | Directo | Estático | Efectos dinámicos |
@@ -52,12 +54,13 @@ Referencias del PHN16-73 con BIOS V1.28, medidas el 8 de diciembre de 2026 media
 | Botón de perfiles | Un color | Un color | Respiración con color seleccionable, Neón |
 | Logotipo exterior | Un color | Un color | Respiración, Neón |
 
+- Lectura automática del EC al entrar en la pestaña Teclado, al recuperar el foco, después de escrituras y cada 1,5 s solo con esta pestaña en primer plano. No hay sondeo residente. El selector se sincroniza sin escribir al hardware. Para botón y tapa se indica el valor configurado, no una lectura física: GET A4 aún no está validado. No hay botón Leer brillo.
 - Estático de teclado: cuatro colores independientes; con colores iguales conserva la trama global capturada, con colores distintos prueba cuatro máscaras individuales y byte 5 = 02. Directo conserva byte 5 = 00 y sus preferencias independientes. No se ha demostrado que el hardware use memorias separadas ni que acepte Estático por zona. El formato RGB v3 migra el color global de v2 a las cuatro zonas; guardar con v0.5.59 no es compatible con lectores antiguos de RGB v2.
-- Brillo 0–100 %; velocidad 1–9 en teclado y 1–5 en botón/logotipo; dirección para Onda.
+- Brillo del teclado en cinco niveles; botón y tapa 0–100 %; velocidad 1–9 en teclado y 1–5 en botón/logotipo; dirección para Onda.
 - Selector de color nativo GDI con espectro HSV, matiz, RGB, HEX, 20 colores predefinidos y vista previa local. Solo Aceptar confirma el color.
 - Preferencias independientes por dispositivo y efecto. Cambios agrupados tras 300 ms de inactividad; solo se guarda lo aplicado correctamente.
 - Restauración opcional al iniciar sesión, sin proceso RGB residente. Si no hay preferencias guardadas, no se escriben valores iniciales al hardware.
-- **Apagar/encender iluminación:** lote negro estático con brillo cero para teclado, botón y logotipo, sin perder colores, brillos, velocidades ni efectos recordados. Requiere que los tres dispositivos tengan preferencias aplicadas. La edición queda bloqueada mientras está apagada; al encender se restaura el último modo de cada dispositivo.
+- **Apagar/encender iluminación:** A0 al 0 % para teclado y lote negro estático con brillo cero para botón y logotipo, sin perder colores, brillos, velocidades ni efectos recordados. Requiere que los tres dispositivos tengan preferencias aplicadas. La edición queda bloqueada mientras está apagada; al encender se restaura el último modo de cada dispositivo.
 - **Iluminación general:** interruptor sobre los selectores de dispositivos. El respaldo y la restauración de preferencias están en Sistema.
 - Los lotes RGB conservan las guardas existentes de CA y batería al menos 50 %. Si falla el lote, se intenta recuperar la configuración anterior y se advierte que el estado físico puede haber cambiado parcialmente. El apagado general queda pendiente de prueba física.
 
@@ -95,10 +98,10 @@ Consulta cada categoría al seleccionarla por primera vez y libera los resultado
 ## Instalación y uso
 
 - Objetivo: PHN16-73, BIOS V1.28, Windows x64. No se garantiza compatibilidad con otros modelos o firmware.
-- Ejecutar `PredatorSenseNative_Setup_x64.exe` como administrador con la cuenta habitual. Instala en Program Files, crea acceso en Inicio y permite configurar acceso de escritorio, inicio de Hotkeys y restauración RGB.
+- Ejecutar `PredatorSenseNative_Setup_x64.exe` como administrador con la cuenta habitual. Instala en Program Files, crea acceso en Inicio y permite configurar acceso de escritorio, restauración RGB; Hotkeys se inicia siempre.
 - Alternativamente, extraer el ZIP portable y ejecutar `PredatorSenseNative.exe` con los permisos necesarios.
 - Evitar otros programas que escriban simultáneamente en los mismos controles. La aplicación no desinstala ni detiene automáticamente componentes Acer.
-- Tareas opcionales por usuario: RGB se restaura al iniciar sesión y finaliza; Hotkeys es el único proceso propio que puede permanecer residente tras cerrar la GUI.
+- Tareas por usuario: Hotkeys se inicia siempre; RGB se restaura opcionalmente al iniciar sesión y finaliza. Hotkeys es el único proceso propio residente tras cerrar la GUI. En modo portable se intenta registrar la tarea si falta; si Windows lo impide, instalar con permisos adecuados.
 - Desinstalar desde Aplicaciones instaladas: elimina archivos conocidos y tareas de la cuenta, conserva preferencias y no revierte ajustes del hardware o Windows.
 
 Preferencias centralizadas en Sistema (exportar, importar y restaurar):
@@ -127,7 +130,7 @@ cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release --target PredatorSenseNative_Setup_x64 --parallel
 ```
 
-En GitHub Actions, subir el código incluyendo `.github/workflows/build.yml` y ejecutar **Build PredatorSenseNative x64**. El workflow prueba la lógica portable, compila, verifica AMD64 PE32+ y publica `PredatorSenseNative-v0.5.59-x64` (instalador y ZIP portable). No realiza ensayos físicos.
+En GitHub Actions, subir el código incluyendo `.github/workflows/build.yml` y ejecutar **Build PredatorSenseNative x64**. El workflow prueba la lógica portable, compila, verifica AMD64 PE32+ y publica `PredatorSenseNative-v0.5.63-x64` (instalador y ZIP portable). No realiza ensayos físicos.
 
 Pruebas portables, también en Linux:
 
@@ -141,7 +144,7 @@ Diagnóstico histórico opcional: configurar con `-DPREDATOR_BUILD_DIAGNOSTICS=O
 
 ## Estado y limitaciones
 
-La compatibilidad se basa en capturas y pruebas del PHN16-73. Las pruebas portables no sustituyen MSVC ni validación física. La v0.5.59 requiere validar compilación, Créditos, OSD, posición, primer plano, apagado general, recuperación RGB e importación/restauración en Windows. El brillo RGB ENE y el brillo EC pueden ser distintos. El selector experimental permite comparar ambos; `--keyboard-info` realiza una lectura puntual del EC y sale sin modificar ajustes. A0 conserva el temporizador leído y no reenvía automáticamente el brillo tras inactividad. Pendientes: calibración física, transiciones de alimentación, persistencia tras suspensión, funcionamiento y persistencia sin servicios Acer. Se descartó la frecuencia máxima en MHz (el sistema restablece 5300 MHz incluso sin servicios Acer). No se ofrece fecha de fabricación de batería, sonido POST independiente, personalización Copilot, configuración Fn desde Windows, detección específica de cambios externos de perfil, curvas propias ni modificación de BIOS. El port a Linux todavía no está implementado.
+La compatibilidad se basa en capturas y pruebas del PHN16-73. Las pruebas portables no sustituyen MSVC ni validación física. La v0.5.63 requiere validar compilación, OSD, posición, primer plano, apagado general, recuperación RGB e importación/restauración en Windows. El brillo RGB ENE y el brillo EC pueden ser distintos. El selector experimental se eliminó; `--keyboard-info` realiza una lectura puntual del EC y sale sin modificar ajustes. A0 conserva el temporizador leído y no reenvía automáticamente el brillo tras inactividad. Pendientes: calibración física, transiciones de alimentación, persistencia tras suspensión, funcionamiento y persistencia sin servicios Acer. Se descartó la frecuencia máxima en MHz (el sistema restablece 5300 MHz incluso sin servicios Acer). No se ofrece fecha de fabricación de batería, sonido POST independiente, personalización Copilot, configuración Fn desde Windows, detección específica de cambios externos de perfil, curvas propias ni modificación de BIOS. El port a Linux todavía no está implementado.
 
 ## Documentación
 

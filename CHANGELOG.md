@@ -1,3 +1,27 @@
+# v0.5.63
+
+- Créditos: botón compacto normal, sin flecha ni cambio de texto. Conserva la ventana emergente independiente de versiones anteriores, sin expandir ni redimensionar la GUI. Se mantienen las dimensiones y fuente de v0.5.62 y los mecanismos de cierre existentes. Sin cambios en los demás módulos.
+
+# v0.5.62
+
+- Se recupera el botón Créditos y su panel desplegable de la v0.5.60, sin recuperar el título duplicado ni los créditos de la bandeja. Botón de 80 × 24 píxeles lógicos, fuente Segoe UI de 11 píxeles lógicos, junto a la versión; altura de cabecera sin cambios.
+- Sin cambios en HID, OSD, arranque, preferencias, ciclo de perfiles ni lógica residente. Validación visual y MSVC pendientes.
+
+# v0.5.61
+
+- Brillo definitivo: A0 solo teclado, A4 botón y tapa. Teclado con cinco niveles nativos, lectura automática y sincronización visual sin escrituras; A4 conserva colores/efectos (incluidas cuatro zonas). Se retiran selector experimental y botón de lectura. El brillo de botón/tapa mostrado sigue siendo el valor configurado; lectura real pendiente de protocolo validado.
+- Restauración/importación/apagado general usan A0 para brillo del teclado. Valores antiguos no nativos se redondean al nivel más cercano al aplicar; no se modifican preferencias al abrir únicamente.
+- GUI sin entrada en barra de tareas; cerrar/minimizar finaliza la GUI después de guardar, dejando Hotkeys en bandeja. Se intenta primer plano al abrir; Windows puede restringir la activación. Sin título duplicado ni créditos en GUI; bandeja sin título de perfiles, versión, autor ni Salir. Autoría conservada en documentación.
+- Hotkeys, arranque con Windows, bandeja y OSD activos por defecto. Botón Predator abre siempre la GUI. Se retiran paneles Teclas especiales e Indicadores OSD; ciclo desplegable en dos filas bajo perfiles. Formato INI compatible, opciones antiguas normalizadas.
+- Sin polling residente nuevo. Lectura automática cada 1,5 s únicamente con teclado en primer plano; se suspende cuando hay edición o trabajo pendiente.
+- Validación: pruebas portables; MSVC y hardware pendientes.
+
+# v0.5.60
+
+- Iluminación: brillo EC leído del teclado en la etiqueta del brillo, con consulta puntual al entrar y tras operaciones RGB. Se conserva independiente del ajuste A4 y no se alteran preferencias ni deslizadores.
+- Botón Leer brillo en las tres pestañas: consulta EC y prueba GetFeature A4 de los tres destinos ENE usando selección A2 y capacidades A3. Muestra tramas crudas o ausencia de respuesta, sin deducir brillo ni confirmar lectura independiente. No envía A4 SET ni A0 SET de brillo. Sin polling permanente.
+- Validación física y MSVC pendientes.
+
 # v0.5.59
 
 - Estático de teclado: cuatro selectores RGB reutilizando la UI existente. Con colores distintos se envían cuatro tramas A4 modo 02, byte 5 = 02 y máscaras 01/02/04/08; con colores iguales se conserva la trama global validada (0F). Directo sigue usando byte 5 = 00 y conserva su paleta independiente.

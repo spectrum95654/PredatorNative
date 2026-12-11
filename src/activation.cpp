@@ -9,5 +9,5 @@ bool restore_window(HWND h)noexcept{if(!IsWindow(h))return false;if(IsIconic(h))
  const bool was_topmost=(GetWindowLongPtrW(h,GWL_EXSTYLE)&WS_EX_TOPMOST)!=0;
  if(!was_topmost){if(SetWindowPos(h,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE))SetWindowPos(h,HWND_NOTOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);}
  if(SetForegroundWindow(h)||GetForegroundWindow()==h)return true;
- FLASHWINFO flash{sizeof(flash),h,FLASHW_TRAY,2,0};FlashWindowEx(&flash);return false;}
+ return false;}
 }
