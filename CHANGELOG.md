@@ -1,3 +1,9 @@
+# v0.5.59
+
+- Estático de teclado: cuatro selectores RGB reutilizando la UI existente. Con colores distintos se envían cuatro tramas A4 modo 02, byte 5 = 02 y máscaras 01/02/04/08; con colores iguales se conserva la trama global validada (0F). Directo sigue usando byte 5 = 00 y conserva su paleta independiente.
+- RGB v3: lectura de v2 con réplica del antiguo color global de Estático a las cuatro zonas; sin cambios al formato exterior de settings.ini. Los lectores v2 no admiten RGB v3. El apagado general mantiene tres tramas negras globales y no cambia las paletas recordadas.
+- Hipótesis de memorias físicas separadas no demostrada. Pruebas físicas pendientes. Sin cambios en A0/A4 experimental, otros dispositivos, OpMode, tareas ni polling.
+
 # v0.5.58
 
 - Sistema: el selector temporal A0/A4 después de POST se aplica a los controles de brillo de teclado, botón de perfiles y logotipo.

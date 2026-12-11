@@ -30,14 +30,24 @@ int main(){
  check(parse_slider_value(L"0",0,100)==0u);check(parse_slider_value(L"100",0,100)==100u);check(parse_slider_value(L"041",0,100)==41u);
  for(auto v:{L"",L"-1",L"101",L"1000",L"1.5",L"a",L" 5"})check(!parse_slider_value(v,0,100));
  for(auto target:{LedTarget::Keyboard,LedTarget::Button,LedTarget::Lid}){auto hi=speed_max(target);check(parse_slider_value(L"1",1,hi)==1u);check(parse_slider_value(std::to_wstring(hi),1,hi)==hi);check(!parse_slider_value(L"0",1,hi));check(!parse_slider_value(std::to_wstring(hi+1),1,hi));}
- // Captures: Direct uses individual masks, Static a single global report.
+ // Captures: Direct uses individual masks, uniform Static a global report; multicolor Static is experimental.
  Preferences p;auto direct=default_mode(LedTarget::Keyboard,LedEffect::Direct);direct.brightness=100;
  direct.colors={LedColor{255,0,0},LedColor{255,255,0},LedColor{0,255,0},LedColor{0,0,255}};
  auto batch=reports(LedTarget::Keyboard,direct);check(batch.size()==4);
  for(unsigned i=0;i<4;++i){auto r=led_effect(batch[i]);check(r[2]==2&&r[3]==100&&r[5]==0&&r[9]==(1u<<i));check(r[6]==direct.colors[i].r&&r[7]==direct.colors[i].g&&r[8]==direct.colors[i].b);}
- remember(p,LedTarget::Keyboard,direct,true);auto stat=default_mode(LedTarget::Keyboard,LedEffect::Static);stat.colors[0]={255,0,255};
+ remember(p,LedTarget::Keyboard,direct,true);auto stat=default_mode(LedTarget::Keyboard,LedEffect::Static);for(auto& color:stat.colors)color={255,0,255};
  check(led_effect(reports(LedTarget::Keyboard,stat).front())==LedReport{0xa4,0x21,2,50,0,2,255,0,255,15,0});
  remember(p,LedTarget::Keyboard,stat,true);check(active_reports(p).size()==1);check(same_target(p,LedTarget::Keyboard,stat));check(!same_target(p,LedTarget::Keyboard,direct));
+ // Four distinct static colors are independent from Direct and use byte 5 = 02.
+ auto multi=stat;multi.colors={LedColor{255,0,0},LedColor{0,255,0},LedColor{0,0,255},LedColor{255,255,0}};
+ check(color_count(LedTarget::Keyboard,LedEffect::Static)==4);
+ auto mb=reports(LedTarget::Keyboard,multi);check(mb.size()==4);
+ for(unsigned i=0;i<4;++i){auto r=led_effect(mb[i]);check(r==LedReport{0xa4,0x21,2,50,0,2,multi.colors[i].r,multi.colors[i].g,multi.colors[i].b,static_cast<uint8_t>(1u<<i),0});}
+ auto experimental=p;remember(experimental,LedTarget::Keyboard,multi,true);check(!same_target(experimental,LedTarget::Keyboard,stat));
+ auto roundtrip=decode(encode(experimental));check(same_target(roundtrip,LedTarget::Keyboard,multi));check(same_color(remembered(roundtrip,LedTarget::Keyboard,LedEffect::Direct).colors[3],direct.colors[3]));
+ auto migrated=decode("rgb_version=2\nmode=0,2,50,0,0,255,0,255,0,0,0,0,0,0,0,0,0\nactive=0,2\n");
+ check(same_target(migrated,LedTarget::Keyboard,stat));check(encode(migrated).find("rgb_version=3\n")==0);
+ auto black=multi;for(auto& color:black.colors)color={0,0,0};remember(experimental,LedTarget::Keyboard,black,true);check(same_target(decode(encode(experimental)),LedTarget::Keyboard,black));
  auto button=default_mode(LedTarget::Button,LedEffect::Breathing);button.brightness=50;button.colors[0]={0,0,255};
  check(led_effect(reports(LedTarget::Button,button).front())==LedReport{0xa4,0x65,4,50,3,0,0,0,255,0,0});remember(p,LedTarget::Button,button,true);
  auto lid=default_mode(LedTarget::Lid,LedEffect::Breathing);lid.colors[0]={0,255,255};check(color_count(LedTarget::Lid,lid.effect)==0);check(led_effect(reports(LedTarget::Lid,lid).front())==LedReport{0xa4,0x83,4,50,3,0,0,0,0,0,0});remember(p,LedTarget::Lid,lid,true);
@@ -49,7 +59,7 @@ int main(){
  reject([&]{auto m=direct;m.effect=LedEffect::OperatingMode;remember(p,LedTarget::Keyboard,m,true);});
  reject([&]{auto m=direct;m.brightness=101;remember(p,LedTarget::Keyboard,m,true);});
  reject([&]{auto m=default_mode(LedTarget::Keyboard,LedEffect::Wave);remember(p,LedTarget::Lid,m,true);});
- for(auto s:{"rgb_version=2\nactive=0,6\n","rgb_version=2\nactive=0,12\n","rgb_version=3\n","rgb_version=2\nactive=3,2\n","rgb_version=2\nactive=0,256\n"})reject([&]{decode(s);});
+ for(auto s:{"rgb_version=2\nactive=0,6\n","rgb_version=2\nactive=0,12\n","rgb_version=4\n","rgb_version=2\nactive=3,2\n","rgb_version=2\nactive=0,256\n"})reject([&]{decode(s);});
  reject([&]{decode(encoded+"active=0,2\n");});
  // General off must preserve all active/inactive modes, with only three black static reports.
  check(complete(p));check(!complete(Preferences{}));auto muted=p;muted.muted=true;
@@ -61,5 +71,5 @@ int main(){
  // No preference means no writes. Persistence only after real changes; empty preferences never restored.
  check(active_reports(Preferences{}).empty());check(!preferences_changed(p,p));
  check(preferences_changed(p,loaded));check(preferences_changed(p,muted));
- std::cout<<"RGB v2: captured reports, independent mode memory, validation, change detection\n";
+ std::cout<<"RGB v3: captured reports, independent mode memory, validation, change detection\n";
 }

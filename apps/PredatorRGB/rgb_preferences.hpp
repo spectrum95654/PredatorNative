@@ -14,7 +14,7 @@ constexpr unsigned speed_max(LedTarget t) noexcept {return t==LedTarget::Keyboar
 constexpr bool same_color(LedColor a,LedColor b) noexcept {return a.r==b.r&&a.g==b.g&&a.b==b.b;}
 constexpr size_t target_index(LedTarget t) noexcept {return t==LedTarget::Keyboard?0u:t==LedTarget::Button?1u:2u;}
 constexpr LedTarget target_at(size_t i) noexcept {return i==0?LedTarget::Keyboard:i==1?LedTarget::Button:LedTarget::Lid;}
-constexpr unsigned color_count(LedTarget t,LedEffect e) noexcept {return e==LedEffect::Direct?(t==LedTarget::Keyboard?4u:1u):e==LedEffect::Static||(t==LedTarget::Button&&e==LedEffect::Breathing)?1u:0u;}
+constexpr unsigned color_count(LedTarget t,LedEffect e) noexcept {return (e==LedEffect::Direct||e==LedEffect::Static)?(t==LedTarget::Keyboard?4u:1u):(t==LedTarget::Button&&e==LedEffect::Breathing)?1u:0u;}
 size_t mode_index(LedEffect);
 struct Mode {LedEffect effect=LedEffect::Direct;unsigned brightness=50,speed=0,direction=0;std::array<LedColor,4> colors{};};
 struct Device {std::optional<LedEffect> active;std::array<std::optional<Mode>,effects.size()> modes;};

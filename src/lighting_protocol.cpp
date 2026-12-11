@@ -13,7 +13,9 @@ LedReport led_effect(const LedSettings& s){
  const unsigned a=allowed(s.target),n=static_cast<unsigned>(s.effect);
  const bool direct=s.effect==LedEffect::Direct,stat=s.effect==LedEffect::Static;
  if(!s.mask||(s.mask&~a)||s.brightness>100||s.direction>1||(!direct&&(n<2||n>11||n==3||n==6)))throw std::invalid_argument("Invalid LED parameters");
- if(!direct&&s.mask!=a)throw std::invalid_argument("Global effect requires entire target");
+ // Experimental: keyboard Static keeps its captured direction byte 02 but may address one zone.
+ const bool static_zone=stat&&s.target==LedTarget::Keyboard&&(s.mask==1||s.mask==2||s.mask==4||s.mask==8);
+ if(!direct&&!static_zone&&s.mask!=a)throw std::invalid_argument("Global effect requires entire target");
  if(s.target!=LedTarget::Keyboard&&!direct&&n>=7)throw std::invalid_argument("Effect not supported by single-zone target");
  if(direct||stat){if(s.speed||s.direction)throw std::invalid_argument("Direct/Static require speed/direction zero");}
  else if(s.speed<1||s.speed>(s.target==LedTarget::Keyboard?9u:5u))throw std::invalid_argument("Invalid effect speed");

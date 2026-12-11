@@ -14,6 +14,9 @@ int main(){validate_led_targets({0xa1,3,0x65,0x21,0x83});auto c=parse_led_caps({
  check(led_wire_effect(partial,c)==LedReport{0xa4,0x21,2,0,0,0,0,0,0,2,0});
  try{led_wire_effect(button,c);return 1;}catch(const std::runtime_error&){}
  check(led_effect({LedTarget::Keyboard,15,LedEffect::Static,50,0,0,{255,0,255}})==LedReport{0xa4,0x21,2,50,0,2,255,0,255,15,0});
+ for(unsigned mask:{1u,2u,4u,8u})check(led_wire_effect({LedTarget::Keyboard,mask,LedEffect::Static,50,0,0,{255,0,255}},c)==LedReport{0xa4,0x21,2,50,0,2,255,0,255,static_cast<uint8_t>(mask),0});
+ for(unsigned mask:{3u,5u,7u})try{led_effect({LedTarget::Keyboard,mask,LedEffect::Static,50,0,0,{255,0,255}});return 1;}catch(const std::invalid_argument&){}
+ try{led_effect({LedTarget::Keyboard,1,LedEffect::Breathing,50,3,0,{0,0,0}});return 1;}catch(const std::invalid_argument&){}
  check(led_effect({LedTarget::Button,1,LedEffect::Static,50,0,0,{0,255,0}})==LedReport{0xa4,0x65,2,50,0,0,0,255,0,0,0});
  check(led_effect({LedTarget::Lid,1,LedEffect::Static,100,0,0,{0,255,0}})==LedReport{0xa4,0x83,2,100,0,0,0,255,0,0,0});
  check(led_effect({LedTarget::Keyboard,15,LedEffect::Breathing,50,5,0,{0,0,0}})==LedReport{0xa4,0x21,4,50,5,2,0,0,0,15,0});
