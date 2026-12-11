@@ -37,7 +37,7 @@ class Panel {
    result=std::move(r);
   });sync();
  }
- void persist(hotkeys_model::Preferences p){try{hotkeys_host::save(p);prefs=p;}catch(...){error(L"No se pudieron guardar las preferencias de PredatorHotkeys.");}sync();}
+ void persist(hotkeys_model::Preferences p){try{hotkeys_host::save(p);prefs=p;}catch(...){error(L"No se pudieron guardar las preferencias de teclas especiales.");}sync();}
  void notifications(bool on){if(on){if(!source_notify)source_notify=RegisterPowerSettingNotification(parent,&source_guid,DEVICE_NOTIFY_WINDOW_HANDLE);if(!percent_notify)percent_notify=RegisterPowerSettingNotification(parent,&percent_guid,DEVICE_NOTIFY_WINDOW_HANDLE);}else{if(source_notify)UnregisterPowerSettingNotification(source_notify);if(percent_notify)UnregisterPowerSettingNotification(percent_notify);source_notify=percent_notify=nullptr;}}
  void frame(HDC dc,int y,int ht){int saved=SaveDC(dc);SelectObject(dc,GetStockObject(NULL_BRUSH));SelectObject(dc,GetStockObject(DC_PEN));SetDCPenColor(dc,dark_ui::line);RoundRect(dc,px(16),px(top+y),px(504),px(top+y+ht),px(9),px(9));RestoreDC(dc,saved);}
 public:

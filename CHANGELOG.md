@@ -1,5 +1,14 @@
 # Historial de cambios
 
+## v0.5.71
+
+- Margen de anclaje de 12 unidades lógicas y botón de cierre integrado de 36 × 30.
+- Activación solicitada antes de iniciar la GUI desde Hotkeys; cierre también mediante `WM_ACTIVATEAPP`. El cierre libera la GUI tras drenar operaciones pendientes.
+- Reutilización del selector RGB al cambiar de zona; invalidación limitada a los controles afectados.
+- OSD sin texto visible, con iconos de 92 unidades; geometría de Eco, Silencioso, Rendimiento y Turbo recuperada de v0.5.69 y Equilibrado conservada.
+- Corrección de espaciado de restauración y créditos, terminología y codificación de mensajes del instalador.
+- Pruebas portables y revisión de coherencia del árbol; compilación MSVC y validación física pendientes.
+
 ## v0.5.70
 
 - Panel superior anclado a la esquina inferior derecha; cierre por pérdida de activación y confirmaciones integradas.

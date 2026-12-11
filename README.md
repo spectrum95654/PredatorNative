@@ -1,6 +1,6 @@
 # PredatorNative
 
-**v0.5.70 · Windows x64 · C++17 / Win32**
+**v0.5.71 · Windows x64 · C++17 / Win32**
 
 Aplicación nativa de control de hardware Acer Predator, desarrollada por **Abel Elias Ledo Amachi**. Sustituye las funciones de control investigadas sin depender de PredatorSense original, sus servicios ni sus recursos gráficos. No es una herramienta de inventario del sistema.
 
@@ -12,7 +12,7 @@ Aplicación nativa de control de hardware Acer Predator, desarrollada por **Abel
 | Refrigeración | Temperaturas, RPM y control de ventiladores según firmware. |
 | Iluminación | Teclado de cuatro zonas, botón y tapa; efectos y brillo. |
 | Sistema | MUX, batería, carga USB, Overdrive, POST, temporizador, políticas CPU y restauración de preferencias cuando disponibles. |
-| Hotkeys | Eventos físicos, apertura de GUI y OSD. |
+| Hotkeys | Eventos físicos, apertura de GUI e indicadores OSD sin texto. |
 
 ## Compatibilidad
 

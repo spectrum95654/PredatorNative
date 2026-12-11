@@ -1,8 +1,8 @@
-# Auditoría técnica — v0.5.70
+# Auditoría técnica — v0.5.71
 
-Autor y desarrollador: Abel Elias Ledo Amachi. Base: v0.5.69.
+Autor y desarrollador: Abel Elias Ledo Amachi. Base: v0.5.70.
 
-La matriz conserva los 52 criterios anteriores y añade los puntos 53–57. Se revisa el árbol y el alcance de los cambios; los criterios no afectados conservan el estado documentado en la revisión anterior. No equivale a una nueva certificación de todos los comportamientos nativos. La compilación y las pruebas físicas de Windows siguen pendientes.
+La matriz conserva los criterios 1–57 y añade 58–65. La revisión de regresiones comprende la comparación del árbol, la búsqueda de referencias y textos inconsistentes, la inspección de las rutas modificadas y la ejecución de pruebas portables. Los criterios no afectados conservan el estado documentado en la revisión anterior; no se ha demostrado exhaustivamente la ausencia de errores en todo el código Win32. No equivale a una nueva certificación de todos los comportamientos nativos. La compilación y las pruebas físicas de Windows siguen pendientes.
 
 **C:** conformidad comprobable en el árbol o alcance portable. **P:** implementación o revisión parcial, con comprobaciones pendientes. **V:** verificación no realizada en el entorno necesario.
 
@@ -27,7 +27,7 @@ La matriz conserva los 52 criterios anteriores y añade los puntos 53–57. Se r
 | 17 | P | `src/runtime.cpp` atiende suspensión, reanudación, desbloqueo y llegada HID; `hotkeys_host.cpp` programa recuperación. Sin validación física de carreras ni eventos perdidos. |
 | 18 | P | Panel anclado, navegación Perfiles, selector lateral, mensajes y confirmaciones integrados; prueba visual y eventos de foco Windows pendientes. |
 | 19 | V | Clang portable con -Wall -Wextra -Wpedantic sin advertencias detectadas; MSVC pendiente. |
-| 20 | C | Historial actualizado con v0.5.70; redacción técnica de entradas históricas. |
+| 20 | C | Historial actualizado con v0.5.71; redacción técnica de entradas históricas. |
 | 21 | P | Nombre de producto y metadatos PredatorNative; PE pendiente de inspección. |
 | 22 | V | 12 suites con GCC y Clang ASan/UBSan aprobadas; validación Win32 y física pendiente. |
 | 23 | P | Se conserva separación A0/A4, capacidades y guardas; no se añaden comandos exploratorios. |
@@ -38,7 +38,7 @@ La matriz conserva los 52 criterios anteriores y añade los puntos 53–57. Se r
 | 28 | P | Sin restricción fija modelo/BIOS/fabricante. Se validan interfaces y capacidades. Ausencia de destino RGB no bloquea otros destinos; se devuelve fallo si persiste. GUI de capacidades parciales no certificada. |
 | 29 | P | Rechazo de argumentos desconocidos, elevación explícita y /DYNAMICBASE /NXCOMPAT /HIGHENTROPYVA. No se ha auditado exhaustivamente el instalador elevado ni los permisos IPC. |
 | 30 | C | Geometría compartida en C++ y recursos nativos; sin PNG de Acer ni biblioteca gráfica adicional. |
-| 31 | C | CMake VERSION 0.5.70 genera versión y recursos. |
+| 31 | C | CMake VERSION 0.5.71 genera versión y recursos. |
 | 32 | P | Redacción y acentuación revisadas; renderizado y etiquetas Windows pendientes. |
 | 33 | P | `apps/common/ipc_names.hpp`, enumeraciones y constantes de protocolo; máscara de destinos centralizada en `led_target_bit`. Otros identificadores locales se conservan. |
 | 34 | P | Nombres IPC conservados, cierre y puertas de instancia. Alternancia bandeja/botón y carreras pendientes en Windows. |
@@ -66,17 +66,28 @@ La matriz conserva los 52 criterios anteriores y añade los puntos 53–57. Se r
 | 56 | P | Nombre PredatorNative unificado en interfaz, binarios, recursos, CI y documentación. Nombres anteriores solo para limpieza de instalación e IPC históricos preservados. Verificar actualización real. |
 | 57 | C | Redacción impersonal, autoría individual, límites de evidencia conservados; referencias documentales internas revisadas. |
 
+| 58 | P | Margen lógico de 12 unidades en los bordes del área útil; modelo de posición comprobado con coordenadas negativas y espacios reducidos. Validación visual pendiente. |
+| 59 | P | Permiso de activación solicitado antes de reanudar el hijo GUI; `WM_ACTIVATE` y `WM_ACTIVATEAPP`, cierre robusto ante entradas inválidas. Sin hooks ni sondeo. No se detectan necesariamente clics que no cambian activación; verificar Windows. |
+| 60 | P | El selector cambia su estado local sin destruir ni recrear el panel, ni redimensionar la GUI. Se invalidan controles del selector y muestras anterior/nueva. La vista previa no aceptada se descarta; comprobar ausencia de parpadeo. |
+| 61 | P | Cabecera propia con botón X de 36 × 30 e icono vectorial de 22 unidades. Se conservan Escape y Alt+F4; probar teclado, DPI y accesibilidad en Windows. |
+| 62 | P | OSD de 156 × 156, icono centrado de 92 unidades, sin dibujo de texto ni creación de fuente en cada OSD. Duración y no activación conservadas. Verificar estados y representación física. |
+| 63 | P | Cuatro geometrías de v0.5.69 escaladas a cuadrícula 48; Equilibrado de v0.5.70. Comparación de secuencia completa de dibujo entre perfiles/OSD y distinción de los 13 estados comprobadas en modelos. Renderizado Win32 pendiente. |
+| 64 | P | Modelo de espaciado de restauración sustituye reservas de controles retirados; créditos ajustados al contenido; margen exterior y cabecera coordinados. Pruebas de dimensiones; revisar el conjunto de las secciones en Windows. |
+| 65 | P | Revisión de terminología, acentos y mensajes; comprobación de UTF-8, inclusiones locales, enlaces, nombre y ventanas emergentes. Se corrigieron carreras de lanzamiento, cierre abortado por entrada inválida y recreación RGB. Análisis exhaustivo de Win32, concurrencia y hardware pendiente. |
+
 ## Pruebas ejecutadas
 
-- GCC Release: 12/12 suites portables aprobadas.
+- GCC Release con `-Wall -Wextra -Wpedantic`: 12/12 suites portables aprobadas, sin advertencias detectadas en la compilación.
 - Clang Debug con `-Wall -Wextra -Wpedantic -fsanitize=address,undefined -fno-omit-frame-pointer`: 12/12 suites aprobadas, sin advertencias ni diagnósticos de sanitizadores en las ejecuciones realizadas.
 - Las pruebas cubren modelos de protocolo, preferencias, rutas RGB, plan de restauración, geometría y distribución. No ejecutan GDI, Win32, HidD, WMI, COM Task Scheduler ni instalador.
 - No se mide CPU/RAM ni se produce un ejecutable PE en esta auditoría.
+- Lectura UTF-8 del árbol de fuentes y documentación, inclusiones locales entre los directorios de CMake (excepto cabecera de versión generada), enlaces Markdown internos: sin destinos ausentes detectados.
+- Geometría: se comparan coordenadas y operaciones de los cinco perfiles y sus OSD y se distingue cada uno de los 13 estados. Los tests no prueban que el resultado sea visualmente correcto en GDI.
 
 ## Decisiones de implementación y límites
 
 - Iluminación es la sección inicial; Perfiles se crea bajo demanda y abrir la GUI no cambia el perfil activo. No se guarda posición. La UI conserva controles hijos; el selector usa un diálogo hijo integrado, no una ventana superior independiente. Si no cabe, se conserva edición HEX.
-- Los avisos de la GUI se integran en la cabecera. Los diálogos del instalador independiente se conservan. El cierre automático se basa en pérdida de activación, no en un hook global de clics; la interacción con listas nativas y bandeja requiere validación real.
+- Los avisos de la GUI se integran en la cabecera. Los diálogos del instalador independiente se conservan. El cierre automático se basa en pérdida de activación, no en un hook global de clics. Si Windows niega el primer plano al abrir o un clic no cambia la activación, no existe garantía de cierre mediante esos mensajes. La interacción con listas nativas, bandeja y botón físico requiere validación real.
 - A0 controla el brillo del teclado; A4 configura colores/efectos del teclado y brillo/color/efecto de auxiliares. La restauración automática intenta cada destino separado, incluso si otro falla. A0 se aplica aparte y puede reaplicarse tras intentar A4 del teclado. Los destinos no disponibles persistentemente producen código de salida de error tras el límite de reintentos, no bloquean los restantes. No se declara reparado físicamente el fallo de restauración.
 - Se conservan nombres IPC y tareas anteriores para no duplicarlas. Los nombres comerciales previos permanecen únicamente en la lógica de retirada de una instalación anterior. No se migra el esquema de preferencias. Instalación anterior, actualizaciones parciales y desinstalación necesitan verificación.
 - Se conserva la filosofía C++17/Win32 AMD64, sin servicios/controladores propios ni sondeo de compatibilidad. No se introducen nuevas bibliotecas gráficas.
@@ -84,15 +95,16 @@ La matriz conserva los 52 criterios anteriores y añade los puntos 53–57. Se r
 ## Validación pendiente en Windows
 
 1. Compilar MSVC x64 Release; revisar advertencias, PE, imports y análisis estático.
-2. Verificar apertura/cierre, foco, clic externo, X, Escape, Alt+F4, botón Predator y bandeja; comprobar selector izquierdo, listas nativas, confirmaciones, navegación por teclado, DPI, mensajes y dimensiones.
+2. Verificar apertura/cierre, foco, clic externo, X, Escape, Alt+F4, botón Predator y bandeja; comprobar selector izquierdo al pasar por zonas 1–4 (sin recreación ni parpadeo), listas nativas, confirmaciones, navegación por teclado, DPI, mensajes, OSD de los 13 estados y dimensiones.
 3. Verificar restauración física de teclado, botón y tapa en inicio, reinicio, suspensión e hibernación; comprobar independencia y guardas, brillo A0 por Fn y ausencia de destello en cambios de perfil.
-4. Verificar todos los modos y sensores de refrigeración, batería, MUX, plan energético y preferencias.
-5. Verificar instalación limpia, actualización desde v0.5.69 y retirada, tareas/IPC y ausencia de procesos huérfanos.
+4. Verificar todos los modos y sensores de refrigeración, batería, MUX, plan de energía y preferencias.
+5. Verificar instalación limpia, actualización desde v0.5.70 y retirada, tareas/IPC y ausencia de procesos huérfanos.
 6. Medir CPU, RAM, handles, hilos, tiempo de arranque y tamaño PE; no equiparar tamaño ZIP con memoria residente.
 
 ## Resumen de cambios del árbol
 
-- Matriz: 17 C, 35 P, 5 V; 57 criterios.
-- Archivos: 116 → 118; 3 nuevos, 24 modificados y 1 eliminados.
-- Archivos nuevos: `apps/PredatorRGB/restore_plan.hpp`, `apps/PredatorSettings/profile_geometry.hpp`, `apps/PredatorSettings/ui_status.hpp`.
-- Eliminaciones respecto a v0.5.69: `apps/PredatorSettings/preferences_dialog.hpp`.
+- Matriz: 17 C, 43 P, 5 V; 65 criterios. No hay una certificación nativa completa.
+- La comparación exacta del árbol se realiza contra el ZIP fuente v0.5.70. No se añaden ni eliminan archivos de código. El paquete diferencial contiene únicamente rutas modificadas.
+
+- Archivos: 118 → 118; 0 nuevos, 18 modificados y 0 eliminados.
+- Rutas modificadas: `CHANGELOG.md`, `CMakeLists.txt`, `README.md`, `apps/Installer/setup.cpp`, `apps/PredatorSettings/dark_ui.hpp`, `apps/PredatorSettings/hotkeys_host.cpp`, `apps/PredatorSettings/hotkeys_model.hpp`, `apps/PredatorSettings/hotkeys_panel.hpp`, `apps/PredatorSettings/main.cpp`, `apps/PredatorSettings/profile_geometry.hpp`, `apps/PredatorSettings/settings_model.hpp`, `apps/PredatorSettings/settings_panel.cpp`, `apps/common/color_picker.cpp`, `apps/common/color_picker.hpp`, `docs/ARCHITECTURE.md`, `docs/AUDIT.md`, `docs/USER_GUIDE.md`, `tests/settings_app_tests.cpp`.

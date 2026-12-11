@@ -28,7 +28,7 @@ void invalidate(State& s,int id) noexcept {InvalidateRect(GetDlgItem(s.dialog,id
 void validation(State& s,bool ok) noexcept {
  s.valid=ok;
  EnableWindow(GetDlgItem(s.dialog,IDOK),ok?TRUE:FALSE);
- SetDlgItemTextW(s.dialog,IDC_PICK_ERROR,ok?L"":L"HEX: 6 digitos; RGB: 0 a 255.");
+ SetDlgItemTextW(s.dialog,IDC_PICK_ERROR,ok?L"":L"HEX: 6 dígitos; RGB: 0 a 255.");
 }
 void sync(State& s,int source=0) noexcept {
  s.updating=true;
@@ -90,9 +90,9 @@ void swatch(HDC dc,RECT r,LedColor c) noexcept {
 void draw(State& s,const DRAWITEMSTRUCT& d) noexcept {
  const int saved=SaveDC(d.hDC);if(!saved)return;
  RECT r=d.rcItem;const int w=static_cast<int>(r.right-r.left),h=static_cast<int>(r.bottom-r.top);
- if(w<=0||h<=0){RestoreDC(d.hDC,saved);return;}
+ if(w<14||h<14){RestoreDC(d.hDC,saved);return;}
  if(d.CtlID==IDC_PICK_SPECTRUM){spectrum(s);dib(d.hDC,r,width,height,s.spectrum.data());
-  const int x=static_cast<int>(r.left)+static_cast<int>(std::lround(s.value.s*(w-1))),y=static_cast<int>(r.top)+static_cast<int>(std::lround((1-s.value.v)*(h-1)));
+  const int x=std::clamp(static_cast<int>(r.left)+static_cast<int>(std::lround(s.value.s*(w-1))),static_cast<int>(r.left)+6,static_cast<int>(r.right)-7),y=std::clamp(static_cast<int>(r.top)+static_cast<int>(std::lround((1-s.value.v)*(h-1))),static_cast<int>(r.top)+6,static_cast<int>(r.bottom)-7);
   marker(d.hDC,x,y,6,false,r);
  }else if(d.CtlID==IDC_PICK_HUE){dib(d.hDC,r,hue_width,1,s.strip.data());
   const int x=static_cast<int>(r.left)+static_cast<int>(std::lround(s.value.h/359.999*(w-1)));marker(d.hDC,x,static_cast<int>(r.top),4,true,r);
@@ -159,5 +159,6 @@ HWND create(HWND owner,predator::LedColor initial){
  if(!active_state||!active_state->initialized){DestroyWindow(panel);return nullptr;}
  return panel;
 }
+bool reset(HWND panel,predator::LedColor initial) noexcept {auto s=state(panel);if(!s||!s->initialized)return false;s->color=initial;s->value=hsv(initial);sync(*s);return true;}
 std::optional<predator::LedColor> value(HWND panel){auto s=state(panel);return s&&s->valid?std::optional<predator::LedColor>{s->color}:std::nullopt;}
 }

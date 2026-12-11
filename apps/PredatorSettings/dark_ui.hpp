@@ -43,7 +43,7 @@ class IconCanvas {
  HDC target{},dc{}; int saved=0,cx=0,cy=0,size=0,side=0;
  HBITMAP bitmap{}; HGDIOBJ old_bitmap{}; HPEN pen{}; std::uint32_t* bits{};
  COLORREF ink{},paper{};
- static constexpr int samples=4,max_size=128;
+ static constexpr int samples=4,max_size=256;
  bool buffered=false;
 public:
  IconCanvas(HDC h,int x,int y,int n,COLORREF color,COLORREF background,int grid=24,int stroke=2):target(h),cx(x),cy(y),size(n),ink(color),paper(background){
@@ -99,9 +99,9 @@ inline void module_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg,
  }
 }
 inline void profile_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg,COLORREF paper=bg){
- IconCanvas c(dc,cx,cy,size,ink,paper,48,3);predator_icons::profile(c,index);
+ IconCanvas c(dc,cx,cy,size,ink,paper,predator_icons::grid,predator_icons::stroke);predator_icons::profile(c,index);
 }
-inline void osd_icon(HDC dc,int cx,int cy,int size,int state,COLORREF ink,COLORREF paper){IconCanvas c(dc,cx,cy,size,ink,paper,48,3);predator_icons::osd(c,state);}
+inline void osd_icon(HDC dc,int cx,int cy,int size,int state,COLORREF ink,COLORREF paper){IconCanvas c(dc,cx,cy,size,ink,paper,predator_icons::grid,predator_icons::stroke);predator_icons::osd(c,state);}
 enum Kind:UINT_PTR {Combo=1, Slider, Tabs, Divider, Edit, Text};
 inline void draw_combo_item(const DRAWITEMSTRUCT& d){auto dc=d.hDC;auto r=d.rcItem;const bool sel=(d.itemState&ODS_SELECTED)!=0;fill(dc,r,sel?RGB(225,239,252):field);wchar_t s[256]{};if(d.itemID!=static_cast<UINT>(-1)&&SendMessageW(d.hwndItem,CB_GETLBTEXTLEN,d.itemID,0)<256)SendMessageW(d.hwndItem,CB_GETLBTEXT,d.itemID,reinterpret_cast<LPARAM>(s));r.left+=scale(d.hwndItem,9);label(dc,d.hwndItem,s,r,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS,(d.itemState&ODS_DISABLED)?disabled:fg);}
 inline LRESULT CALLBACK paint(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR kind,DWORD_PTR){

@@ -1,6 +1,7 @@
 #include "hotkeys_model.hpp"
 #include "profile_geometry.hpp"
 #include <initializer_list>
+#include <vector>
 #include "../apps/common/color_picker_model.hpp"
 #include "cpu_power_model.hpp"
 #include "settings_model.hpp"
@@ -14,13 +15,25 @@ using namespace predator;
 using namespace predator::settings;
 void check(bool ok){if(!ok)throw std::runtime_error("settings test failed");}
 template<class F> void reject(F f){try{f();}catch(const std::exception&){return;}throw std::runtime_error("invalid setting accepted");}
-struct MockCanvas {struct Point{int x,y;};unsigned n=0;
- void line(int,int,int,int){++n;}void path(std::initializer_list<Point> p){check(p.size()>1);++n;}
- void curve(int,int,std::initializer_list<Point> p){check(p.size()>0&&p.size()%3==0);++n;}
- void circle(int,int,int r){check(r>0);++n;}void rounded(int l,int t,int r,int b,int rad){check(l<r&&t<b&&rad>0);++n;}
+struct MockCanvas {struct Point{int x,y;};std::vector<int> trace;
+ void point(int x,int y){check(x>=0&&x<=48&&y>=0&&y<=48);trace.push_back(x);trace.push_back(y);}
+ void line(int x,int y,int a,int b){trace.push_back(1);point(x,y);point(a,b);}
+ void path(std::initializer_list<Point> p){check(p.size()>1);trace.push_back(2);trace.push_back(static_cast<int>(p.size()));for(auto q:p)point(q.x,q.y);}
+ void curve(int x,int y,std::initializer_list<Point> p){check(p.size()>0&&p.size()%3==0);trace.push_back(3);point(x,y);trace.push_back(static_cast<int>(p.size()));for(auto q:p)point(q.x,q.y);}
+ void circle(int x,int y,int r){check(r>0);trace.push_back(4);point(x,y);trace.push_back(r);}
+ void rounded(int l,int t,int r,int b,int rad){check(l<r&&t<b&&rad>0);trace.push_back(5);point(l,t);point(r,b);trace.push_back(rad);}
 };
 int main(){
- for(int i=0;i<13;++i){MockCanvas c;predator_icons::osd(c,i);check(c.n>0);if(i<5){MockCanvas p;predator_icons::profile(p,4-i);check(p.n==c.n);}}
+ std::array<MockCanvas,13> icons;
+ for(int i=0;i<13;++i){auto& c=icons[i];predator_icons::osd(c,i);check(!c.trace.empty());if(i<5){MockCanvas p;predator_icons::profile(p,4-i);check(p.trace==c.trace);}}
+ for(unsigned i=0;i<icons.size();++i)for(unsigned j=0;j<i;++j)check(icons[i].trace!=icons[j].trace);
+ check(layout::anchored_edge(0,1920,520)==1388);
+ check(layout::anchored_edge(0,1040,600)==428);
+ check(layout::anchored_edge(-1920,0,520)==-532);
+ check(layout::anchored_edge(0,530,520)==10);
+ check(layout::anchored_edge(0,400,520)==0);
+ check(layout::reset_note_offset+layout::reset_note_height<layout::reset_buttons_offset);
+ check(layout::prefs_body_end(true)==layout::reset_buttons_offset+layout::prefs_button_height);
  // Actual captured function flags and status; no command generation in simulation.
  check(battery_calibration_status({3,{1,0,0,0,0}})==CalibrationStatus::Inactive);
  check(battery_calibration_status({3,{1,1,0,0,0}})==CalibrationStatus::Active);
@@ -123,7 +136,7 @@ int main(){
  check(dynamic.height==dynamic.brightness+28+layout::margin);
  check(breathing.height-direct.height==56);
  check(wave.height==wave.direction+28+layout::margin);
- check(direct.brightness==249+layout::rgb_actions_extra-layout::header_reduction&&breathing.brightness==305+layout::rgb_actions_extra-layout::header_reduction);
+ check(direct.brightness==249+layout::rgb_actions_extra+layout::header_extra&&breathing.brightness==305+layout::rgb_actions_extra+layout::header_extra);
  check(layout::rgb_actions_y+layout::rgb_actions_height<layout::devices_y);
  check(layout::devices_y+34<direct.effect_label);
  check(layout::prefs_top(false,false)>layout::cpu_header_top(false)+layout::cpu_header_height);
@@ -133,15 +146,15 @@ int main(){
   check(layout::system_panel_height(battery,cpu,prefs)==layout::panel_height(battery)+layout::cpu_extra_height(cpu,prefs));
  }
  check(layout::system_panel_height(false,false,false)==398);
- check(layout::system_panel_height(false,false,true)-layout::system_panel_height(false,false,false)==112);
+ check(layout::system_panel_height(false,false,true)-layout::system_panel_height(false,false,false)==78);
  check(direct.divider>direct.brightness+28&&direct.color>direct.picker+32);
  check(wave.direction>wave.brightness+28);
  check(layout::navigation_top+layout::navigation_height<layout::panel_top);
  check(layout::system_extra(false,false,false,false)==layout::cpu_extra_height(false,false)+40);
- check(layout::system_extra(false,false,true,false)-layout::system_extra(false,false,false,false)==80);
+ check(layout::system_extra(false,false,true,false)-layout::system_extra(false,false,false,false)==layout::credits_body_height);
  check(layout::system_extra(false,false,false,true)-layout::system_extra(false,false,false,false)==76);
- check(layout::system_height(false)==433);
- check(layout::system_height(true)==811);
+ check(layout::system_height(false)==465);
+ check(layout::system_height(true)==843);
  check(layout::viewport_height(805,600)==600);
  check(layout::viewport_height(400,600)==400);
  check(layout::scroll_limit(674,469)==205);

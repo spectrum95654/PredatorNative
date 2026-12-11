@@ -20,8 +20,8 @@ struct BatteryRefresh {
 };
 // Logical client geometry at 96 DPI. Combo dropdown lists are not part of the closed page height.
 namespace layout {
-inline constexpr int width=520, header_reduction=16, panel_top=131-header_reduction, margin=14, rgb_actions_y=130-header_reduction,rgb_actions_height=30,rgb_actions_extra=40, devices_y=169-header_reduction;
-inline constexpr int navigation_top=41,navigation_height=66;
+inline constexpr int width=520, header_extra=16, panel_top=131+header_extra, margin=14, rgb_actions_y=130+header_extra,rgb_actions_height=30,rgb_actions_extra=40, devices_y=169+header_extra;
+inline constexpr int navigation_top=73,navigation_height=66;
 inline constexpr int mux_y=4, usb_y=64, combo_offset=21, combo_closed_height=32;
 inline constexpr int battery_limit_y=132,overdrive_y=167,timer_y=202,post_y=237,
  battery_header_y=post_y+37,battery_header_height=30;
@@ -36,23 +36,27 @@ inline constexpr int section_gap=10, cpu_header_height=30, cpu_selector_y=58, cp
  cpu_field_y=144, cpu_field_step=38,cpu_apply_y=296,cpu_apply_height=28;
 constexpr int cpu_header_top(bool expanded) noexcept {return panel_height(expanded)-margin+section_gap;}
 constexpr int cpu_body_end(bool open) noexcept {return open?cpu_apply_y+cpu_apply_height:cpu_header_height;}
-inline constexpr int prefs_header_height=30,prefs_button_height=30,prefs_button_step=36;
+inline constexpr int prefs_header_height=30, reset_note_offset=34, reset_note_height=38, reset_buttons_offset=78, prefs_button_height=30;
 constexpr int prefs_top(bool expanded,bool open) noexcept {return cpu_header_top(expanded)+cpu_body_end(open)+section_gap;}
-constexpr int prefs_body_end(bool open) noexcept {return prefs_header_height+(open?section_gap+2*prefs_button_step+prefs_button_height:0);}
+constexpr int prefs_body_end(bool open) noexcept {return open?reset_buttons_offset+prefs_button_height:prefs_header_height;}
 constexpr int system_panel_height(bool expanded,bool open,bool prefs=false) noexcept {return prefs_top(expanded,open)+prefs_body_end(prefs)+margin;}
 constexpr int cpu_extra_height(bool open,bool prefs=false) noexcept {return system_panel_height(false,open,prefs)-panel_height(false);}
-inline constexpr int credits_height=40,credits_body_height=80,calibration_confirm_height=76;
+inline constexpr int credits_height=section_gap+30,credits_body_height=68,calibration_confirm_height=76;
+inline constexpr int edge_margin=12;
+constexpr int anchored_edge(int start,int end,int extent,int gap=edge_margin) noexcept {
+ return extent+2*gap<=end-start?end-extent-gap:(extent<=end-start?end-extent:start);
+}
 constexpr int system_extra(bool cpu,bool reset,bool credits,bool calibration_confirm) noexcept {return cpu_extra_height(cpu,reset)+credits_height+(credits?credits_body_height:0)+(calibration_confirm?calibration_confirm_height:0);}
 // All RGB coordinates below are absolute logical client coordinates. The same
 // model drives placement and window height; hidden rows never reserve space.
 struct RgbLayout {
- int effect_label=169+rgb_actions_extra-header_reduction,effect=189+rgb_actions_extra-header_reduction,speed_label=221+rgb_actions_extra-header_reduction,speed=241+rgb_actions_extra-header_reduction;
+ int effect_label=169+rgb_actions_extra+header_extra,effect=189+rgb_actions_extra+header_extra,speed_label=221+rgb_actions_extra+header_extra,speed=241+rgb_actions_extra+header_extra;
  int brightness_label,brightness,direction_label,direction,divider,color_label,picker,color,height;
 };
 constexpr RgbLayout rgb_layout(bool speed,bool direction,bool colors) noexcept {
  RgbLayout r{};
- r.speed_label=229+rgb_actions_extra-header_reduction;r.speed=249+rgb_actions_extra-header_reduction;
- r.brightness_label=(speed?285:229)+rgb_actions_extra-header_reduction;r.brightness=r.brightness_label+20;
+ r.speed_label=229+rgb_actions_extra+header_extra;r.speed=249+rgb_actions_extra+header_extra;
+ r.brightness_label=(speed?285:229)+rgb_actions_extra+header_extra;r.brightness=r.brightness_label+20;
  int end=r.brightness+28;
  r.direction_label=end+8;r.direction=r.direction_label+20;
  if(direction)end=r.direction+28;

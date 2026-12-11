@@ -36,7 +36,7 @@ inline PowerCardText power_card_text(predator::Profile p,uint8_t hid_ac,uint8_t 
  case PowerSource::UsbPd:return {L"USB-C PD reconocido",{},false};
  case PowerSource::BatteryOrUnrecognized:{
   PowerReferenceText ref{};
-  // Transition capture 20261208-194251, +5 s and final; CPU only.
+  // Battery transition measurements support CPU limits only.
   if(p==predator::Profile::Eco||p==predator::Profile::Balanced)
    std::swprintf(ref.cpu.data(),ref.cpu.size(),L"CPU: PL1 %u W · PL2 %u W",p==predator::Profile::Eco?55u:80u,p==predator::Profile::Eco?50u:160u);
   return {L"Batería / sin CA reconocida",ref,false};
