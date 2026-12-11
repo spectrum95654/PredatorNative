@@ -16,11 +16,12 @@ struct State {
  HWND dialog{};
  LedColor color{};
  Hsv value{};
- bool updating=false,valid=true;
+ bool updating=false,valid=true,initialized=false;
  int cached_hue=-1;
  std::array<unsigned,width*height> spectrum{};
  std::array<unsigned,hue_width> strip{};
 };
+std::unique_ptr<State> active_state;
 State* state(HWND h) noexcept {return reinterpret_cast<State*>(GetWindowLongPtrW(h,DWLP_USER));}
 COLORREF native(LedColor c) noexcept {return RGB(c.r,c.g,c.b);}
 void invalidate(State& s,int id) noexcept {InvalidateRect(GetDlgItem(s.dialog,id),nullptr,FALSE);}
@@ -123,26 +124,15 @@ LRESULT CALLBACK picker_control(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,DW
  }
  return DefSubclassProc(h,msg,w,l);
 }
-void center(HWND h,HWND owner) noexcept {
- RECT r{},p{};if(!GetWindowRect(h,&r)||!GetWindowRect(owner,&p))return;
- MONITORINFO mi{};mi.cbSize=sizeof(mi);if(!GetMonitorInfoW(MonitorFromWindow(owner,MONITOR_DEFAULTTONEAREST),&mi))return;
- const int w=static_cast<int>(r.right-r.left),ht=static_cast<int>(r.bottom-r.top);
- const int left=static_cast<int>(mi.rcWork.left),top=static_cast<int>(mi.rcWork.top);
- const int right=static_cast<int>(mi.rcWork.right),bottom=static_cast<int>(mi.rcWork.bottom);
- const int x=std::clamp(static_cast<int>(p.left+(p.right-p.left-w)/2),left,std::max(left,right-w));
- const int y=std::clamp(static_cast<int>(p.top+(p.bottom-p.top-ht)/2),top,std::max(top,bottom-ht));
- SetWindowPos(h,nullptr,x,y,0,0,SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE);
-}
 INT_PTR CALLBACK dialog_proc(HWND h,UINT msg,WPARAM w,LPARAM l) {
  if(msg==WM_INITDIALOG){
   auto& s=*reinterpret_cast<State*>(l);s.dialog=h;SetWindowLongPtrW(h,DWLP_USER,l);s.updating=true;
   SendDlgItemMessageW(h,IDC_PICK_HEX,EM_SETLIMITTEXT,7,0);
   for(int i=0;i<3;++i)SendDlgItemMessageW(h,IDC_PICK_RED+i,EM_SETLIMITTEXT,3,0);
-  for(int id:{IDC_PICK_SPECTRUM,IDC_PICK_HUE})if(!SetWindowSubclass(GetDlgItem(h,id),picker_control,static_cast<UINT_PTR>(id),reinterpret_cast<DWORD_PTR>(&s))){EndDialog(h,-1);return TRUE;}
+  for(int id:{IDC_PICK_SPECTRUM,IDC_PICK_HUE})if(!SetWindowSubclass(GetDlgItem(h,id),picker_control,static_cast<UINT_PTR>(id),reinterpret_cast<DWORD_PTR>(&s))){s.valid=false;return TRUE;}
   for(int i=0;i<hue_width;++i)s.strip[static_cast<size_t>(i)]=pixel(rgb({static_cast<double>(i),1,1}));
-  s.value=hsv(s.color);sync(s);
-  const DWM_WINDOW_CORNER_PREFERENCE corner=DWMWCP_ROUND;(void)DwmSetWindowAttribute(h,DWMWA_WINDOW_CORNER_PREFERENCE,&corner,sizeof(corner));
-  center(h,GetWindow(h,GW_OWNER));return TRUE;
+  s.value=hsv(s.color);sync(s);s.initialized=true;
+  return TRUE;
  }
  auto s=state(h);if(!s)return FALSE;
  switch(msg){
@@ -150,21 +140,24 @@ INT_PTR CALLBACK dialog_proc(HWND h,UINT msg,WPARAM w,LPARAM l) {
  case WM_CTLCOLORSTATIC:{auto dc=reinterpret_cast<HDC>(w);SetBkMode(dc,TRANSPARENT);SetTextColor(dc,GetSysColor(COLOR_WINDOWTEXT));return reinterpret_cast<INT_PTR>(GetSysColorBrush(COLOR_WINDOW));}
  case WM_DRAWITEM:if(l){draw(*s,*reinterpret_cast<const DRAWITEMSTRUCT*>(l));return TRUE;}break;
  case WM_COMMAND:{const int id=LOWORD(w),code=HIWORD(w);
-  if(id==IDOK){if(s->valid)EndDialog(h,IDOK);return TRUE;}
-  if(id==IDCANCEL){EndDialog(h,IDCANCEL);return TRUE;}
+  if(id==IDOK){if(s->valid)PostMessageW(GetParent(h),completed_message,1,reinterpret_cast<LPARAM>(h));return TRUE;}
+  if(id==IDCANCEL){PostMessageW(GetParent(h),completed_message,0,reinterpret_cast<LPARAM>(h));return TRUE;}
   if(code==EN_CHANGE&&id>=IDC_PICK_HEX&&id<=IDC_PICK_BLUE){changed(*s,id);return TRUE;}
   if(code==BN_CLICKED&&id>=IDC_PICK_PALETTE&&id<IDC_PICK_PALETTE+static_cast<int>(palette.size())){set_color(*s,unpack(palette[static_cast<size_t>(id-IDC_PICK_PALETTE)]));return TRUE;}
   break;}
- case WM_CLOSE:EndDialog(h,IDCANCEL);return TRUE;
+ case WM_NCDESTROY:SetWindowLongPtrW(h,DWLP_USER,0);active_state.reset();return FALSE;
+ case WM_CLOSE:PostMessageW(GetParent(h),completed_message,0,reinterpret_cast<LPARAM>(h));return TRUE;
  }
  return FALSE;
 }
 }
-std::optional<predator::LedColor> choose(HWND owner,predator::LedColor initial){
- auto s=std::make_unique<State>();s->color=initial;
- const auto result=DialogBoxParamW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(IDD_COLOR_PICKER),owner,dialog_proc,reinterpret_cast<LPARAM>(s.get()));
- if(result==-1)throw std::runtime_error("Cannot open color picker");
- if(result==IDOK)return s->color;
- return std::nullopt;
+HWND create(HWND owner,predator::LedColor initial){
+ active_state=std::make_unique<State>();auto s=active_state.get();s->color=initial;
+ auto panel=CreateDialogParamW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(IDD_COLOR_PICKER),owner,dialog_proc,reinterpret_cast<LPARAM>(s));
+ // WM_NCDESTROY owns the state after WM_INITDIALOG. A resource creation failure is exceptional.
+ if(!panel){active_state.reset();return nullptr;}
+ if(!active_state||!active_state->initialized){DestroyWindow(panel);return nullptr;}
+ return panel;
 }
+std::optional<predator::LedColor> value(HWND panel){auto s=state(panel);return s&&s->valid?std::optional<predator::LedColor>{s->color}:std::nullopt;}
 }

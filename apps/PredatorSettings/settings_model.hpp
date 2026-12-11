@@ -20,7 +20,8 @@ struct BatteryRefresh {
 };
 // Logical client geometry at 96 DPI. Combo dropdown lists are not part of the closed page height.
 namespace layout {
-inline constexpr int width=520, header_reduction=28, panel_top=131-header_reduction, margin=14, rgb_actions_y=130-header_reduction,rgb_actions_height=30,rgb_actions_extra=40, devices_y=169-header_reduction;
+inline constexpr int width=520, header_reduction=16, panel_top=131-header_reduction, margin=14, rgb_actions_y=130-header_reduction,rgb_actions_height=30,rgb_actions_extra=40, devices_y=169-header_reduction;
+inline constexpr int navigation_top=41,navigation_height=66;
 inline constexpr int mux_y=4, usb_y=64, combo_offset=21, combo_closed_height=32;
 inline constexpr int battery_limit_y=132,overdrive_y=167,timer_y=202,post_y=237,
  battery_header_y=post_y+37,battery_header_height=30;
@@ -40,6 +41,8 @@ constexpr int prefs_top(bool expanded,bool open) noexcept {return cpu_header_top
 constexpr int prefs_body_end(bool open) noexcept {return prefs_header_height+(open?section_gap+2*prefs_button_step+prefs_button_height:0);}
 constexpr int system_panel_height(bool expanded,bool open,bool prefs=false) noexcept {return prefs_top(expanded,open)+prefs_body_end(prefs)+margin;}
 constexpr int cpu_extra_height(bool open,bool prefs=false) noexcept {return system_panel_height(false,open,prefs)-panel_height(false);}
+inline constexpr int credits_height=40,credits_body_height=80,calibration_confirm_height=76;
+constexpr int system_extra(bool cpu,bool reset,bool credits,bool calibration_confirm) noexcept {return cpu_extra_height(cpu,reset)+credits_height+(credits?credits_body_height:0)+(calibration_confirm?calibration_confirm_height:0);}
 // All RGB coordinates below are absolute logical client coordinates. The same
 // model drives placement and window height; hidden rows never reserve space.
 struct RgbLayout {

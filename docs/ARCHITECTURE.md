@@ -1,6 +1,6 @@
 # Arquitectura
 
-PredatorSense Native utiliza C++17, Win32 y bibliotecas estáticas. El ejecutable AMD64 tiene tres modos de ejecución: interfaz temporal, `--hotkeys` residente y `--restore` temporal. El instalador es independiente. No requiere servicios ni controladores propios, .NET ni recursos originales de Acer.
+PredatorNative utiliza C++17, Win32 y bibliotecas estáticas. El ejecutable AMD64 tiene tres modos de ejecución: interfaz temporal, `--hotkeys` residente y `--restore` temporal. El instalador es independiente. No requiere servicios ni controladores propios, .NET ni recursos originales de Acer.
 
 ## Componentes
 
@@ -21,4 +21,6 @@ La detección del modelo es informativa. Las escrituras requieren protocolos rec
 
 `%LOCALAPPDATA%\PredatorNative\settings.ini` es el único archivo propio de preferencias. `[General] SchemaVersion=1`. No se migra un esquema anterior: se crean preferencias predeterminadas si falta o resulta inválido. RGB: blanco estático, 50 % para teclado, botón y tapa. Se usa un mutex local y reemplazo del archivo temporal; se evitan escrituras sin cambio. Los valores de firmware de Sistema, perfiles y ventiladores no se restablecen al recrear el INI.
 
-Inicio y reanudación comparten `--restore` (RGB exclusivamente). La restauración omite destinos ENE ausentes de una respuesta A1 válida; las operaciones explícitas siguen siendo estrictas. El receptor de eventos HID permanece abierto mientras escucha, a diferencia de las conexiones de control temporales. El cambio de perfil no ejecuta restauración ni cambia RGB. Las tareas de inicio se gestionan por COM, no por scripts PowerShell.
+Inicio y reanudación comparten `--restore` (RGB exclusivamente). La restauración procesa cada destino ENE independientemente y reintenta fallos de manera acotada; A0 se ejecuta por separado. Las operaciones explícitas siguen siendo estrictas. El receptor de eventos HID permanece abierto mientras escucha, a diferencia de las conexiones de control temporales. El cambio de perfil no ejecuta restauración ni cambia RGB. Las tareas de inicio se gestionan por COM, no por scripts PowerShell.
+
+La GUI utiliza una ventana superior y controles hijos, con confirmaciones integradas, selector RGB lateral y mensajes de estado en cabecera. El cierre por pérdida de activación no enumera ventanas ni instala hooks de foco. Las secciones Perfiles, Refrigeración y Sistema se crean al acceder por primera vez.

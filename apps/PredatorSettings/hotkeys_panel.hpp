@@ -2,6 +2,7 @@
 #include "hotkeys_host.hpp"
 #include "settings_panel.hpp"
 #include "dark_ui.hpp"
+#include "ui_status.hpp"
 #include "predator/profiles.hpp"
 #include "predator/wmi.hpp"
 #include <thread>
@@ -27,7 +28,7 @@ class Panel {
  int px(int n)const{return MulDiv(n,dpi,96);}
  HWND control(const wchar_t* cls,const wchar_t* text,DWORD style,int x,int y,int w,int ht,int id=0,bool bold=false){auto h=CreateWindowExW(0,cls,text,WS_CHILD|WS_CLIPSIBLINGS|dark_ui::style_for(cls,style),px(x),px(top+y),px(w),px(ht),parent,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);if(!h)throw std::runtime_error("Hotkeys control");SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(bold?heading:font),TRUE);dark_ui::attach(h,cls,style);controls.push_back(h);if(section>=0)sections[section].push_back(h);return h;}
  void enable(HWND h,bool v){EnableWindow(h,v);InvalidateRect(h,nullptr,FALSE);}
- void error(const wchar_t* s){MessageBoxW(parent,s,L"PredatorSense Native",MB_OK|MB_ICONWARNING);}
+ void error(const wchar_t* s){ui_status::show(parent,s);}
  void sync(){if(!parent)return;for(unsigned i=0;i<5;++i){auto p=hotkeys_model::from_tile(i);auto bit=predator::profile_bit(p);enable(tiles[i],observed&&(observed->available&bit)&&!worker.joinable());const auto checked=(prefs.profiles&bit)?BST_CHECKED:BST_UNCHECKED;if(SendMessageW(cycles[i],BM_GETCHECK,0,0)!=checked)SendMessageW(cycles[i],BM_SETCHECK,checked,0);const bool can_check=loaded&&prefs.profiles!=bit;if((IsWindowEnabled(cycles[i])!=FALSE)!=can_check)enable(cycles[i],can_check);}InvalidateRect(current,nullptr,FALSE);}
  void start_work(std::optional<predator::Profile> target={}){
   if(worker.joinable()){pending=true;return;}result={};
@@ -46,18 +47,18 @@ public:
   control(L"STATIC",L"Perfil actual · referencia energética PHN16-73",0,29,28,460,17);
   current=control(L"BUTTON",L"Perfil actual",BS_OWNERDRAW,29,46,462,hotkeys_model::layout::card_height,profile_card);
   control(L"STATIC",L"Seleccionar perfil",0,29,116+card_extra,460,17);
-  for(unsigned i=0;i<5;++i)tiles[i]=control(L"BUTTON",hotkeys_model::names[i],BS_OWNERDRAW|WS_TABSTOP,29+93*static_cast<int>(i),135+card_extra,90,47,tile+static_cast<int>(i));
-  headers[0]=control(L"BUTTON",L"Ciclo de perfiles ▾",WS_TABSTOP,16,190+card_extra,488,30,section_cycle);
-  section=0;for(unsigned i=0;i<5;++i)cycles[i]=control(L"BUTTON",hotkeys_model::names[i],BS_AUTOCHECKBOX|WS_TABSTOP,29+154*static_cast<int>(i%3),225+card_extra+26*static_cast<int>(i/3),150,24,cycle+static_cast<int>(i));
-  control(L"STATIC",L"Perfiles incluidos al pulsar el botón físico.",0,29,281+card_extra,462,19);
+  for(unsigned i=0;i<5;++i)tiles[i]=control(L"BUTTON",hotkeys_model::names[i],BS_OWNERDRAW|WS_TABSTOP,29+93*static_cast<int>(i),135+card_extra,90,60,tile+static_cast<int>(i));
+  headers[0]=control(L"BUTTON",L"Ciclo de perfiles ▾",WS_TABSTOP,16,203+card_extra,488,30,section_cycle);
+  section=0;for(unsigned i=0;i<5;++i)cycles[i]=control(L"BUTTON",hotkeys_model::names[i],BS_AUTOCHECKBOX|WS_TABSTOP,29+154*static_cast<int>(i%3),238+card_extra+26*static_cast<int>(i/3),150,24,cycle+static_cast<int>(i));
+  control(L"STATIC",L"Perfiles incluidos al pulsar el botón físico.",0,29,294+card_extra,462,19);
   section=-1;
   layout();
  }
- int height()const{return 228+card_extra+(expanded[0]?80:0);}
+ int height()const{return 241+card_extra+(expanded[0]?80:0);}
  void layout(){SetWindowTextW(headers[0],expanded[0]?L"Ciclo de perfiles ▴":L"Ciclo de perfiles ▾");for(auto c:sections[0]){base_positions[c]={};ShowWindow(c,shown&&expanded[0]?SW_SHOW:SW_HIDE);}}
  void show(bool on){bool entering=on&&!shown;shown=on;for(auto h:controls)if(!base_positions.count(h))ShowWindow(h,on?SW_SHOW:SW_HIDE);layout();notifications(on&&window_visible&&!IsIconic(parent));if(!on){pending=false;InvalidateRect(parent,nullptr,TRUE);return;}if(entering){try{prefs=hotkeys_host::load();loaded=true;}catch(...){loaded=false;}observed.reset();sync();start_work();}else sync();InvalidateRect(parent,nullptr,TRUE);}
  void visible(bool on){bool restored=on&&!window_visible;window_visible=on;notifications(shown&&on);if(shown&&restored)refresh();}
- void paint(HDC dc){if(!shown)return;frame(dc,2,183+card_extra);}
+ void paint(HDC dc){if(!shown)return;frame(dc,2,196+card_extra);}
  bool draw(const DRAWITEMSTRUCT& d){int id=static_cast<int>(d.CtlID);auto r=d.rcItem;auto dc=d.hDC;
   if(id==profile_card){
    dark_ui::fill(dc,r,dark_ui::bg);dark_ui::rounded(dc,r,px(9),observed?RGB(231,242,251):dark_ui::tab,observed?dark_ui::outline:dark_ui::line);
@@ -77,7 +78,7 @@ public:
    }else dark_ui::label(dc,current,L"—",r,DT_CENTER|DT_VCENTER|DT_SINGLELINE,dark_ui::muted);
    return true;
   }
-  if(id>=tile&&id<tile+5){unsigned i=static_cast<unsigned>(id-tile);bool chosen=observed&&observed->current==hotkeys_model::from_tile(i),enabled=(d.itemState&ODS_DISABLED)==0;auto color=chosen?dark_ui::blue:enabled?dark_ui::fg:dark_ui::disabled;dark_ui::fill(dc,r,dark_ui::bg);dark_ui::rounded(dc,r,px(9),chosen?RGB(231,242,251):dark_ui::tab,chosen?dark_ui::outline:dark_ui::line);dark_ui::profile_icon(dc,(r.left+r.right)/2,r.top+px(15),px(23),static_cast<int>(i),color,chosen?RGB(231,242,251):dark_ui::tab);r.top+=px(26);dark_ui::label(dc,d.hwndItem,hotkeys_model::names[i],r,DT_CENTER|DT_VCENTER|DT_SINGLELINE,color);if(d.itemState&ODS_FOCUS){InflateRect(&r,-px(2),-px(1));DrawFocusRect(dc,&r);}return true;}
+  if(id>=tile&&id<tile+5){unsigned i=static_cast<unsigned>(id-tile);bool chosen=observed&&observed->current==hotkeys_model::from_tile(i),enabled=(d.itemState&ODS_DISABLED)==0;auto color=chosen?dark_ui::blue:enabled?dark_ui::fg:dark_ui::disabled;dark_ui::fill(dc,r,dark_ui::bg);dark_ui::rounded(dc,r,px(9),chosen?RGB(231,242,251):dark_ui::tab,chosen?dark_ui::outline:dark_ui::line);dark_ui::profile_icon(dc,(r.left+r.right)/2,r.top+px(19),px(28),static_cast<int>(i),color,chosen?RGB(231,242,251):dark_ui::tab);r.top+=px(34);dark_ui::label(dc,d.hwndItem,hotkeys_model::names[i],r,DT_CENTER|DT_VCENTER|DT_SINGLELINE,color);if(d.itemState&ODS_FOCUS){InflateRect(&r,-px(2),-px(1));DrawFocusRect(dc,&r);}return true;}
   return false;
  }
  bool command(int id,int code){if(!shown)return false;if(id==section_cycle&&code==BN_CLICKED){expanded[0]=!expanded[0];layout();InvalidateRect(parent,nullptr,TRUE);SendMessageW(parent,settings_panel::layout_changed_message,0,0);return true;}if(id<profile_card||id>=cycle+5)return false;

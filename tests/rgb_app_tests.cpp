@@ -1,3 +1,4 @@
+#include "restore_plan.hpp"
 #include "rgb_preferences.hpp"
 #include "rgb_queue.hpp"
 #include <stdexcept>
@@ -5,6 +6,8 @@
 using namespace rgb;
 void check(bool b){if(!b)throw std::runtime_error("RGB app test failed");}
 int main(){
+ {auto p=rgb::default_preferences();auto plan=rgb::restore_plan(p);check(plan.pending==15&&plan.keyboard==50u);plan.a4_done(1);plan.a4_done(2);check(plan.pending==9);plan.a0_done(true);check(plan.pending==1&&plan.needs_a0());plan.a4_done(0);check(plan.pending==8);plan.a0_done(true);check(plan.pending==0);
+ p.muted=true;auto off=rgb::restore_plan(p);check(off.targets[0].empty()&&off.keyboard==0u&&off.pending==14);check(!off.targets[1].empty()&&!off.targets[2].empty());}
  for(auto target:{LedTarget::Keyboard,LedTarget::Button,LedTarget::Lid})for(bool brightness_only:{false,true}){auto route=rgb::brightness_route(target,brightness_only);check(route.a0==(target==LedTarget::Keyboard));check(route.a4==(target!=LedTarget::Keyboard||!brightness_only));}
  for(unsigned i=0;i<=100;++i){check(native_keyboard_brightness(keyboard_brightness(i)));check(native_keyboard_brightness(i)==(i%25==0));}
 

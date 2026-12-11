@@ -1,4 +1,6 @@
 #include "hotkeys_model.hpp"
+#include "profile_geometry.hpp"
+#include <initializer_list>
 #include "../apps/common/color_picker_model.hpp"
 #include "cpu_power_model.hpp"
 #include "settings_model.hpp"
@@ -12,7 +14,13 @@ using namespace predator;
 using namespace predator::settings;
 void check(bool ok){if(!ok)throw std::runtime_error("settings test failed");}
 template<class F> void reject(F f){try{f();}catch(const std::exception&){return;}throw std::runtime_error("invalid setting accepted");}
+struct MockCanvas {struct Point{int x,y;};unsigned n=0;
+ void line(int,int,int,int){++n;}void path(std::initializer_list<Point> p){check(p.size()>1);++n;}
+ void curve(int,int,std::initializer_list<Point> p){check(p.size()>0&&p.size()%3==0);++n;}
+ void circle(int,int,int r){check(r>0);++n;}void rounded(int l,int t,int r,int b,int rad){check(l<r&&t<b&&rad>0);++n;}
+};
 int main(){
+ for(int i=0;i<13;++i){MockCanvas c;predator_icons::osd(c,i);check(c.n>0);if(i<5){MockCanvas p;predator_icons::profile(p,4-i);check(p.n==c.n);}}
  // Actual captured function flags and status; no command generation in simulation.
  check(battery_calibration_status({3,{1,0,0,0,0}})==CalibrationStatus::Inactive);
  check(battery_calibration_status({3,{1,1,0,0,0}})==CalibrationStatus::Active);
@@ -128,8 +136,12 @@ int main(){
  check(layout::system_panel_height(false,false,true)-layout::system_panel_height(false,false,false)==112);
  check(direct.divider>direct.brightness+28&&direct.color>direct.picker+32);
  check(wave.direction>wave.brightness+28);
- check(layout::system_height(false)==421);
- check(layout::system_height(true)==799);
+ check(layout::navigation_top+layout::navigation_height<layout::panel_top);
+ check(layout::system_extra(false,false,false,false)==layout::cpu_extra_height(false,false)+40);
+ check(layout::system_extra(false,false,true,false)-layout::system_extra(false,false,false,false)==80);
+ check(layout::system_extra(false,false,false,true)-layout::system_extra(false,false,false,false)==76);
+ check(layout::system_height(false)==433);
+ check(layout::system_height(true)==811);
  check(layout::viewport_height(805,600)==600);
  check(layout::viewport_height(400,600)==400);
  check(layout::scroll_limit(674,469)==205);

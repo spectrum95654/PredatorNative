@@ -13,9 +13,9 @@ BEGIN
   BLOCK "040904B0"
   BEGIN
    VALUE "CompanyName", "Abel Elias Ledo Amachi"
-   VALUE "FileDescription", "PredatorSense Native"
+   VALUE "FileDescription", "PredatorNative"
    VALUE "FileVersion", "@PROJECT_VERSION@.0"
-   VALUE "ProductName", "PredatorSense Native"
+   VALUE "ProductName", "PredatorNative"
    VALUE "LegalCopyright", "Abel Elias Ledo Amachi"
    VALUE "ProductVersion", "@PROJECT_VERSION@.0"
   END

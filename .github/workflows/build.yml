@@ -1,4 +1,4 @@
-name: Build PredatorSenseNative x64
+name: Build PredatorNative x64
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v6
       - name: Configure x64
         run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DPREDATOR_BUILD_TESTS=ON
-      - name: Compile PredatorSenseNative
+      - name: Compile PredatorNative
         run: cmake --build build --config Release --parallel
       - name: Run protocol and model tests on MSVC
         run: ctest --test-dir build -C Release --output-on-failure
@@ -31,7 +31,7 @@ jobs:
           if (-not $vs) { throw "Visual Studio not found" }
           $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Sort-Object FullName -Descending | Select-Object -First 1
           if (-not $dumpbin) { throw "dumpbin not found" }
-          foreach ($name in @('PredatorSenseNative','PredatorSenseNative_Setup_x64')) {
+          foreach ($name in @('PredatorNative','PredatorNative_Setup_x64')) {
             & $dumpbin.FullName /dependents "build/Release/$name.exe"
             if ($LASTEXITCODE -ne 0) { throw "Import inspection failed: $name" }
           }
@@ -41,7 +41,7 @@ jobs:
           $header = Get-Content -LiteralPath build/generated/predator_version.hpp | Select-String '^#define PREDATOR_VERSION_W L"([0-9]+\.[0-9]+\.[0-9]+)"$'
           if (-not $header) { throw "Version header missing" }
           $expected = $header.Matches[0].Groups[1].Value + '.0'
-          foreach ($name in @('PredatorSenseNative','PredatorSenseNative_Setup_x64')) {
+          foreach ($name in @('PredatorNative','PredatorNative_Setup_x64')) {
             $exe = Get-Item -LiteralPath "build/Release/$name.exe" -ErrorAction Stop
             $bytes = [IO.File]::ReadAllBytes($exe.FullName)
             if ($bytes.Length -lt 64 -or [BitConverter]::ToUInt16($bytes,0) -ne 0x5A4D) { throw "Invalid DOS header: $name" }
@@ -55,8 +55,8 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path dist -Force | Out-Null
-          Compress-Archive -LiteralPath build/Release/PredatorSenseNative.exe -DestinationPath dist/PredatorSenseNative_Portable_x64.zip -Force
-          Copy-Item build/Release/PredatorSenseNative_Setup_x64.exe dist/
+          Compress-Archive -LiteralPath build/Release/PredatorNative.exe -DestinationPath dist/PredatorNative_Portable_x64.zip -Force
+          Copy-Item build/Release/PredatorNative_Setup_x64.exe dist/
       - name: Read package version
         shell: pwsh
         run: |
@@ -65,6 +65,6 @@ jobs:
           "PREDATOR_VERSION=$($line.Matches[0].Groups[1].Value)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - uses: actions/upload-artifact@v6
         with:
-          name: PredatorSenseNative-v${{ env.PREDATOR_VERSION }}-x64
+          name: PredatorNative-v${{ env.PREDATOR_VERSION }}-x64
           path: dist/*
           if-no-files-found: error

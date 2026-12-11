@@ -3,7 +3,7 @@
 #include <filesystem>
 #include "hotkeys_model.hpp"
 namespace hotkeys_host {
-inline constexpr UINT state_message=WM_APP+211, profile_message=WM_APP+212;
+inline constexpr UINT state_message=WM_APP+211, profile_message=WM_APP+212, profile_error_message=WM_APP+213;
 int run(HINSTANCE instance);
 bool start() noexcept;
 bool stop() noexcept;

@@ -1,4 +1,5 @@
 #pragma once
+#include "profile_geometry.hpp"
 // Native controls retain their keyboard/mouse handling. Only presentation is
 // replaced; no timers, external renderer, or undocumented theme APIs.
 #include <windows.h>
@@ -45,7 +46,7 @@ class IconCanvas {
  static constexpr int samples=4,max_size=128;
  bool buffered=false;
 public:
- IconCanvas(HDC h,int x,int y,int n,COLORREF color,COLORREF background):target(h),cx(x),cy(y),size(n),ink(color),paper(background){
+ IconCanvas(HDC h,int x,int y,int n,COLORREF color,COLORREF background,int grid=24,int stroke=2):target(h),cx(x),cy(y),size(n),ink(color),paper(background){
   if(n>0&&n<=max_size){
    side=n*samples;BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=side;bi.bmiHeader.biHeight=-side;bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;
    dc=CreateCompatibleDC(h);void* pixels=nullptr;
@@ -54,9 +55,9 @@ public:
   }
   if(!buffered){if(bitmap)DeleteObject(bitmap);if(dc)DeleteDC(dc);bitmap=nullptr;dc=target;}
   saved=SaveDC(dc);if(!saved)return;
-  SetMapMode(dc,MM_ANISOTROPIC);SetWindowExtEx(dc,24,24,nullptr);SetViewportExtEx(dc,buffered?side:size,buffered?side:size,nullptr);SetViewportOrgEx(dc,buffered?0:cx-size/2,buffered?0:cy-size/2,nullptr);
+  SetMapMode(dc,MM_ANISOTROPIC);SetWindowExtEx(dc,grid,grid,nullptr);SetViewportExtEx(dc,buffered?side:size,buffered?side:size,nullptr);SetViewportOrgEx(dc,buffered?0:cx-size/2,buffered?0:cy-size/2,nullptr);
   LOGBRUSH lb{BS_SOLID,buffered?RGB(255,255,255):ink,0};
-  pen=ExtCreatePen(PS_GEOMETRIC|PS_SOLID|PS_ENDCAP_ROUND|PS_JOIN_ROUND,2,&lb,0,nullptr);
+  pen=ExtCreatePen(PS_GEOMETRIC|PS_SOLID|PS_ENDCAP_ROUND|PS_JOIN_ROUND,stroke,&lb,0,nullptr);
   if(pen)SelectObject(dc,pen);else SelectObject(dc,buffered?GetStockObject(WHITE_PEN):GetStockObject(BLACK_PEN));
   SelectObject(dc,GetStockObject(NULL_BRUSH));
  }
@@ -98,21 +99,9 @@ inline void module_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg,
  }
 }
 inline void profile_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg,COLORREF paper=bg){
- IconCanvas c(dc,cx,cy,size,ink,paper);
- if(index==0){ // leaf
-  c.curve(5,19,{{1,15},{4,8},{10,6},{14,5},{18,5},{21,3},{21,12},{18,19},{12,20},{9,21},{7,21},{5,19}});c.curve(3,22,{{7,17},{11,13},{16,10}});
- }else if(index==1){ // moon
-  c.curve(20,16,{{16,23},{7,23},{3,16},{0,10},{4,4},{10,3},{7,8},{9,13},{13,15},{15,17},{18,17},{20,16}});
- }else if(index==2){ // balance
-  c.line(12,3,12,21);c.line(6,21,18,21);c.line(4,6,20,6);
-  c.path({{6,7},{2,14},{10,14},{6,7}});c.path({{18,7},{14,14},{22,14},{18,7}});
-  c.curve(2,14,{{3,18},{9,18},{10,14}});c.curve(14,14,{{15,18},{21,18},{22,14}});
- }else if(index==3){c.path({{13,2},{4,13},{11,13},{10,22},{20,10},{13,10},{13,2}});}
- else { // flame
-  c.curve(12,2,{{12,7},{20,10},{20,15},{20,20},{16,22},{12,22},{6,22},{3,18},{4,14},{5,10},{8,9},{9,6},{9,10},{11,10},{12,8},{13,6},{12,4},{12,2}});
-  c.curve(12,13,{{13,16},{16,17},{15,19},{14,22},{9,22},{9,19},{9,17},{11,16},{12,13}});
- }
+ IconCanvas c(dc,cx,cy,size,ink,paper,48,3);predator_icons::profile(c,index);
 }
+inline void osd_icon(HDC dc,int cx,int cy,int size,int state,COLORREF ink,COLORREF paper){IconCanvas c(dc,cx,cy,size,ink,paper,48,3);predator_icons::osd(c,state);}
 enum Kind:UINT_PTR {Combo=1, Slider, Tabs, Divider, Edit, Text};
 inline void draw_combo_item(const DRAWITEMSTRUCT& d){auto dc=d.hDC;auto r=d.rcItem;const bool sel=(d.itemState&ODS_SELECTED)!=0;fill(dc,r,sel?RGB(225,239,252):field);wchar_t s[256]{};if(d.itemID!=static_cast<UINT>(-1)&&SendMessageW(d.hwndItem,CB_GETLBTEXTLEN,d.itemID,0)<256)SendMessageW(d.hwndItem,CB_GETLBTEXT,d.itemID,reinterpret_cast<LPARAM>(s));r.left+=scale(d.hwndItem,9);label(dc,d.hwndItem,s,r,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS,(d.itemState&ODS_DISABLED)?disabled:fg);}
 inline LRESULT CALLBACK paint(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR kind,DWORD_PTR){
@@ -128,7 +117,7 @@ inline LRESULT CALLBACK paint(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR kind,DWOR
   else if(kind==Slider){RECT thumb{},channel{};SendMessageW(h,TBM_GETTHUMBRECT,0,reinterpret_cast<LPARAM>(&thumb));SendMessageW(h,TBM_GETCHANNELRECT,0,reinterpret_cast<LPARAM>(&channel));int x=(thumb.left+thumb.right)/2,y=(thumb.top+thumb.bottom)/2;int left=channel.left,right=channel.right;RECT bar{left,y-scale(h,2),right,y+scale(h,2)};rounded(dc,bar,scale(h,4),line,line);bar.right=(std::max)(left,(std::min)(right,x));if(bar.right>bar.left)rounded(dc,bar,scale(h,4),enabled?RGB(225,225,225):RGB(245,245,245),enabled?RGB(225,225,225):RGB(245,245,245));int rad=scale(h,8);dot(dc,{x-rad,y-rad,x+rad,y+rad},white,GetFocus()==h?outline:line);}
   else if(kind==Tabs){int cur=TabCtrl_GetCurSel(h);for(int i=0;i<TabCtrl_GetItemCount(h);++i){RECT t{};if(!TabCtrl_GetItemRect(h,i,&t))continue;InflateRect(&t,-p,-p);TCITEMW item{};item.mask=TCIF_TEXT;item.pszText=s;item.cchTextMax=256;TabCtrl_GetItem(h,i,&item);rounded(dc,t,scale(h,9),tab,i==cur?outline:line);label(dc,h,s,t,DT_CENTER|DT_VCENTER|DT_SINGLELINE,ink);}}
   else if(kind==Divider){fill(dc,r,line);}
-  else if(kind==Text){const auto style=GetWindowLongPtrW(h,GWL_STYLE);const auto type=style&SS_TYPEMASK;const UINT align=type==SS_RIGHT?DT_RIGHT:type==SS_CENTER?DT_CENTER:DT_LEFT;label(dc,h,s,r,align|DT_SINGLELINE|((style&SS_ENDELLIPSIS)?DT_END_ELLIPSIS:0),ink);}
+  else if(kind==Text){const auto style=GetWindowLongPtrW(h,GWL_STYLE);const auto type=style&SS_TYPEMASK;const UINT align=type==SS_RIGHT?DT_RIGHT:type==SS_CENTER?DT_CENTER:DT_LEFT;label(dc,h,s,r,align|((style&SS_NOPREFIX)?DT_WORDBREAK|DT_NOPREFIX:DT_SINGLELINE)|((style&SS_ENDELLIPSIS)?DT_END_ELLIPSIS:0),ink);}
   EndPaint(h,&ps);return 0;
  }
  auto result=DefSubclassProc(h,m,w,l);

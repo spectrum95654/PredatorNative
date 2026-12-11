@@ -1,5 +1,14 @@
 # Historial de cambios
 
+## v0.5.70
+
+- Panel superior anclado a la esquina inferior derecha; cierre por pérdida de activación y confirmaciones integradas.
+- Selector de color lateral, créditos en Sistema y avisos en cabecera; retirada de importación/exportación.
+- Restauración RGB independiente por destino con reintentos acotados; brillo del teclado mediante A0.
+- Iconos vectoriales compartidos, navegación Perfiles y tipografía ampliada.
+- Nombre unificado PredatorNative y revisión de la redacción técnica.
+- Validación nativa y física pendiente.
+
 ## v0.5.69 — Segunda auditoría
 
 - Documentación autocontenida: sin referencias a archivos de investigación ausentes ni rutas de respaldo retiradas.
@@ -103,7 +112,7 @@ Las entradas anteriores son históricas; pueden mencionar rutas, opciones o meca
 ## v0.5.53
 
 - Interruptor RGB general encima de dispositivos; Preferencias centralizadas en Sistema.
-- INI común en la raíz de PredatorNative. Sin migración de archivos antiguos: inicio limpio por decisión del usuario.
+- INI común en la raíz de PredatorNative. Sin migración de archivos antiguos: inicio limpio sin migración.
 - Respaldo/importación/restauración conjunta RGB y Hotkeys; bloqueo breve entre procesos y reemplazo atómico. Sin cambios de hardware adicionales.
 - Frecuencia máxima MHz descartada. Persistencia de firmware pendiente de validación.
 
@@ -241,7 +250,7 @@ Las entradas anteriores son históricas; pueden mencionar rutas, opciones o meca
 
 ## v0.5.33
 
-- Nombre y objetivo CMake PredatorSenseNative; icono ICO integrado y compartido con bandeja. Créditos en menú desplegable. Pestañas Rendimiento, Refrigeración, Iluminación y Sistema; Rendimiento inicial y tres secciones plegables.
+- Nombre y objetivo CMake PredatorNative; icono ICO integrado y compartido con bandeja. Créditos en menú desplegable. Pestañas Rendimiento, Refrigeración, Iluminación y Sistema; Rendimiento inicial y tres secciones plegables.
 - OSD propios GDI para cinco perfiles y ocho estados de teclas, arriba centrados, referencia 178x128 / 2 % / 1 s (margen y duración exactos pendientes). Sin recursos gráficos externos en producción.
 - Procesador (Windows): mínimo, máximo, EPP y siete modos de impulso, CA/batería y clases 0/1, lectura a demanda, escritura explícita validada con relectura y reversión de mejor esfuerzo. Boost común. Información del equipo a demanda.
 - Se conservan protocolos de hardware, intervalo Cooling 1 s, preferencias, tareas y separación de procesos. Actualizar las rutas de tareas existentes al nuevo EXE. No se cambia automáticamente política de CPU al cambiar perfil.
@@ -277,7 +286,7 @@ Las entradas anteriores son históricas; pueden mencionar rutas, opciones o meca
 - Reconocimiento de 0x43, 0xC1 y 0xC3 como Personalizado. Ambos automáticos se representa mediante 0x41.
 - Relectura del modo/consignas durante el muestreo visible; no se sobrescriben controles si el estado no cambió. Se rechazan operaciones sobre un modo que cambió externamente.
 - Se conservan la secuencia de escritura validada, guardas CA/carga/Equilibrado/temperatura, recuperación AUTO existente, y la ausencia de persistencia de Cooling.
-- 0 % y 10 % confirmados por usuario mediante PredatorSense y WMI, no mediante escritura de esta versión.
+- 0 % y 10 % verificados físicamente mediante PredatorSense y WMI, no mediante escritura de esta versión.
 - Sin logs, servicios, dependencias adicionales ni cambios a RGB o Sistema. 12 pruebas portables; MSVC y hardware pendientes.
 
 ## v0.5.27 — Tres módulos y PredatorCooling
@@ -302,7 +311,7 @@ Las entradas anteriores son históricas; pueden mencionar rutas, opciones o meca
 
 ## v0.5.24 — Temperatura de batería por COM/DCOM
 
-- BatteryControl.GetBattInfoInterface admite ReturnValue ausente o nulo tras ExecMethod exitoso. Se rechazan False explícito, tipos inesperados, errores y temperaturas inválidas. El usuario confirmó 2964 (23,25 °C) sin ReturnValue por DCOM.
+- BatteryControl.GetBattInfoInterface admite ReturnValue ausente o nulo tras ExecMethod exitoso. Se rechazan False explícito, tipos inesperados, errores y temperaturas inválidas. Se verificó 2964 (23,25 °C) sin ReturnValue por DCOM.
 - Sin cambios estéticos salvo versión, sin nuevas consultas, escrituras, registros ni dependencias.
 
 ## v0.5.23 — Límite de carga fuera del desplegable
@@ -317,7 +326,7 @@ Las entradas anteriores son históricas; pueden mencionar rutas, opciones o meca
 
 ## v0.5.21 — Temperatura de batería mediante WMI Acer
 
-- Conserva ciclos y temperatura nativos; si BatteryTemperature no está disponible, consulta BatteryControl.GetBattInfoInterface (batería 1, índice 0x08). Requiere ReturnValue TRUE y temperatura válida. El usuario confirmó 2963 (23,15 °C) en PHN16-73; no se realizan escrituras.
+- Conserva ciclos y temperatura nativos; si BatteryTemperature no está disponible, consulta BatteryControl.GetBattInfoInterface (batería 1, índice 0x08). Requiere ReturnValue TRUE y temperatura válida. Se verificó 2963 (23,15 °C) en PHN16-73; no se realizan escrituras.
 - Sin cambios visuales (salvo versión), logs, sondeo ni dependencias nuevas. La temperatura desconocida sigue mostrándose como —.
 
 ## v0.5.20 — Corrección de compilación MSVC
@@ -333,7 +342,7 @@ Las entradas anteriores son históricas; pueden mencionar rutas, opciones o meca
 
 - Sistema incorpora el interruptor de animación POST (WMI selector 0x06), lectura confirmada y escritura con relectura. No controla el sonido independiente.
 - Ventana de ancho fijo y altura automática según pestaña y efecto; se excluye la lista desplegable del cálculo. Sin logs ni nuevos hilos.
-- Desactivación física validada por el usuario; reactivación física y persistencia pendientes de comprobar.
+- Desactivación física validada físicamente; reactivación física y persistencia pendientes de comprobar.
 
 ## v0.5.17 — Telemetría de batería
 
@@ -419,7 +428,7 @@ Las entradas anteriores son históricas; pueden mencionar rutas, opciones o meca
 ## v0.5.5 — Editor compacto y diagnóstico del temporizador
 - Cabecera `PredatorRGB V0.5.5 PHN16-73`, créditos conservados. Segoe UI 12 px, cabecera 16 px, cliente 630×398 a 96 DPI; fondo uniforme y controles compactos. Esquinas DWM conservadas.
 - Zona 01–04 (máscaras internas 01/02/04/08 intactas).
-- Botón de perfiles 65 sin edición de brillo; byte fijo 100 excepto OPMODE 0. Estático transmite RGB exacto, incluido negro. Preferencias antiguas de brillo 0 ya no significan apagado; seleccionar negro. Observación física del usuario: Operating Mode apaga el LED del botón; propósito no confirmado, sigue experimental.
+- Botón de perfiles 65 sin edición de brillo; byte fijo 100 excepto OPMODE 0. Estático transmite RGB exacto, incluido negro. Preferencias antiguas de brillo 0 ya no significan apagado; seleccionar negro. Observación física: Operating Mode apaga el LED del botón; propósito no confirmado, sigue experimental.
 - Temporizador conserva tramas originales de 65 bytes y añade trazas completas de TX/RX, estado SetFeature y errores Win32. Reintenta GetFeature sin repetir SetFeature; pausa tras init/escritura. No se declara corregido físicamente; comprobar logs.
 - Actions solo PredatorRGB.exe. Sin archivos nuevos/eliminados, 26 bibliotecas y backup intactos.
 

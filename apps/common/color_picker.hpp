@@ -4,6 +4,7 @@
 #include "predator/lighting_protocol.hpp"
 
 namespace color_picker {
-// Modal, local preview only; nullopt means Cancel. Throws on creation failure.
-std::optional<predator::LedColor> choose(HWND owner, predator::LedColor initial);
+inline constexpr UINT completed_message=WM_APP+28;
+HWND create(HWND owner,predator::LedColor initial);
+std::optional<predator::LedColor> value(HWND panel);
 }
