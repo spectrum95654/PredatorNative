@@ -1,3 +1,7 @@
+# v0.5.65
+
+- Corrección de compilación MSVC C2120 en `apps/PredatorSettings/main.cpp`: se elimina un `void` residual antes de `scroll_system`. Sin cambios funcionales respecto a v0.5.64.
+
 # v0.5.64
 
 - Refrigeración: se elimina el bloqueo histórico a Equilibrado en `set_fans` y `set_manual_fans`. Se verifica que el perfil no cambie durante cada operación; se mantienen las guardas existentes y la recuperación AUTO manual. Se muestran errores de escritura y relectura. Prueba física en Eco y Silencioso pendiente.

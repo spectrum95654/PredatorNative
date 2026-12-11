@@ -171,7 +171,7 @@ void sync_rgb_actions(){
  if(ui.rgb_power){EnableWindow(ui.rgb_power,!batch);InvalidateRect(ui.rgb_power,nullptr,FALSE);}
 }
 void timer_display();
-void// System is a child panel: keep the common header fixed and scroll only it.
+// System is a child panel: keep the common header fixed and scroll only it.
 void scroll_system(HWND h,int pos){
  if(!ui.hardware_page)return;
  ui.system_scroll=settings::layout::clamp_scroll(pos,ui.system_content,ui.system_viewport);
