@@ -51,7 +51,7 @@ struct Ui {
  std::array<HWND,4> zone_names{},zone_color{},zone_picker{};
  std::array<LedColor,6> committed_colors{};
  HWND rgb_power{},credits_popup{};
- std::optional<unsigned> ec_brightness; bool brightness_pending=false,brightness_attempted=false;
+ std::optional<unsigned> ec_brightness; bool brightness_pending=false;
  std::optional<preferences_model::WindowPosition> position,initial_position;
  HWND rgb_divider{},effect_label{},timer{},direction_label{},devices{},aux_color_label{},brightness_label{},speed_label{};
  std::vector<HWND> rgb_controls; std::array<HWND,4> modules{}; hotkeys_panel::Panel hotkeys; bool hardware_page=false,cooling_page=false,hotkeys_page=false,collect_rgb_controls=false;
@@ -61,7 +61,7 @@ struct Ui {
  rgb::EditQueue edits; unsigned failed_rgb=0, applied_rgb=0, effect_edits=0;
  enum class Work {Idle,RGB,RGBBatch,TimerRead,TimerWrite,BrightnessRead,CoolingRead,CoolingWrite,SaveRgb}; Work work=Work::Idle;
  std::thread worker;
- struct WorkResult {rgb::Preferences saved; unsigned succeeded=0,failed=0; std::optional<unsigned> timer_observed,ec_observed; std::optional<FansState> fans; std::optional<SensorChannel> channel; std::optional<uint16_t> sensor; bool fans_read=false,save_ok=false,batch_ok=false,all_saved=false;} result;
+ struct WorkResult {rgb::Preferences saved; unsigned succeeded=0,failed=0; std::optional<unsigned> timer_observed,ec_observed; std::optional<FansState> fans; std::optional<SensorChannel> channel; std::optional<uint16_t> sensor; bool fans_read=false,save_ok=false,batch_ok=false,all_saved=false;std::string cooling_error;} result;
  std::optional<unsigned> timer_state; bool timer_requested=false;
  HPOWERNOTIFY source_notify{},percent_notify{};
  rgb::Preferences saved, initial, draft; HFONT font{},heading{},credits_small{}; int dpi=96; std::filesystem::path file;
@@ -171,8 +171,7 @@ void sync_rgb_actions(){
  if(ui.rgb_power){EnableWindow(ui.rgb_power,!batch);InvalidateRect(ui.rgb_power,nullptr,FALSE);}
 }
 void timer_display();
-void brightness_display();
-// System is a child panel: keep the common header fixed and scroll only it.
+void// System is a child panel: keep the common header fixed and scroll only it.
 void scroll_system(HWND h,int pos){
  if(!ui.hardware_page)return;
  ui.system_scroll=settings::layout::clamp_scroll(pos,ui.system_content,ui.system_viewport);
@@ -242,7 +241,7 @@ void page_display(){
  SetWindowTextW(ui.speed_label,ui.page==0?L"Velocidad (1–9)":L"Velocidad (1–5)");
  SetWindowTextW(ui.zone_names[0],n==4?L"Zona 01":L"Color global");
  for(size_t i=0;i<4;++i){const int x=16+static_cast<int>(i)*123;move(ui.zone_names[i],x,l.color_label,118,20);move(ui.zone_picker[i],x,l.picker,118,32);move(ui.zone_color[i],x,l.color,118,25);const bool show=ui.page==0&&i<n;visible(ui.zone_names[i],show);visible(ui.zone_color[i],show);visible(ui.zone_picker[i],show);}
- sync_rgb_actions();brightness_display();fit_window(GetParent(ui.devices));InvalidateRect(GetParent(ui.devices),nullptr,TRUE);
+ sync_rgb_actions();fit_window(GetParent(ui.devices));InvalidateRect(GetParent(ui.devices),nullptr,TRUE);
 }
 void populate_mode(int page,const rgb::Mode& m){UiUpdate update;auto& r=row_for_page(page);r.mode=m.effect;select(r.effect,static_cast<int>(rgb::mode_index(m.effect)));slider_set(r.brightness,m.brightness);slider_set(r.speed,m.speed?m.speed:1);if(r.direction)select(r.direction,static_cast<int>(m.direction));if(page==0){for(size_t i=0;i<4;++i){ui.committed_colors[i]=m.colors[i];set_color(ui.zone_color[i],m.colors[i]);InvalidateRect(ui.zone_picker[i],nullptr,TRUE);}sync_keyboard();}else{ui.committed_colors[page+3]=m.colors[0];set_color(r.color,m.colors[0]);InvalidateRect(r.picker,nullptr,TRUE);sync_row(r);}}
 void populate(const rgb::Preferences& p){ui.draft=p;for(int page=0;page<3;++page){auto t=target_for_page(page);populate_mode(page,rgb::remembered(p,t,p.devices[page].active.value_or(LedEffect::Direct)));}}
@@ -380,23 +379,14 @@ void draw_color(const DRAWITEMSTRUCT& d,HWND edit){
  dark_ui::rounded(dc,rc,px(8),RGB(c.r,c.g,c.b),(d.itemState&ODS_FOCUS)?dark_ui::outline:dark_ui::line);if(state)RestoreDC(dc,state);
 }
 bool rgb_visible() noexcept {return !ui.hardware_page&&!ui.cooling_page&&!ui.hotkeys_page;}
-void brightness_display(){
- if(!ui.brightness_label)return;
- std::wstring label=L"Brillo (%) · ";
- if(ui.page==0){if(ui.ec_brightness)label+=L"EC leído: "+std::to_wstring(*ui.ec_brightness)+L" %";else label+=ui.work==Ui::Work::BrightnessRead?L"Leyendo EC…":ui.brightness_attempted?L"EC no disponible":L"EC pendiente";}
- else label+=ui.saved.devices[ui.page].active?L"A4 · valor configurado (sin lectura validada)":L"A4 · valor inicial (sin lectura validada)";
- SetWindowTextW(ui.brightness_label,label.c_str());
-
-}
 void timer_display(){
- brightness_display();
  const auto value=rgb::timer_switch_value(ui.timer_state,false);
  SetWindowTextW(ui.timer,value?(*value?L"Activado":L"Desactivado"):L"");visible(ui.timer,ui.hardware_page&&value.has_value());EnableWindow(ui.timer,value.has_value()&&!ui.busy()&&!ui.close_pending);if(ui.timer)InvalidateRect(ui.timer,nullptr,TRUE);
 }
 void start_timer(HWND h,std::optional<unsigned> requested);
 void start_brightness(HWND h){
  if(ui.busy()||ui.close_pending)return;
- auto saved=ui.saved;ui.brightness_pending=false;ui.brightness_attempted=true;
+ auto saved=ui.saved;ui.brightness_pending=false;
  KillTimer(h,RGB_DEBOUNCE);ui.work=Ui::Work::BrightnessRead;timer_display();settings_panel::set_available(false);
  try{ui.worker=std::thread([saved=std::move(saved)]() mutable {
   Ui::WorkResult r;r.saved=std::move(saved);
@@ -445,10 +435,10 @@ void start_cooling(HWND h,std::optional<cooling::Request> request,bool full){
      if(old.behavior!=target&&old.behavior!=0x41)set_fans(FanMode::Auto);
      set_manual_fans(manual_channel,c,g);
     }
-   }catch(...){}}
-   if(result.fans_read){try{result.fans=read_fans();}catch(...){}}
+   }catch(const std::exception& e){result.cooling_error=e.what();}catch(...){result.cooling_error="Unknown fan error";}}
+   if(result.fans_read){try{result.fans=read_fans();}catch(const std::exception& e){if(request&&result.cooling_error.empty())result.cooling_error=e.what();}catch(...){if(request&&result.cooling_error.empty())result.cooling_error="Fan readback unavailable";}}
    if(!request&&!full&&sensor_read_allowed(&ui.cooling_sample)){result.channel=channel;try{result.sensor=read_sensor(channel,&ui.cooling_sample);}catch(...){}}
-  }catch(...){}ui.result=std::move(result);
+  }catch(const std::exception& e){if(request)result.cooling_error=e.what();}catch(...){if(request)result.cooling_error="Unknown fan error";}ui.result=std::move(result);
  });}catch(...){ui.work=Ui::Work::Idle;cooling_enable(false);sync_settings();timer_display();arm_rgb(h);arm_cooling(h);throw;}
 }
 void pump_cooling(HWND h){
@@ -485,11 +475,24 @@ void finish_work(HWND h){
   else {ui.failed_rgb=7;sync_rgb_actions();if(!ui.close_pending)MessageBoxW(h,L"No se pudo completar la operación. Se conservaron las preferencias anteriores; el estado físico RGB puede haber cambiado parcialmente.",L"Iluminación",MB_OK|MB_ICONWARNING);}
   rgb_title(h);
  }else if(work==Ui::Work::RGB){ui.failed_rgb=(ui.failed_rgb&~result.succeeded)|result.failed;ui.applied_rgb=(ui.applied_rgb|result.succeeded)&~result.failed;rgb_title(h);}
- else if(work==Ui::Work::TimerRead||work==Ui::Work::TimerWrite){ui.timer_state=result.timer_observed;if(work==Ui::Work::TimerRead){ui.ec_brightness=result.ec_observed;ui.brightness_attempted=true;}}
- else if(work==Ui::Work::BrightnessRead){ui.ec_brightness=result.ec_observed;ui.brightness_attempted=true;if(ui.ec_brightness&&rgb::native_keyboard_brightness(*ui.ec_brightness)&&!ui.saved.muted&&!ui.edits.pending()&&!ui.close_pending&&rgb_visible()&&ui.page==0&&!GetCapture()&&GetFocus()!=ui.keyboard.brightness_value){UiUpdate update;slider_set(ui.keyboard.brightness,*ui.ec_brightness);row_values(ui.keyboard);if(auto active=ui.saved.devices[0].active){auto m=rgb::remembered(ui.saved,LedTarget::Keyboard,*active);m.brightness=*ui.ec_brightness;rgb::remember(ui.saved,LedTarget::Keyboard,m,true);}}}
+ else if(work==Ui::Work::TimerRead||work==Ui::Work::TimerWrite){ui.timer_state=result.timer_observed;if(work==Ui::Work::TimerRead){ui.ec_brightness=result.ec_observed;}}
+ else if(work==Ui::Work::BrightnessRead){ui.ec_brightness=result.ec_observed;if(ui.ec_brightness&&rgb::native_keyboard_brightness(*ui.ec_brightness)&&!ui.saved.muted&&!ui.edits.pending()&&!ui.close_pending&&rgb_visible()&&ui.page==0&&!GetCapture()&&GetFocus()!=ui.keyboard.brightness_value){UiUpdate update;slider_set(ui.keyboard.brightness,*ui.ec_brightness);row_values(ui.keyboard);if(auto active=ui.saved.devices[0].active){auto m=rgb::remembered(ui.saved,LedTarget::Keyboard,*active);m.brightness=*ui.ec_brightness;rgb::remember(ui.saved,LedTarget::Keyboard,m,true);}}}
  if(work==Ui::Work::RGB||work==Ui::Work::RGBBatch){ui.ec_brightness.reset();if(rgb_visible()&&ui.page==0)ui.brightness_pending=true;}
  timer_display();
  if(ui.close_pending){finish_close(h);}else {sync_settings();arm_rgb(h);if(ui.cooling_pending&&!ui.busy())pump_cooling(h);else arm_cooling(h);}
+ if(work==Ui::Work::CoolingWrite&&!result.cooling_error.empty()&&!ui.close_pending&&cooling_visible(h)){
+  const auto& e=result.cooling_error;
+  const wchar_t* reason=nullptr;
+  if(e=="AC and >=50% battery required; use original charger")reason=L"Conecta el cargador y asegúrate de tener al menos 50 % de batería.";
+  else if(e=="CPU temperature guard"||e=="GPU temperature guard")reason=L"Temperatura fuera del margen permitido o lectura de CPU no disponible.";
+  else if(e=="Profile changed")reason=L"El perfil cambió durante la operación.";
+  else if(e=="Fan behavior changed"||e=="Manual mode no longer confirmed")reason=L"El modo de ventiladores cambió. Selecciónalo nuevamente.";
+  else if(e=="Manual fan failed and AUTO recovery not confirmed; restore AUTO immediately")reason=L"No se confirmó la recuperación a Automático. Restablece Automático de inmediato.";
+  else if(e=="Fan readback mismatch; inspect and restore AUTO"||e=="Manual fan readback mismatch")reason=L"El firmware no confirmó el modo solicitado. Comprueba el estado y restablece Automático si es necesario.";
+  std::wstring message=L"No se pudo aplicar el cambio de refrigeración.\n\n";
+  if(reason)message+=reason;else{message+=L"Detalle: ";message.append(e.begin(),e.end());}
+  MessageBoxW(h,message.c_str(),L"Refrigeración",MB_OK|MB_ICONWARNING);
+ }
 }
 void draw_timer(const DRAWITEMSTRUCT& d){
  const auto value=rgb::timer_switch_value(ui.timer_state,false);

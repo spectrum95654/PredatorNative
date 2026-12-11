@@ -1,3 +1,8 @@
+# v0.5.64
+
+- Refrigeración: se elimina el bloqueo histórico a Equilibrado en `set_fans` y `set_manual_fans`. Se verifica que el perfil no cambie durante cada operación; se mantienen las guardas existentes y la recuperación AUTO manual. Se muestran errores de escritura y relectura. Prueba física en Eco y Silencioso pendiente.
+- Iluminación: etiqueta única Brillo (%) para los tres dispositivos, sin alterar la lectura automática A0 del teclado. Rendimiento: se retira la línea de límites medidos y se mantienen las referencias CPU/GPU.
+
 # v0.5.63
 
 - Créditos: botón compacto normal, sin flecha ni cambio de texto. Conserva la ventana emergente independiente de versiones anteriores, sin expandir ni redimensionar la GUI. Se mantienen las dimensiones y fuente de v0.5.62 y los mecanismos de cierre existentes. Sin cambios en los demás módulos.

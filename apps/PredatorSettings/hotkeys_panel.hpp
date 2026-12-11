@@ -63,18 +63,17 @@ public:
    dark_ui::fill(dc,r,dark_ui::bg);dark_ui::rounded(dc,r,px(9),observed?RGB(231,242,251):dark_ui::tab,observed?dark_ui::outline:dark_ui::line);
    const int idx=observed?4-static_cast<int>(observed->current):-1;
    if(idx>=0&&idx<5){
-    // Four measured-reference lines with dedicated vertical padding.
+    // Three reference lines, vertically centered in the existing card.
     RECT profile=r;profile.right=profile.left+px(154);
     dark_ui::profile_icon(dc,static_cast<int>((profile.left+profile.right)/2),static_cast<int>(r.top)+px(24),px(28),idx,dark_ui::blue,RGB(231,242,251));
     profile.top=r.top+px(43);profile.bottom=r.top+px(62);dark_ui::label(dc,current,hotkeys_model::names[idx],profile,DT_CENTER|DT_TOP|DT_SINGLELINE,dark_ui::blue);
     profile.top=r.top+px(63);profile.bottom=r.top+px(82);dark_ui::label(dc,current,L"Activo",profile,DT_CENTER|DT_TOP|DT_SINGLELINE,dark_ui::muted);
     const auto power=hotkeys_model::power_card_text(observed->current,observed->hid_ac,observed->windows_ac);
-    RECT info{r.left+px(166),r.top+px(10),r.right-px(10),r.top+px(28)};
+    RECT info{r.left+px(166),r.top+px(19),r.right-px(10),r.top+px(37)};
     constexpr UINT flags=DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS;
     dark_ui::label(dc,current,power.source,info,flags,dark_ui::muted);
-    info.top=r.top+px(29);info.bottom=r.top+px(47);dark_ui::label(dc,current,(power.reference.cpu[0]||power.reference.gpu[0])?L"Límites medidos · no en vivo":L"Límites no verificados",info,flags,dark_ui::muted);
-    info.top=r.top+px(48);info.bottom=r.top+px(66);dark_ui::label(dc,current,power.reference.cpu[0]?power.reference.cpu.data():L"CPU: PL1/PL2 sin medir",info,flags,dark_ui::fg);
-    info.top=r.top+px(67);info.bottom=r.top+px(85);dark_ui::label(dc,current,power.reference.gpu[0]?power.reference.gpu.data():L"GPU: límite sin medir",info,flags,dark_ui::fg);
+    info.top=r.top+px(39);info.bottom=r.top+px(57);dark_ui::label(dc,current,power.reference.cpu[0]?power.reference.cpu.data():L"CPU: PL1/PL2 sin medir",info,flags,dark_ui::fg);
+    info.top=r.top+px(59);info.bottom=r.top+px(77);dark_ui::label(dc,current,power.reference.gpu[0]?power.reference.gpu.data():L"GPU: límite sin medir",info,flags,dark_ui::fg);
    }else dark_ui::label(dc,current,L"—",r,DT_CENTER|DT_VCENTER|DT_SINGLELINE,dark_ui::muted);
    return true;
   }
