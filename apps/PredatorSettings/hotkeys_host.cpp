@@ -27,13 +27,13 @@ constexpr auto& receiver_class=predator_ipc::hotkeys_window;
 constexpr wchar_t osd_class[]=L"PredatorSettings.Hotkeys.Indicator";
 constexpr UINT tray_message=WM_APP+205,reload_message=WM_APP+206,show_profile_message=WM_APP+207;
 constexpr UINT tray_id=1;
-constexpr UINT_PTR resume_rgb_timer=8;
+constexpr UINT_PTR resume_rgb_timer=8,thermal_retry_timer=9;
 // Match the logon task's 10-second hardware settling time.
 constexpr UINT resume_rgb_delay_ms=10000,unlock_rgb_delay_ms=3000;
 constexpr GUID acdc_source={0x5d3e9a59,0xe9D5,0x4b00,{0xa6,0xbd,0xff,0x34,0xff,0x51,0x65,0x48}};
 constexpr GUID battery_percent={0xa7ad8041,0xb45a,0x4cae,{0x87,0xa3,0xee,0xcb,0xb4,0x68,0xa9,0xe1}};
 void gui_notify(UINT message,WPARAM w=0) noexcept {if(auto h=FindWindowW(predator_ipc::gui_window,nullptr))PostMessageW(h,message,w,0);}
-HICON tray_icon(){return static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(101),IMAGE_ICON,GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),0));}
+HICON tray_icon(){return static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(101),IMAGE_ICON,GetSystemMetricsForDpi(SM_CXSMICON,GetDpiForSystem()),GetSystemMetricsForDpi(SM_CYSMICON,GetDpiForSystem()),0));}
 HBITMAP menu_icon(int i){BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=16;bi.bmiHeader.biHeight=-16;bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;void* pixels{};auto dc=CreateCompatibleDC(nullptr);if(!dc)return nullptr;auto bm=CreateDIBSection(dc,&bi,DIB_RGB_COLORS,&pixels,nullptr,0);if(!bm){DeleteDC(dc);return nullptr;}auto old=SelectObject(dc,bm);dark_ui::fill(dc,{0,0,16,16},RGB(255,255,255));dark_ui::profile_icon(dc,8,8,14,i,RGB(0,0,0));GdiFlush();auto* data=static_cast<DWORD*>(pixels);const auto c=GetSysColor(COLOR_MENUTEXT);for(int p=0;p<256;++p){unsigned a=255-(data[p]&255);data[p]=(a<<24)|((GetRValue(c)*a/255)<<16)|((GetGValue(c)*a/255)<<8)|(GetBValue(c)*a/255);}SelectObject(dc,old);DeleteDC(dc);return bm;}
 
 struct Handle {HANDLE h=nullptr;~Handle(){if(h)CloseHandle(h);} };
@@ -47,6 +47,36 @@ LRESULT CALLBACK osd_proc(HWND h,UINT m,WPARAM w,LPARAM l){switch(m){case WM_NCD
 struct Host {
  std::unique_ptr<predator::Runtime> runtime;HWND indicator{};
  hotkeys_model::Preferences prefs{};HWND window{};HICON icon{};bool icon_added=false,version4=false;UINT taskbar_created=RegisterWindowMessageW(L"TaskbarCreated");std::thread direct;bool closing=false,menu_query=false,resume_rgb_pending=false,resume_rgb_armed=false,resume_seen=false,session_locked=false;ULONGLONG resume_rgb_due=0;HPOWERNOTIFY source_notify{},percent_notify{};unsigned direct_result=255;std::optional<predator::ProfileStatus> menu_status;POINT menu_point{};
+ thermal_runtime::Handle thermal_process,thermal_gate,thermal_clean,thermal_stop_event;
+ bool thermal_recover_pending=false,thermal_warned=false;
+ bool watch_thermal(DWORD pid,HWND worker){
+  if(closing||thermal_process.h||thermal_gate.h||!pid||!worker)return false;
+  DWORD actual=0;GetWindowThreadProcessId(worker,&actual);wchar_t cls[64]{};
+  if(actual!=pid||!GetClassNameW(worker,cls,64)||lstrcmpW(cls,thermal_runtime::window_name)!=0)return false;
+  thermal_process.h=OpenProcess(SYNCHRONIZE|PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);
+  thermal_gate.h=OpenMutexW(SYNCHRONIZE,FALSE,predator_ipc::thermal_gate);
+  thermal_clean.h=OpenEventW(SYNCHRONIZE,FALSE,predator_ipc::thermal_clean);
+  thermal_stop_event.h=OpenEventW(EVENT_MODIFY_STATE,FALSE,predator_ipc::thermal_stop);
+  if(thermal_process.h&&thermal_gate.h&&thermal_clean.h&&thermal_stop_event.h)return true;
+  release_thermal();return false;
+ }
+ void thermal_alert(WPARAM status){
+  if(status!=3){thermal_warned=false;return;}
+  if(thermal_warned||!icon_added)return;thermal_warned=true;
+  auto n=tray_data();n.uFlags=NIF_INFO;n.dwInfoFlags=NIIF_ERROR;lstrcpynW(n.szInfoTitle,L"PredatorNative",64);lstrcpynW(n.szInfo,L"AUTO no confirmado. Recuperación en curso.",256);Shell_NotifyIconW(NIM_MODIFY,&n);
+ }
+ void release_thermal(){KillTimer(window,thermal_retry_timer);thermal_recover_pending=false;thermal_process.reset();thermal_clean.reset();thermal_stop_event.reset();thermal_gate.reset();}
+ void recover_thermal(){
+  if(!thermal_recover_pending)return;
+  if(thermal_runtime::emergency_auto()){release_thermal();thermal_runtime::notify(2);return;}
+  thermal_runtime::notify(3);
+  if(!SetTimer(window,thermal_retry_timer,3000,nullptr)&&icon_added){auto n=tray_data();n.uFlags=NIF_INFO;n.dwInfoFlags=NIIF_ERROR;lstrcpynW(n.szInfoTitle,L"PredatorNative",64);lstrcpynW(n.szInfo,L"AUTO no confirmado. Restablece Automático.",256);Shell_NotifyIconW(NIM_MODIFY,&n);}
+ }
+ void thermal_finished(){
+  DWORD exit_code=2;GetExitCodeProcess(thermal_process.h,&exit_code);
+  if(WaitForSingleObject(thermal_clean.h,0)==WAIT_OBJECT_0){release_thermal();thermal_runtime::notify(exit_code?2:0);return;}
+  thermal_process.reset();thermal_recover_pending=true;recover_thermal();
+ }
  ~Host(){if(direct.joinable())direct.join();remove_icon();if(icon)DestroyIcon(icon);hide();}
  NOTIFYICONDATAW tray_data(){NOTIFYICONDATAW n{};n.cbSize=sizeof(n);n.hWnd=window;n.uID=tray_id;n.uFlags=NIF_MESSAGE|NIF_ICON|NIF_TIP|NIF_SHOWTIP;n.uCallbackMessage=tray_message;n.hIcon=icon;lstrcpynW(n.szTip,L"PredatorNative",static_cast<int>(sizeof(n.szTip)/sizeof(wchar_t)));return n;}
  void remove_icon(){if(icon_added){auto n=tray_data();Shell_NotifyIconW(NIM_DELETE,&n);icon_added=false;}}
@@ -60,6 +90,7 @@ struct Host {
  void power_event(WPARAM w,LPARAM l){
   if(w==PBT_APMSUSPEND){thermal_runtime::stop();cancel_resume_rgb();resume_seen=false;return;}
   if((w==PBT_APMRESUMEAUTOMATIC||w==PBT_APMRESUMESUSPEND)&&!resume_seen){
+   thermal_runtime::stop();
    resume_seen=true;resume_rgb_pending=true;arm_resume_rgb();return;
   }
   bool changed=w==PBT_APMPOWERSTATUSCHANGE;
@@ -93,6 +124,9 @@ struct Host {
  }
 };
 LRESULT CALLBACK receiver(HWND h,UINT m,WPARAM w,LPARAM l){if(m==WM_NCCREATE){auto cs=reinterpret_cast<CREATESTRUCTW*>(l);SetWindowLongPtrW(h,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(cs->lpCreateParams));}auto host=reinterpret_cast<Host*>(GetWindowLongPtrW(h,GWLP_USERDATA));if(m==WM_QUERYENDSESSION){thermal_runtime::stop();return TRUE;}if(m==WM_CLOSE){PostQuitMessage(0);return 0;}if(m==WM_DESTROY){PostQuitMessage(0);return 0;}if(host){try{
+ if(m==WM_TIMER&&w==thermal_retry_timer){KillTimer(h,thermal_retry_timer);host->recover_thermal();return 0;}
+ if(m==predator_ipc::thermal_alert_message){host->thermal_alert(w);return 0;}
+ if(m==predator_ipc::thermal_watch_message)return host->watch_thermal(static_cast<DWORD>(w),reinterpret_cast<HWND>(l))?1:0;
  if(host->closing)return DefWindowProcW(h,m,w,l);
  if(m==host->taskbar_created&&m!=0){host->icon_added=false;host->sync_icon();return 0;}
  if(m==tray_message){auto event=LOWORD(l);if(event==WM_CONTEXTMENU||(!host->version4&&event==WM_RBUTTONUP))host->request_menu();else if(event==NIN_SELECT||event==NIN_KEYSELECT||(!host->version4&&event==WM_LBUTTONUP))open_settings();return 0;}
@@ -123,13 +157,14 @@ int run(HINSTANCE instance){Handle stop_event{CreateEventW(nullptr,TRUE,FALSE,st
  host.source_notify=RegisterPowerSettingNotification(h,&acdc_source,DEVICE_NOTIFY_WINDOW_HANDLE);host.percent_notify=RegisterPowerSettingNotification(h,&battery_percent,DEVICE_NOTIFY_WINDOW_HANDLE);
  int result=0;try{predator::RuntimeOptions options{};options.profile_button=true;options.profile_mask=host.prefs.profiles;predator::ControllerCallbacks cb;cb.activate=[&](){host.activate();};cb.show_osd=[&](predator::OsdState s){host.show(s);};cb.session=[&](predator::SessionChange s){host.session_changed(s);};host.runtime=std::make_unique<predator::Runtime>(h,WM_APP+100,std::move(cb),predator::Preferences{},options);host.reload();gui_notify(state_message);
  auto stop_host=[&]{if(host.closing)return;thermal_runtime::stop();host.closing=true;host.cancel_resume_rgb();host.hide();host.remove_icon();host.runtime->begin_stop();};
- for(;;){HANDLE handles[3]{};int kinds[3]{};DWORD count=0;
+ for(;;){HANDLE handles[4]{};int kinds[4]{};DWORD count=0;
   if(!host.closing){handles[count]=stop_event.h;kinds[count++]=0;}
   if(auto worker=host.runtime->worker_handle()){handles[count]=worker;kinds[count++]=1;}
   if(host.direct.joinable()){handles[count]=host.direct.native_handle();kinds[count++]=2;}
-  if(host.closing&&!count)break;
+  if(host.thermal_process.h){handles[count]=host.thermal_process.h;kinds[count++]=3;}
+  if(host.closing&&!count&&!host.thermal_recover_pending)break;
   auto r=MsgWaitForMultipleObjectsEx(count,handles,INFINITE,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
-  if(r<WAIT_OBJECT_0+count){switch(kinds[r-WAIT_OBJECT_0]){case 0:stop_host();break;case 1:host.runtime->worker_finished();break;case 2:host.finish_direct();break;}continue;}
+  if(r<WAIT_OBJECT_0+count){switch(kinds[r-WAIT_OBJECT_0]){case 0:stop_host();break;case 1:host.runtime->worker_finished();break;case 2:host.finish_direct();break;case 3:host.thermal_finished();break;}continue;}
   if(r!=WAIT_OBJECT_0+count){result=2;break;}
   MSG m{};if(!PeekMessageW(&m,nullptr,0,0,PM_REMOVE))continue;if(m.message==WM_QUIT){stop_host();continue;}TranslateMessage(&m);DispatchMessageW(&m);
  }

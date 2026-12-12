@@ -13,7 +13,7 @@ void hr_check(HRESULT hr,const char* operation);
 struct ComSession { ComSession();~ComSession();ComSession(const ComSession&)=delete;ComSession& operator=(const ComSession&)=delete; };
 class Wmi {
  ComPtr<IWbemServices> svc_;
- // Class and instance path are cached only during this short-lived transaction.
+ // Class and instance path are cached only for the lifetime of this Wmi session.
  // Hardware state is never cached. Failures invalidate discovery.
  mutable std::wstring cached_path_;
  mutable std::wstring cached_class_;

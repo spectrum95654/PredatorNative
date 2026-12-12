@@ -18,8 +18,14 @@ inline constexpr std::array<const char*,4> names{"Silencioso","Equilibrado","Gam
 inline Curve default_curve(){return {{30,40},{40,45},{50,55},{60,70},{70,85},{80,100},{100,100}};}
 struct Profile {std::string name;unsigned seconds=5,quant=2,hysteresis=2;Curve cpu=default_curve(),gpu=default_curve();};
 struct Settings {unsigned selected=0;std::array<Profile,4> slots{};std::array<std::string,4> archived{};Settings(){for(unsigned i=0;i<slots.size();++i)slots[i].name=names[i];}};
-// Must remain false until autonomous EC protection and AUTO recovery are verified on hardware.
-inline constexpr bool hardware_validated=false;
+// Activation is available for supervised acceptance; autonomous firmware protection
+// is not assumed. Safety sampling is independent of the configured curve interval.
+inline constexpr unsigned start_limit_c=65, stop_limit_c=75;
+inline constexpr uint64_t safety_period_ms=1000, max_sample_age_ms=2000;
+inline constexpr bool valid_temperature(unsigned t,unsigned limit=stop_limit_c) noexcept{return t>0&&t<limit;}
+inline constexpr bool fresh(uint64_t now,uint64_t stamp) noexcept{return now>=stamp&&now-stamp<=max_sample_age_ms;}
+inline constexpr bool write_due(unsigned desired,unsigned accepted,bool curve_due) noexcept{return desired!=accepted&&(desired>accepted||curve_due);}
+
 constexpr bool cooling_allowed(bool thermal_active) noexcept{return !thermal_active;}
 inline bool valid_name(std::string_view s){return !s.empty()&&s.size()<=128&&std::none_of(s.begin(),s.end(),[](unsigned char c){return c<32||c==127||c=='|';});}
 inline bool valid_curve(const Curve& c){if(c.size()<2||c.size()>71||c.front().t!=30||c.back().t!=100)return false;for(size_t i=0;i<c.size();++i)if(c[i].v>100||(i&&(c[i].t<=c[i-1].t||c[i].v<c[i-1].v)))return false;return true;}

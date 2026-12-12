@@ -442,11 +442,9 @@ void finish_work(HWND h){
  if(work==Ui::Work::CoolingWrite&&!result.cooling_error.empty()&&!ui.close_pending&&cooling_visible(h)){
   const auto& e=result.cooling_error;
   const wchar_t* reason=nullptr;
-  if(e=="AC and >=50% battery required; use original charger")reason=L"Requiere CA y carga ≥ 50 %";
-  else if(e=="CPU temperature guard"||e=="GPU temperature guard")reason=L"Temperatura fuera de rango o sin lectura";
-  else if(e=="Profile changed")reason=L"El perfil cambió";
+  if(e=="CPU temperature guard"||e=="GPU temperature guard")reason=L"Temperatura fuera de rango o sin lectura";
   else if(e=="Fan behavior changed"||e=="Manual mode no longer confirmed")reason=L"Modo cambiado; selecciona de nuevo";
-  else if(e=="Manual fan failed and AUTO recovery not confirmed; restore AUTO immediately")reason=L"Restablece Automático de inmediato";
+  else if(e=="Fan transaction failed; AUTO recovery not confirmed; restore AUTO immediately")reason=L"Restablece Automático de inmediato";
   else if(e=="Fan readback mismatch; inspect and restore AUTO"||e=="Manual fan readback mismatch")reason=L"Modo no confirmado; comprueba Automático";
   std::wstring message=reason?reason:L"Refrigeración: operación no confirmada";
   ui_status::show(h,message.c_str());

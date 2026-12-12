@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## v0.5.74
+
+- 73: switch ON habilitado para aceptación supervisada, instancia `--thermal` independiente, exclusión de Refrigeración y vigilancia de proceso en el residente existente. Inicio desde AUTO, guardas térmicas de 65/75 °C y de antigüedad, muestreo de seguridad de 1 s separado del intervalo de curva. Recuperación a AUTO independiente de alimentación, sin reactivación automática.
+- 74: sin restricciones de CA/batería ni lecturas de perfil en refrigeración; AUTO disponible también con modo desconocido. Una conexión WMI por sesión térmica, escrituras solo ante cambios, GET de modo antes de SET modificado para respetar cambios externos, comprobación inicial/final, cuantización e histéresis. Sin GET periódico de modo/porcentaje ni rampas artificiales.
+- 82: nuevo ICO original completo (17 entradas, 13 tamaños distintos), mismo recurso de ejecutable/instalador, un HICON de bandeja reutilizado al DPI de sistema.
+- Se conservan 75–81, las guardas energéticas ajenas a refrigeración y el formato de preferencias. La aceptación en Windows y hardware permanece pendiente.
+
 ## v0.5.73
 
 - 73 (parcial): adaptador `--thermal`, exclusión IPC, espera por eventos y solicitud de AUTO; el interruptor responde, pero rechaza activación física hasta validar EC y recuperación.
