@@ -1,5 +1,36 @@
 # Historial de cambios
 
+## v0.5.79
+
+- 93–95: gráfica con temperaturas actuales CPU/GPU/sistema, selección efectiva automática por telemetría sin cancelar la otra curva, sistema informativo.
+- 96: switches AUTO independientes, persistencia por perfil compatible con la máscara anterior, cambios en vivo mediante IPC y sin sondeo de control con ambos AUTO.
+- Aceptación física y compilación MSVC pendientes.
+
+## v0.5.78
+
+- 90: selección explícita de canales térmicos por perfil (CPU, GPU o ambos); sin cambio automático de máscara por telemetría, sin GET de temperatura ni SET de velocidad en canales no seleccionados. Se conserva AUTO temporal ante pérdida de una temperatura requerida.
+- 91: retirar argumento interno sin llamadas `--stop-hotkeys` y función asociada; conservar IPC de parada usado por instalador.
+- 92: añadir autoría al encabezado y separar el estado de la línea de versión/modelo.
+- Validación física en Windows pendiente.
+
+## v0.5.77
+
+- 89: se elimina del trabajador térmico la transición a AUTO y la recuperación específicas de suspensión/hibernación; se conserva el ciclo ordinario y la gestión de fallos reales. No se modifica la restauración RGB ni el receptor de eventos general.
+- Validación física en Windows pendiente.
+
+## v0.5.76
+
+- 83–84: icono cuadrado redondeado con fondo blanco, símbolo y borde negros; recurso 101 compartido, 13 resoluciones; encabezado de GUI a 24 unidades DPI.
+- 85: sin límites 65/75 °C ni antigüedad 2 s, sin modo inicial AUTO ni dependencia obligatoria de Hotkeys; GPU sin telemetría en AUTO con curva CPU, reanudación del control tras suspensión, sin reintentos repetidos de AUTO. Se conserva recuperación única por fallo real, cierre de sesión o caída observada del trabajador; validación de curva, instancia única, exclusión UI y mutex general WMI existente.
+- 86–87: retirar guarda 80 °C y sus lecturas de Refrigeración; no leer porcentajes tras SET ni reenviar sin cambios; una consulta de modo antes de cambiar un ajuste; conservar muestreo térmico de 1 s para subidas, intervalo elegido para descensos y respeto del firmware.
+- 88: títulos Segoe UI Regular, sin seminegrita; tamaño y distribución conservados.
+- Aceptación Windows/hardware, transición dinámica GPU y chasquidos pendientes.
+
+## v0.5.75
+
+- Sustitución del recurso ICO por el símbolo minimalista aprobado, negro sólido (#151515) y transparente, optimizado para la bandeja clara. 13 resoluciones de 16 a 256 px sin entradas duplicadas. Se conserva el SVG editable como fuente de diseño.
+- Sin cambios funcionales, nuevas dependencias ni sondeo; mismo recurso 101 y carga de un HICON de bandeja. Se conservan las protecciones térmicas de v0.5.74.
+
 ## v0.5.74
 
 - 73: switch ON habilitado para aceptación supervisada, instancia `--thermal` independiente, exclusión de Refrigeración y vigilancia de proceso en el residente existente. Inicio desde AUTO, guardas térmicas de 65/75 °C y de antigüedad, muestreo de seguridad de 1 s separado del intervalo de curva. Recuperación a AUTO independiente de alimentación, sin reactivación automática.

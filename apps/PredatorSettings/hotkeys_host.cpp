@@ -27,7 +27,7 @@ constexpr auto& receiver_class=predator_ipc::hotkeys_window;
 constexpr wchar_t osd_class[]=L"PredatorSettings.Hotkeys.Indicator";
 constexpr UINT tray_message=WM_APP+205,reload_message=WM_APP+206,show_profile_message=WM_APP+207;
 constexpr UINT tray_id=1;
-constexpr UINT_PTR resume_rgb_timer=8,thermal_retry_timer=9;
+constexpr UINT_PTR resume_rgb_timer=8;
 // Match the logon task's 10-second hardware settling time.
 constexpr UINT resume_rgb_delay_ms=10000,unlock_rgb_delay_ms=3000;
 constexpr GUID acdc_source={0x5d3e9a59,0xe9D5,0x4b00,{0xa6,0xbd,0xff,0x34,0xff,0x51,0x65,0x48}};
@@ -48,7 +48,7 @@ struct Host {
  std::unique_ptr<predator::Runtime> runtime;HWND indicator{};
  hotkeys_model::Preferences prefs{};HWND window{};HICON icon{};bool icon_added=false,version4=false;UINT taskbar_created=RegisterWindowMessageW(L"TaskbarCreated");std::thread direct;bool closing=false,menu_query=false,resume_rgb_pending=false,resume_rgb_armed=false,resume_seen=false,session_locked=false;ULONGLONG resume_rgb_due=0;HPOWERNOTIFY source_notify{},percent_notify{};unsigned direct_result=255;std::optional<predator::ProfileStatus> menu_status;POINT menu_point{};
  thermal_runtime::Handle thermal_process,thermal_gate,thermal_clean,thermal_stop_event;
- bool thermal_recover_pending=false,thermal_warned=false;
+ bool thermal_warned=false;
  bool watch_thermal(DWORD pid,HWND worker){
   if(closing||thermal_process.h||thermal_gate.h||!pid||!worker)return false;
   DWORD actual=0;GetWindowThreadProcessId(worker,&actual);wchar_t cls[64]{};
@@ -63,20 +63,16 @@ struct Host {
  void thermal_alert(WPARAM status){
   if(status!=3){thermal_warned=false;return;}
   if(thermal_warned||!icon_added)return;thermal_warned=true;
-  auto n=tray_data();n.uFlags=NIF_INFO;n.dwInfoFlags=NIIF_ERROR;lstrcpynW(n.szInfoTitle,L"PredatorNative",64);lstrcpynW(n.szInfo,L"AUTO no confirmado. Recuperación en curso.",256);Shell_NotifyIconW(NIM_MODIFY,&n);
+  auto n=tray_data();n.uFlags=NIF_INFO;n.dwInfoFlags=NIIF_ERROR;lstrcpynW(n.szInfoTitle,L"PredatorNative",64);lstrcpynW(n.szInfo,L"AUTO no confirmado. Restablece Automático.",256);Shell_NotifyIconW(NIM_MODIFY,&n);
  }
- void release_thermal(){KillTimer(window,thermal_retry_timer);thermal_recover_pending=false;thermal_process.reset();thermal_clean.reset();thermal_stop_event.reset();thermal_gate.reset();}
- void recover_thermal(){
-  if(!thermal_recover_pending)return;
-  if(thermal_runtime::emergency_auto()){release_thermal();thermal_runtime::notify(2);return;}
-  thermal_runtime::notify(3);
-  if(!SetTimer(window,thermal_retry_timer,3000,nullptr)&&icon_added){auto n=tray_data();n.uFlags=NIF_INFO;n.dwInfoFlags=NIIF_ERROR;lstrcpynW(n.szInfoTitle,L"PredatorNative",64);lstrcpynW(n.szInfo,L"AUTO no confirmado. Restablece Automático.",256);Shell_NotifyIconW(NIM_MODIFY,&n);}
- }
+ void release_thermal(){thermal_process.reset();thermal_clean.reset();thermal_stop_event.reset();thermal_gate.reset();}
  void thermal_finished(){
   DWORD exit_code=2;GetExitCodeProcess(thermal_process.h,&exit_code);
-  if(WaitForSingleObject(thermal_clean.h,0)==WAIT_OBJECT_0){release_thermal();thermal_runtime::notify(exit_code?2:0);return;}
-  thermal_process.reset();thermal_recover_pending=true;recover_thermal();
+  const bool clean=WaitForSingleObject(thermal_clean.h,0)==WAIT_OBJECT_0;
+  if(clean){release_thermal();thermal_runtime::notify(exit_code==0?0:exit_code==3?3:2);return;}
+  const bool ok=thermal_runtime::emergency_auto();release_thermal();thermal_runtime::notify(ok?2:3);
  }
+
  ~Host(){if(direct.joinable())direct.join();remove_icon();if(icon)DestroyIcon(icon);hide();}
  NOTIFYICONDATAW tray_data(){NOTIFYICONDATAW n{};n.cbSize=sizeof(n);n.hWnd=window;n.uID=tray_id;n.uFlags=NIF_MESSAGE|NIF_ICON|NIF_TIP|NIF_SHOWTIP;n.uCallbackMessage=tray_message;n.hIcon=icon;lstrcpynW(n.szTip,L"PredatorNative",static_cast<int>(sizeof(n.szTip)/sizeof(wchar_t)));return n;}
  void remove_icon(){if(icon_added){auto n=tray_data();Shell_NotifyIconW(NIM_DELETE,&n);icon_added=false;}}
@@ -88,9 +84,8 @@ struct Host {
  // Resume without a locked session uses the existing settling delay. When locked,
  // the unlock event is authoritative; cancel stale timers and coalesce events.
  void power_event(WPARAM w,LPARAM l){
-  if(w==PBT_APMSUSPEND){thermal_runtime::stop();cancel_resume_rgb();resume_seen=false;return;}
+  if(w==PBT_APMSUSPEND){cancel_resume_rgb();resume_seen=false;return;}
   if((w==PBT_APMRESUMEAUTOMATIC||w==PBT_APMRESUMESUSPEND)&&!resume_seen){
-   thermal_runtime::stop();
    resume_seen=true;resume_rgb_pending=true;arm_resume_rgb();return;
   }
   bool changed=w==PBT_APMPOWERSTATUSCHANGE;
@@ -123,8 +118,7 @@ struct Host {
   if(!SetTimer(indicator,1,predator::osd_reference_duration_ms,nullptr)){DestroyWindow(indicator);indicator=nullptr;return;}ShowWindow(indicator,SW_SHOWNOACTIVATE);
  }
 };
-LRESULT CALLBACK receiver(HWND h,UINT m,WPARAM w,LPARAM l){if(m==WM_NCCREATE){auto cs=reinterpret_cast<CREATESTRUCTW*>(l);SetWindowLongPtrW(h,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(cs->lpCreateParams));}auto host=reinterpret_cast<Host*>(GetWindowLongPtrW(h,GWLP_USERDATA));if(m==WM_QUERYENDSESSION){thermal_runtime::stop();return TRUE;}if(m==WM_CLOSE){PostQuitMessage(0);return 0;}if(m==WM_DESTROY){PostQuitMessage(0);return 0;}if(host){try{
- if(m==WM_TIMER&&w==thermal_retry_timer){KillTimer(h,thermal_retry_timer);host->recover_thermal();return 0;}
+LRESULT CALLBACK receiver(HWND h,UINT m,WPARAM w,LPARAM l){if(m==WM_NCCREATE){auto cs=reinterpret_cast<CREATESTRUCTW*>(l);SetWindowLongPtrW(h,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(cs->lpCreateParams));}auto host=reinterpret_cast<Host*>(GetWindowLongPtrW(h,GWLP_USERDATA));if(m==WM_QUERYENDSESSION)return TRUE;if(m==WM_CLOSE){PostQuitMessage(0);return 0;}if(m==WM_DESTROY){PostQuitMessage(0);return 0;}if(host){try{
  if(m==predator_ipc::thermal_alert_message){host->thermal_alert(w);return 0;}
  if(m==predator_ipc::thermal_watch_message)return host->watch_thermal(static_cast<DWORD>(w),reinterpret_cast<HWND>(l))?1:0;
  if(host->closing)return DefWindowProcW(h,m,w,l);
@@ -146,7 +140,6 @@ void save(hotkeys_model::Preferences p){preferences_store::save_hotkeys(p);reloa
 
 bool running() noexcept{return FindWindowW(receiver_class,nullptr)!=nullptr;}
 void notify_profile(predator::Profile p) noexcept{if(auto h=FindWindowW(receiver_class,nullptr))PostMessageW(h,show_profile_message,static_cast<WPARAM>(p),0);}
-bool stop() noexcept{Handle signal{OpenEventW(EVENT_MODIFY_STATE,FALSE,stop_name)};if(!signal.h||!SetEvent(signal.h))return false;if(auto h=FindWindowW(receiver_class,nullptr))PostMessageW(h,WM_CANCELMODE,0,0);return true;}
 void open_settings() noexcept{try{if(auto h=FindWindowW(predator_ipc::gui_window,nullptr)){PostMessageW(h,WM_CLOSE,0,0);return;}launch(L"");}catch(...){}}
 int run(HINSTANCE instance){Handle stop_event{CreateEventW(nullptr,TRUE,FALSE,stop_name)};if(!stop_event.h)return 2;Handle gate{CreateMutexW(nullptr,FALSE,gate_name)};auto last=GetLastError();if(!gate.h)return 2;if(last==ERROR_ALREADY_EXISTS)return 0;ResetEvent(stop_event.h);
  predator::ComSession com;Host host;host.prefs=load();
@@ -156,13 +149,13 @@ int run(HINSTANCE instance){Handle stop_event{CreateEventW(nullptr,TRUE,FALSE,st
  HWND h=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,receiver_class,L"",WS_POPUP,0,0,0,0,nullptr,nullptr,instance,&host);if(!h)return 2;host.window=h;
  host.source_notify=RegisterPowerSettingNotification(h,&acdc_source,DEVICE_NOTIFY_WINDOW_HANDLE);host.percent_notify=RegisterPowerSettingNotification(h,&battery_percent,DEVICE_NOTIFY_WINDOW_HANDLE);
  int result=0;try{predator::RuntimeOptions options{};options.profile_button=true;options.profile_mask=host.prefs.profiles;predator::ControllerCallbacks cb;cb.activate=[&](){host.activate();};cb.show_osd=[&](predator::OsdState s){host.show(s);};cb.session=[&](predator::SessionChange s){host.session_changed(s);};host.runtime=std::make_unique<predator::Runtime>(h,WM_APP+100,std::move(cb),predator::Preferences{},options);host.reload();gui_notify(state_message);
- auto stop_host=[&]{if(host.closing)return;thermal_runtime::stop();host.closing=true;host.cancel_resume_rgb();host.hide();host.remove_icon();host.runtime->begin_stop();};
+ auto stop_host=[&]{if(host.closing)return;host.release_thermal();host.closing=true;host.cancel_resume_rgb();host.hide();host.remove_icon();host.runtime->begin_stop();};
  for(;;){HANDLE handles[4]{};int kinds[4]{};DWORD count=0;
   if(!host.closing){handles[count]=stop_event.h;kinds[count++]=0;}
   if(auto worker=host.runtime->worker_handle()){handles[count]=worker;kinds[count++]=1;}
   if(host.direct.joinable()){handles[count]=host.direct.native_handle();kinds[count++]=2;}
   if(host.thermal_process.h){handles[count]=host.thermal_process.h;kinds[count++]=3;}
-  if(host.closing&&!count&&!host.thermal_recover_pending)break;
+  if(host.closing&&!count)break;
   auto r=MsgWaitForMultipleObjectsEx(count,handles,INFINITE,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
   if(r<WAIT_OBJECT_0+count){switch(kinds[r-WAIT_OBJECT_0]){case 0:stop_host();break;case 1:host.runtime->worker_finished();break;case 2:host.finish_direct();break;case 3:host.thermal_finished();break;}continue;}
   if(r!=WAIT_OBJECT_0+count){result=2;break;}

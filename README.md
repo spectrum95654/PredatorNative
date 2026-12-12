@@ -1,6 +1,6 @@
 # PredatorNative
 
-**v0.5.74 · Windows x64 · C++17 / Win32**
+**v0.5.76 · Windows x64 · C++17 / Win32**
 
 Aplicación nativa de control de hardware Acer Predator, desarrollada por **Abel Elias Ledo Amachi**. Sustituye las funciones de control investigadas sin depender de PredatorSense original, sus servicios ni sus recursos gráficos. No es una herramienta de inventario del sistema.
 
@@ -10,7 +10,7 @@ Aplicación nativa de control de hardware Acer Predator, desarrollada por **Abel
 |---|---|
 | Perfiles | Perfiles de funcionamiento, ciclo físico e información de alimentación existente. |
 | Refrigeración | Temperaturas de CPU, GPU y sistema, RPM y control de ventiladores según firmware. |
-| Térmico | Cuatro perfiles, curvas CPU/GPU, intervalo de curva de 1 s–10 min, cuantización e histéresis. Activación física disponible para pruebas supervisadas; vigilancia térmica independiente de 1 s y retorno a AUTO ante fallo. |
+| Térmico | Cuatro perfiles, curvas CPU/GPU, intervalo de curva de 1 s–10 min, cuantización e histéresis. Sin umbrales de 65/75 °C; subidas evaluadas cada segundo, descensos según intervalo; recuperación AUTO limitada ante pérdida de control. |
 | Iluminación | Teclado de cuatro zonas, botón y tapa; efectos y brillo. |
 | Sistema | MUX, batería, carga USB, Overdrive, bloqueo de la tecla Windows, POST, temporizador, políticas CPU y restauración de preferencias cuando disponibles. |
 | Hotkeys | Eventos físicos, apertura de GUI e indicadores OSD sin texto. |
@@ -21,7 +21,8 @@ La investigación física previa se realizó en PHN16-73. No existe una restricc
 
 ## Uso y compilación
 
-Ejecutar el instalador AMD64 o el binario portable. El residente Hotkeys es el único proceso propio permanente previsto; las otras operaciones son temporales. La configuración propia se guarda en `%LOCALAPPDATA%\PredatorNative\settings.ini`. No se migran esquemas antiguos. La sección `[Thermal]` conserva el esquema 1: se convierten los cuatro primeros slots de v0.5.72 y se archivan los restantes en el mismo INI; no se pierde la configuración RGB. El cambio de perfil no modifica iluminación ni refrigeración. El instalador no crea ni elimina accesos directos del escritorio. No se añade sondeo periódico de compatibilidad. Térmico requiere el residente Hotkeys y comienza desde AUTO con temperaturas válidas inferiores a 65 °C. El rango del editor no es un límite de seguridad. La aceptación física de v0.5.74 sigue pendiente.
+Ejecutar el instalador AMD64 o el binario portable. El residente Hotkeys es el único proceso propio permanente previsto; las otras operaciones son temporales. La configuración propia se guarda en `%LOCALAPPDATA%\PredatorNative\settings.ini`. No se migran esquemas antiguos. La sección `[Thermal]` conserva el esquema 1: se convierten los cuatro primeros slots de v0.5.72 y se archivan los restantes en el mismo INI; no se pierde la configuración RGB. El cambio de perfil no modifica iluminación ni refrigeración. El instalador no crea ni elimina accesos directos del escritorio. No se añade sondeo periódico de compatibilidad. Térmico no exige Hotkeys ni un modo inicial AUTO; la curva cubre todo el rango. Cada perfil guarda switches AUTO independientes de CPU/GPU (ambos OFF por defecto en perfiles nuevos). Las curvas se aplican a canales seleccionados con telemetría válida; si falta una temperatura, ese canal queda en AUTO y el otro continúa. El retorno de una temperatura recupera su curva si se permite control manual. La gráfica muestra CPU/GPU/sistema solo mientras está visible; los porcentajes son solicitudes aceptadas, no RPM. Con ambos AUTO no hay muestreo de control en segundo plano. No hay reintentos repetidos de recuperación AUTO. Se mantiene una recuperación única ante pérdida real de control, incluidos cierre de sesión y terminación inesperada cuando Hotkeys está disponible. Térmico funciona con su ciclo normal, sin acciones específicas de energía; no se inicia automáticamente tras un reinicio. La protección física autónoma no se considera certificada. La interfaz incorpora el icono cuadrado redondeado, títulos regulares y autoría en la línea de versión/modelo. La aceptación integral en Windows y el hardware sigue pendiente.
+
 
 Para compilar, utilizar Visual Studio 2022, Windows SDK y CMake 3.21+. Véase [Desarrollo](docs/DEVELOPMENT.md). Esta entrega es código fuente, no un binario Windows certificado.
 
