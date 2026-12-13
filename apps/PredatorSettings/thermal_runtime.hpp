@@ -29,7 +29,7 @@ inline constexpr unsigned channel_message=WM_APP+131,view_message=WM_APP+132;
 inline bool set_channels(unsigned mask) noexcept{auto h=FindWindowW(window_name,nullptr);return h&&PostMessageW(h,channel_message,mask,0);}
 inline void request_view() noexcept{if(auto h=FindWindowW(window_name,nullptr))PostMessageW(h,view_message,0,0);}
 inline bool view_visible() noexcept{auto h=FindWindowW(predator_ipc::gui_window,nullptr);auto panel=h?reinterpret_cast<HWND>(GetPropW(h,view_name)):nullptr;return panel&&IsWindowVisible(panel)&&!IsIconic(h);}
-inline thermal_model::Telemetry current_telemetry() noexcept{auto h=FindWindowW(window_name,nullptr);if(!h)return {};auto tick=reinterpret_cast<UINT_PTR>(GetPropW(h,timestamp_name));if(!tick||GetTickCount64()-tick>5000)return {};auto data=reinterpret_cast<UINT_PTR>(GetPropW(h,telemetry_name));return data?thermal_model::unpack(data):thermal_model::Telemetry{};}
+inline thermal_model::Telemetry current_telemetry(uint64_t* stamp=nullptr) noexcept{if(stamp)*stamp=0;auto h=FindWindowW(window_name,nullptr);if(!h)return {};auto tick=reinterpret_cast<UINT_PTR>(GetPropW(h,timestamp_name));if(!tick||GetTickCount64()-tick>5000)return {};auto data=reinterpret_cast<UINT_PTR>(GetPropW(h,telemetry_name));if(tick!=reinterpret_cast<UINT_PTR>(GetPropW(h,timestamp_name)))return {};if(stamp)*stamp=tick;return data?thermal_model::unpack(data):thermal_model::Telemetry{};}
 inline unsigned temperature(predator::Wmi& w,unsigned selector){return predator::sensor_value(call(w,L"GetGamingSysInfo",selector),true).value_or(0);}
 inline unsigned optional_temperature(predator::Wmi& w,unsigned selector) noexcept{try{return temperature(w,selector);}catch(...){return 0;}}
 class Controller {

@@ -123,6 +123,9 @@ LRESULT CALLBACK receiver(HWND h,UINT m,WPARAM w,LPARAM l){if(m==WM_NCCREATE){au
  if(m==predator_ipc::thermal_alert_message){host->thermal_alert(w);return 0;}
  if(m==predator_ipc::thermal_watch_message)return host->watch_thermal(static_cast<DWORD>(w),reinterpret_cast<HWND>(l))?1:0;
  if(host->closing)return DefWindowProcW(h,m,w,l);
+ static unsigned last_page=3; // host process lifetime, never persisted
+ if(m==predator_ipc::page_get_message)return last_page+1;
+ if(m==predator_ipc::page_set_message){if(w<5)last_page=static_cast<unsigned>(w);return 1;}
  if(m==host->taskbar_created&&m!=0){host->icon_added=false;host->sync_icon();return 0;}
  if(m==tray_message){auto event=LOWORD(l);if(event==WM_CONTEXTMENU||(!host->version4&&event==WM_RBUTTONUP))host->request_menu();else if(event==NIN_SELECT||event==NIN_KEYSELECT||(!host->version4&&event==WM_LBUTTONUP))open_settings();return 0;}
  if(m==WM_TIMER&&w==auto_profile_timer){host->automatic();return 0;}

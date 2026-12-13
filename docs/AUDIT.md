@@ -1,3 +1,26 @@
+# Auditoría técnica — PredatorNative v0.5.84
+
+Base: ZIP completo v0.5.83. Se han incorporado cuatro puntos. No se han cambiado los comandos del EC ni la semántica de control térmico o perfiles de energía.
+
+- Brillo del botón de perfiles: eliminado bloqueo incondicional de los controles; los cuatro efectos admitidos se envían por A4. El protocolo ya trata Directo/Estático a cero como apagado y conserva el color guardado. Los niveles intermedios de esos dos efectos requieren confirmación física.
+- Navegación: un entero en el proceso residente, consultado al abrir la interfaz y actualizado al cambiar de apartado principal. No se escribe en disco; si no responde el residente en el límite de 150 ms se conserva la apertura normal. No se restauran acciones de hardware.
+- Refrigeración: 513 px lógicos de panel (40 de selector + 446 de contenido térmico + 27 de área de mensajes). Se conserva el espacio de avisos sin alterar la altura al cambiar de estado. Historial de 1/5/10/15 minutos, 902 entradas por sensor, marcas temporales monotónicas con offsets de 32 bits y temperaturas de 16 bits. Capacidad aproximada 16 KiB, propiedad de la GUI; se pierde al cerrarla. Las temperaturas se registran únicamente cuando hay resultados de los monitores existentes. En Térmico se utiliza la marca publicada por el trabajador para evitar duplicados y se conserva el monitor de seguridad de 1 s ya existente (el intervalo de curva gobierna la reducción de velocidad, no el periodo de seguridad). No se añaden lecturas ni temporizadores. Los periodos interrumpidos o muestras ausentes producen discontinuidades. La gráfica de curvas sigue mostrando consignas, no RPM inferidas. El selector de vista es exclusivamente visual.
+- Iluminación: 540 px lógicos de altura cliente (ver modelo `rgb_height`); la vista previa ocupa el espacio no utilizado por filas de velocidad, dirección o color. Se conserva el selector lateral. Se usa la geometría del emblema de `app.svg`, sin modificar el ICO. Colores de efectos sin selector son ilustrativos y estáticos, no lectura del LED.
+
+## Limpieza posterior
+
+- Eliminadas las etiquetas/campos de temperatura de las tarjetas directas y su caché `cooling_readings`; la temperatura se registra directamente en el historial. Las RPM solo actualizan su propio control cuando llega una nueva lectura de ese canal.
+- Eliminada la función antigua `cooling::panel_height(bool)` y su prueba de altura variable; ahora el layout se calcula con constantes compartidas.
+- Eliminada la lógica anterior de cambiar la altura térmica según el texto de estado; los avisos conservan un área fija. Retirada la inclusión innecesaria de `settings_panel.hpp` en el panel térmico.
+- Eliminada la segunda llamada de ajuste de ventana al navegar a RGB, la reconstrucción del layout RGB en `fit_window` y la notificación de apartado al residente al cambiar únicamente de destino RGB. No se reinicia el monitor térmico si ya está armado. Se evita actualizar el historial con la misma marca de tiempo; las líneas se agrupan por tramos GDI, sin asignación de memoria por muestra.
+- Se revisaron las referencias de encabezados y el manifiesto CMake. No hay eliminación de archivos completos justificada en esta revisión. Se conservan recursos de iconos y rutas de recuperación/seguridad.
+
+## Validación
+
+CMake `PREDATOR_PROTOCOL_TESTS_ONLY=ON`, GNU C++ 14.2.0: 13/13 suites CTest aprobadas. Pruebas nuevas/ampliadas: geometría RGB constante en combinaciones de controles, tamaño y desbordamiento del búfer, muestras repetidas y discontinuidades, y codificación del brillo del botón en los cuatro efectos. El entorno no contiene MSVC ni Windows SDK, por lo que la UI GDI, IPC y hardware no se han compilado o ejecutado aquí. Se requiere compilación x64 y validación física en PHN16-73, incluida la altura real a 96 DPI, el brillo intermedio, las transiciones térmicas y la medición de CPU/RAM. En pantallas con área de trabajo insuficiente se mantiene el límite de altura de Windows existente. La limitación anterior de normalización de claves INI desconocidas con respaldo permanece sin cambios.
+
+---
+
 # Auditoría técnica — PredatorNative v0.5.83
 
 ## Alcance y resultados

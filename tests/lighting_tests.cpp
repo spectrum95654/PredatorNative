@@ -10,6 +10,7 @@ int main(){for(unsigned m=1;m<=7;++m){check(led_target_available(m,LedTarget::Ke
  check(led_wire_effect(button,button_caps)==LedReport{0xa4,0x65,1,0,0,0,0,0,0,1,0});
  button_caps.modes=0x3a;check(led_wire_effect(button,button_caps)==LedReport{0xa4,0x65,2,0,0,0,0,0,0,1,0});
  button.brightness=50;check(led_wire_effect(button,button_caps)==led_effect(button));
+ for(auto e:{LedEffect::Direct,LedEffect::Static,LedEffect::Breathing,LedEffect::Neon})for(unsigned b:{0u,25u,50u,100u}){LedSettings settings{LedTarget::Button,1,e,b,(e==LedEffect::Direct||e==LedEffect::Static)?0u:3u,0,{255,20,80}};auto wire=led_wire_effect(settings,button_caps);check(wire[3]==b);if(b==0&&(e==LedEffect::Direct||e==LedEffect::Static))check(wire[6]==0&&wire[7]==0&&wire[8]==0); }
  LedSettings partial{LedTarget::Keyboard,2,LedEffect::Direct,0,0,0,{255,20,80}};
  check(led_wire_effect(partial,c)==LedReport{0xa4,0x21,2,0,0,0,0,0,0,2,0});
  try{led_wire_effect(button,c);return 1;}catch(const std::runtime_error&){}

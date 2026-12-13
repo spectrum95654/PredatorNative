@@ -97,12 +97,25 @@ inline void module_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg,
  else if(index==4){c.rounded(9,9,31,31,8);for(int p:{14,20,26}){c.line(p,4,p,9);c.line(p,31,p,36);c.line(4,p,9,p);c.line(31,p,36,p);}c.solid({{22,13},{15,21},{21,21},{18,27},{26,18},{20,18}});}
 
 }
+inline void emblem(HDC dc,int cx,int cy,int size,COLORREF ink,COLORREF paper){
+ IconCanvas c(dc,cx,cy,size,ink,paper,64,1);
+ c.solid({{3,2},{15,19},{30,32},{32,62},{21,47},{21,36},{14,29},{14,46},{3,35}});
+ c.solid({{61,2},{49,19},{34,32},{32,62},{43,47},{43,36},{50,29},{50,46},{61,35}});
+}
+inline void cooling_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink,COLORREF paper){
+ if(index==1){module_icon(dc,cx-size/6,cy,size*2/3,1,ink,paper);IconCanvas c(dc,cx+size/3,cy,size/2,ink,paper);c.path({{4,10},{12,2},{20,10}});c.line(12,2,12,22);return;}
+ IconCanvas c(dc,cx,cy,size,ink,paper,24,2);
+ if(index==0){c.curve(3,10,{{3,2},{13,1},{19,5}});c.path({{22,2},{22,8},{16,8}});c.line(19,5,22,8);c.curve(21,14,{{21,22},{11,23},{5,19}});c.path({{2,22},{2,16},{8,16}});c.line(5,19,2,16);}
+ else if(index==2){for(int i=0;i<3;++i){int y=5+7*i,x=i==0?8:i==1?16:10;c.line(2,y,x-3,y);c.line(x+3,y,22,y);c.circle(x,y,3);}}
+ else{c.rounded(5,2,11,17,6);c.circle(8,18,5);c.line(8,7,8,18);c.filled_circle(8,18,2);c.path({{15,20},{18,14},{21,15},{23,7}});}
+}
 // RGB destination icons share the same vector renderer as navigation.
 inline void rgb_device_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg,COLORREF paper=bg){
+ if(index==2){{IconCanvas c(dc,cx,cy,size,ink,paper,32,2);c.rounded(5,3,27,24,3);c.path({{5,24},{1,29},{31,29},{27,24}});}emblem(dc,cx,cy-size/12,size*45/100,ink,paper);return;}
  IconCanvas c(dc,cx,cy,size,ink,paper,32,2);
  if(index==0){c.rounded(2,6,30,26,5);for(int y:{11,16})for(int x:{6,11,16,21,26})c.line(x,y,x+1,y);c.line(8,21,24,21);}
  else if(index==1){c.rounded(5,5,27,27,7);c.curve(10,20,{{4,12},{11,8},{16,8},{21,8},{28,12},{22,20}});c.line(16,17,21,11);c.filled_circle(16,17,1);}
- else{c.rounded(5,3,27,24,3);c.path({{5,24},{1,29},{31,29},{27,24}});c.path({{11,8},{16,12},{21,8},{19,16},{16,19},{13,16},{11,8}});}
+
 }
 inline void rgb_label_icon(HDC dc,int cx,int cy,int size,unsigned kind,COLORREF ink=fg){
  if(kind==3){module_icon(dc,cx,cy,size,0,ink);return;}
@@ -147,7 +160,7 @@ inline LRESULT CALLBACK paint(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR kind,DWOR
  if(m==WM_PAINT){PAINTSTRUCT ps{};auto dc=BeginPaint(h,&ps);RECT r{};GetClientRect(h,&r);fill(dc,r,bg);const bool enabled=IsWindowEnabled(h)!=FALSE;const auto ink=enabled?(kind==Text&&data==1?muted:fg):disabled;const int p=scale(h,1);wchar_t s[256]{};GetWindowTextW(h,s,256);
   if(kind==Combo){rounded(dc,r,scale(h,22),field,GetFocus()==h?outline:line);int idx=static_cast<int>(SendMessageW(h,CB_GETCURSEL,0,0));if(idx>=0&&SendMessageW(h,CB_GETLBTEXTLEN,idx,0)<256)SendMessageW(h,CB_GETLBTEXT,idx,reinterpret_cast<LPARAM>(s));RECT tr=r;tr.left+=scale(h,10);tr.right-=scale(h,24);label(dc,h,s,tr,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS,ink);int x=r.right-scale(h,14),y=(r.top+r.bottom)/2;auto old=SelectObject(dc,GetStockObject(DC_PEN));SetDCPenColor(dc,ink);MoveToEx(dc,x-scale(h,4),y-scale(h,2),nullptr);LineTo(dc,x,y+scale(h,2));LineTo(dc,x+scale(h,5),y-scale(h,3));SelectObject(dc,old);}
   else if(kind==Slider){RECT thumb{},channel{};SendMessageW(h,TBM_GETTHUMBRECT,0,reinterpret_cast<LPARAM>(&thumb));SendMessageW(h,TBM_GETCHANNELRECT,0,reinterpret_cast<LPARAM>(&channel));int x=(thumb.left+thumb.right)/2,y=(thumb.top+thumb.bottom)/2;int left=channel.left,right=channel.right;RECT bar{left,y-scale(h,2),right,y+scale(h,2)};rounded(dc,bar,scale(h,4),line,line);bar.right=(std::max)(left,(std::min)(right,x));if(bar.right>bar.left)rounded(dc,bar,scale(h,4),enabled?RGB(225,225,225):RGB(245,245,245),enabled?RGB(225,225,225):RGB(245,245,245));int rad=scale(h,8);dot(dc,{x-rad,y-rad,x+rad,y+rad},white,GetFocus()==h?outline:line);}
-  else if(kind==Tabs){int cur=TabCtrl_GetCurSel(h);for(int i=0;i<TabCtrl_GetItemCount(h);++i){RECT t{};if(!TabCtrl_GetItemRect(h,i,&t))continue;InflateRect(&t,-p,-p);TCITEMW item{};item.mask=TCIF_TEXT;item.pszText=s;item.cchTextMax=256;TabCtrl_GetItem(h,i,&item);const auto paper=i==cur&&data==2?RGB(231,242,251):tab;rounded(dc,t,scale(h,9),paper,i==cur?outline:line);if(data==2){int saved=SaveDC(dc);if(auto f=SendMessageW(h,WM_GETFONT,0,0))SelectObject(dc,reinterpret_cast<HFONT>(f));SIZE e{};GetTextExtentPoint32W(dc,s,lstrlenW(s),&e);RestoreDC(dc,saved);int icon=scale(h,26),gap=scale(h,5);int left=t.left+(std::max)(scale(h,3),(static_cast<int>(t.right-t.left-e.cx)-icon-gap)/2);rgb_device_icon(dc,left+icon/2,(t.top+t.bottom)/2,icon,i,enabled?(i==cur?blue:fg):disabled,paper);t.left=left+icon+gap;label(dc,h,s,t,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS,ink);}else label(dc,h,s,t,DT_CENTER|DT_VCENTER|DT_SINGLELINE,ink);}}
+  else if(kind==Tabs){int cur=TabCtrl_GetCurSel(h);for(int i=0;i<TabCtrl_GetItemCount(h);++i){RECT t{};if(!TabCtrl_GetItemRect(h,i,&t))continue;InflateRect(&t,-p,-p);TCITEMW item{};item.mask=TCIF_TEXT;item.pszText=s;item.cchTextMax=256;TabCtrl_GetItem(h,i,&item);const auto paper=i==cur&&(data==2||data==3)?RGB(231,242,251):tab;rounded(dc,t,scale(h,9),paper,i==cur?outline:line);if(data==2||data==3){int saved=SaveDC(dc);if(auto f=SendMessageW(h,WM_GETFONT,0,0))SelectObject(dc,reinterpret_cast<HFONT>(f));SIZE e{};GetTextExtentPoint32W(dc,s,lstrlenW(s),&e);RestoreDC(dc,saved);int icon=scale(h,data==3?20:26),gap=scale(h,5);int left=t.left+(std::max)(scale(h,3),(static_cast<int>(t.right-t.left-e.cx)-icon-gap)/2);if(data==3)cooling_icon(dc,left+icon/2,(t.top+t.bottom)/2,icon,i,enabled?(i==cur?blue:fg):disabled,paper);else rgb_device_icon(dc,left+icon/2,(t.top+t.bottom)/2,icon,i,enabled?(i==cur?blue:fg):disabled,paper);t.left=left+icon+gap;label(dc,h,s,t,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS,ink);}else label(dc,h,s,t,DT_CENTER|DT_VCENTER|DT_SINGLELINE,ink);}}
   else if(kind==Divider){fill(dc,r,line);}
   else if(kind==Text){const auto style=GetWindowLongPtrW(h,GWL_STYLE);const auto type=style&SS_TYPEMASK;const UINT align=type==SS_RIGHT?DT_RIGHT:type==SS_CENTER?DT_CENTER:DT_LEFT;if(data>=2){int n=scale(h,16);rgb_label_icon(dc,r.left+n/2,(r.top+r.bottom)/2,n,static_cast<unsigned>(data),ink);r.left+=n+scale(h,5);}label(dc,h,s,r,align|((style&SS_NOPREFIX)?DT_WORDBREAK|DT_NOPREFIX:DT_SINGLELINE)|((style&SS_ENDELLIPSIS)?DT_END_ELLIPSIS:0),ink);}
   EndPaint(h,&ps);return 0;

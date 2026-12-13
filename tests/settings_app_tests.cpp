@@ -1,3 +1,4 @@
+#include "temperature_history.hpp"
 #include "hotkeys_model.hpp"
 #include "profile_geometry.hpp"
 #include <initializer_list>
@@ -99,7 +100,7 @@ int main(){
  check(cooling::manual_mask(0x41)==0);check(cooling::manual_mask(fan_manual_expected(ManualFan::Cpu))==1);check(cooling::manual_mask(fan_manual_expected(ManualFan::Gpu))==2);check(cooling::manual_mask(fan_manual_expected(ManualFan::Both))==3);
  check(cooling::valid({Mode::Manual,0,10,0,1,0x43}));check(!cooling::valid({Mode::Manual,0,10,1,1,0x43}));
  check(cooling::valid({Mode::Manual,10,0,1,2,0xc1}));check(!cooling::valid({Mode::Manual,10,0,1,2,0xc3}));
- check(cooling::valid({Mode::Manual,0,0,-1,2,0xc3}));check(cooling::valid({Mode::Auto,0,0,-1,0,0x43}));check(!cooling::valid({Mode::Manual,0,0,-1,0,0x43}));check(!cooling::valid({Mode::Manual,0,0,-1,4,0x43}));check(cooling::panel_height(true)>cooling::panel_height(false));
+ check(cooling::valid({Mode::Manual,0,0,-1,2,0xc3}));check(cooling::valid({Mode::Auto,0,0,-1,0,0x43}));check(!cooling::valid({Mode::Manual,0,0,-1,0,0x43}));check(!cooling::valid({Mode::Manual,0,0,-1,4,0x43}));
  for(unsigned mask=0;mask<32;++mask)check(cooling::monitor(mask&1,mask&2,mask&4,mask&8,mask&16)==(mask==1));
  check(cooling::thermal_exit_confirmed(false,0));check(!cooling::thermal_exit_confirmed(true,0));check(!cooling::thermal_exit_confirmed(false,3));
  std::atomic<bool> sample{false};check(sensor_read_allowed());check(!sensor_read_allowed(&sample));sample.store(true);check(sensor_read_allowed(&sample));sample.store(false);check(!sensor_read_allowed(&sample));
@@ -122,13 +123,14 @@ int main(){
  for(auto raw:{2ULL,0x101ULL,0x200ULL,0xff00ULL,0x10000ULL})reject([raw]{decode_post_animation(raw);});
  check(!valid(Field::PostAnimation,2));
  // Every RGB effect layout uses one model for coordinates and height.
+ temperature_history::History history;history.add(0,100,46);history.add(0,100,47);check(history.channels[0].count==1&&history.channels[0].at(0).value==47);history.gap(200);check(history.channels[0].at(1).value==0);history.add(0,150,49);check(history.channels[0].count==2);for(unsigned i=0;i<1000;++i)history.add(0,300+i,50);check(history.channels[0].count==temperature_history::capacity);check(history.channels[0].at(history.channels[0].count-1).tick==1299);check(history.channels[1].count==0);check(sizeof(temperature_history::History)<18*1024);history.add(1,100,40);history.add(1,100+(1ULL<<32),41);check(history.channels[1].count==1&&history.channels[1].at(0).value==41);
  auto direct=layout::rgb_layout(false,false,true), dynamic=layout::rgb_layout(true,false,false), breathing=layout::rgb_layout(true,false,true), wave=layout::rgb_layout(true,true,false);
  check(direct.height==direct.color+25+layout::margin);
- check(dynamic.height==dynamic.speed+28+layout::margin);
- check(breathing.height-direct.height==56);
+ check(dynamic.height==direct.height);
+ check(breathing.height==direct.height);check(dynamic.preview_height>breathing.preview_height);check(direct.preview_height>breathing.preview_height);
  check(layout::thermal_graph_top(false)+layout::thermal_graph_height(false)==layout::thermal_graph_top(true)+layout::thermal_graph_height(true));check(layout::thermal_graph_height(false)-layout::thermal_graph_height(true)==layout::thermal_options_height);check(layout::thermal_graph_height(true)>200);
- check(wave.height==wave.direction+28+layout::margin);
- check(direct.brightness==direct.effect&&breathing.brightness==direct.brightness);check(wave.direction==wave.speed&&direct.effect_label==direct.brightness_label);check(layout::content==586&&layout::half==289);
+ check(wave.height==direct.height);check(wave.preview+wave.preview_height==wave.height-layout::margin);check(breathing.preview+breathing.preview_height+6==breathing.picker);
+ check(direct.brightness==direct.effect&&breathing.brightness==direct.brightness);check(wave.direction==wave.speed&&direct.effect_label==direct.brightness_label);check(layout::content==586&&layout::half==289);for(bool speed:{false,true})for(bool direction:{false,true})for(bool colored:{false,true}){auto a=layout::rgb_layout(speed,direction,colored);check(a.height==direct.height);check(a.preview_height>=layout::rgb_preview_height);if(colored)check(a.preview+a.preview_height+6==a.picker);else check(a.preview+a.preview_height==a.height-layout::margin);}check(layout::cooling_height==layout::thermal_mode_height+layout::thermal_base_height+layout::thermal_status_height);
  check(layout::rgb_actions_y+layout::rgb_actions_height<layout::devices_y);
  check(layout::devices_y+34<direct.effect_label);
  check(layout::prefs_top(false)>=layout::battery_header_y+layout::battery_header_height);

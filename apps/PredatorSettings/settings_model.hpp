@@ -44,16 +44,22 @@ constexpr int anchored_edge(int start,int end,int extent,int gap=edge_margin) no
 }
 constexpr int system_extra(bool prefs,bool credits,bool calibration_confirm) noexcept {return preferences_extra_height(prefs)+credits_height+(credits?credits_body_height:0)+(calibration_confirm?calibration_confirm_height:0);}
 // All RGB coordinates below are absolute logical client coordinates. The same
-// model drives placement and window height; hidden rows never reserve space.
-struct RgbLayout {int effect_label,effect,speed_label,speed,brightness_label,brightness,direction_label,direction,divider,preview,picker,color,height;};
+// model drives placement and window height; the preview absorbs space from hidden rows.
+struct RgbLayout {int effect_label,effect,speed_label,speed,brightness_label,brightness,direction_label,direction,divider,preview,preview_height,picker,color,height;};
 inline constexpr int rgb_preview_height=116;
-inline constexpr int thermal_mode_height=40, thermal_base_height=446, thermal_options_height=108;
+inline constexpr int rgb_height=devices_y+42+20+28+8+20+28+18+rgb_preview_height+6+30+25+margin;
+inline constexpr int thermal_mode_height=40, thermal_base_height=446, thermal_options_height=108,thermal_status_height=27;
+inline constexpr int cooling_height=thermal_mode_height+thermal_base_height+thermal_status_height;
 constexpr int thermal_graph_top(bool expanded) noexcept{return 36+(expanded?thermal_options_height:0);}
 constexpr int thermal_graph_height(bool expanded) noexcept{return thermal_base_height-thermal_graph_top(expanded)-24;}
 constexpr RgbLayout rgb_layout(bool speed,bool direction,bool colors) noexcept {
  RgbLayout r{};r.effect_label=r.brightness_label=devices_y+42;r.effect=r.brightness=r.effect_label+20;int end=r.brightness+28;
  r.speed_label=r.direction_label=end+8;r.speed=r.direction=r.speed_label+20;if(speed||direction)end=r.speed+28;
- r.divider=end+10;r.preview=r.divider+8;r.picker=r.preview+rgb_preview_height+6;r.color=r.picker+30;r.height=(colors?r.color+25:end)+margin;return r;
+ r.divider=end+10;r.preview=r.divider+8;
+ // Reserve the largest layout (speed plus color), and give unused rows to the preview.
+ r.height=rgb_height;
+ r.picker=r.height-margin-25-30;r.color=r.picker+30;
+ r.preview_height=(colors?r.picker-6:r.height-margin)-r.preview;return r;
 }
 constexpr int system_height(bool expanded,int extra=0) noexcept {return panel_top+panel_height(expanded)+extra;}
 // A large System page must fit the work area; the unused content is scrollable.

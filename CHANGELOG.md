@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## v0.5.84
+
+- Brillo del botón de perfiles habilitado en los cuatro efectos existentes, sin modificar el protocolo HID.
+- Último apartado principal conservado en memoria del residente y recuperado al abrir la interfaz.
+- Historial circular de temperaturas compartido, en RAM, sin nuevas lecturas del EC; cuatro modos con iconos, altura constante y alternancia Curvas/Historial en Térmico.
+- Iluminación con altura constante y vista previa adaptable; emblema original PredatorNative para la tapa.
+- Limpieza de etiquetas, estado y redibujos redundantes; pruebas portátiles ampliadas.
+
 ## v0.5.83
 
 - Fusionados Refrigeración y Térmico en cinco secciones principales; cuatro modos, ajustes desplegables y gráfica adaptable.

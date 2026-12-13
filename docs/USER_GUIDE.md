@@ -1,5 +1,13 @@
 # Guía de uso
 
+## Nota de v0.5.84
+
+Refrigeración conserva su altura al cambiar de modo y al abrir los ajustes térmicos. Automático, Máximo y Personalizado muestran el historial de temperaturas y las RPM disponibles; en Térmico los iconos de curvas e historial permiten cambiar de representación sin detener el control. El historial dispone de 1, 5, 10 y 15 minutos, se alimenta solo de muestras existentes y desaparece al cerrar la interfaz. No se reconstruyen los periodos sin medición. Los controles de perfil térmico, Iniciar/Detener y las protecciones se mantienen.
+
+Iluminación conserva la altura al cambiar entre efectos o destinos; el selector de color lateral conserva su comportamiento. La vista previa es esquemática y no reproduce animaciones ni mide la intensidad real. El brillo del botón de perfiles queda habilitado para los cuatro efectos (validación física de niveles intermedios en Directo/Estático pendiente). El emblema de tapa utiliza el icono original de PredatorNative.
+
+Si el residente Hotkeys está disponible, la próxima apertura de la interfaz recupera el último apartado principal sin guardarlo en el INI. El reinicio del residente o de Windows restablece Perfiles como predeterminado.
+
 ## Nota de v0.5.83
 
 Cinco apartados principales: Perfiles, Refrigeración, Iluminación, Energía CPU y Sistema. Refrigeración contiene cuatro modos; Térmico abre el editor sin tomar control físico por sí solo. El engranaje despliega perfil, guardado, intervalo, cuantización, histéresis e Iniciar/Detener. Detén el controlador antes de editar curvas o parámetros; los switches AUTO por canal siguen disponibles durante el control. Los ajustes ocupan parte de la gráfica sin cambiar la altura normal del panel. Las tarjetas directas se ocultan en Térmico; la gráfica muestra temperaturas y consignas aceptadas, no RPM. Al cambiar desde Térmico activo a otro modo, se solicita la parada y se comprueba AUTO antes de la escritura. La vista previa RGB representa los colores configurados, no una lectura del LED ni una animación.

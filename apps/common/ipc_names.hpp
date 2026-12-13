@@ -7,6 +7,7 @@ inline constexpr wchar_t restore_gate[]=L"Local\\PredatorNative.Restore";
 inline constexpr wchar_t thermal_gate[]=L"Local\\PredatorNative.Thermal.Active";
 inline constexpr wchar_t thermal_stop[]=L"Local\\PredatorNative.Thermal.Stop";
 inline constexpr wchar_t thermal_clean[]=L"Local\\PredatorNative.Thermal.Clean";
+inline constexpr unsigned page_get_message=0x8000+208, page_set_message=0x8000+209;
 inline constexpr unsigned thermal_watch_message=0x8000+126;
 inline constexpr unsigned thermal_alert_message=0x8000+127;
 inline constexpr unsigned thermal_state_message=0x8000+125;
