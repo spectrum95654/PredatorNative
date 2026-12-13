@@ -1,3 +1,22 @@
+# Auditoría técnica — PredatorNative v0.5.85
+
+Base exacta: ZIP completo v0.5.84. Cuatro puntos incorporados en código. No se alteran protocolos de hardware ni mecanismos de seguridad térmica.
+
+## Implementación y auditoría posterior
+
+- Apertura: `WM_SHOWWINDOW` puede ocurrir antes de que `IsWindowVisible` sea cierto. Se difiere el trabajo dependiente de visibilidad a un mensaje Win32 propio, también solicitado al finalizar `ShowWindow`. Se agrupan solicitudes pendientes, no se crean temporizadores. Se conserva el temporizador de Refrigeración; primera lectura de estado antes de habilitar operaciones. Se elimina el salto prematuro cuando el apartado inicial es RGB y la segunda solicitud inicial de brillo. La recuperación desde Hotkeys sigue en RAM.
+- Reloj: sustituye los ComboBox del rango, incluido el que no tenía despacho de `WM_DRAWITEM` en Refrigeración. Ambos paneles comparten menú, icono, formato de rango y búfer. Menú nativo marcado (ocho intervalos, 5 min por defecto). El reloj directo ocupa la fila de la leyenda y recupera 30 px de gráfica; en Térmico permanece accesible con ambas vistas. El menú no cambia la altura ni el control de ventiladores.
+- Historial: 3602 entradas por sensor, marcas monotónicas de 32 bits relativas y valores de 16 bits; tres series, aproximadamente 63.5 KiB en total, sin asignaciones por muestra. Se busca el inicio visible por búsqueda binaria. En el dibujo se agrupan muestras de la misma columna, conservando primera, última, mínimo y máximo en orden temporal; no se conectan tramos separados por datos ausentes. Diez divisiones si las etiquetas caben, cinco en caso contrario. Los rangos largos muestran solo los datos realmente disponibles. No se aumenta el sondeo. Se conserva el tiempo real de cada lectura (en modos directos se alternan cinco canales, por lo que no hay una muestra por segundo de cada sensor).
+- Foco: `[Cooling] CloseOnBlur=0/1`, por defecto 0. Se actualiza al importar preferencias y se preserva al guardar otros ajustes. La normalización inicial del INI antiguo puede escribir la nueva clave una vez con respaldo; no se escribe por cada muestra o cambio de foco. Se agrupan WM_ACTIVATE y WM_ACTIVATEAPP y se comprueba nuevamente el foco antes de cerrar; se excluye el menú del reloj y los diálogos protegidos. El resto de apartados conserva cierre al perder el foco. No se deshabilitan cierre explícito (incluido Alt+F4, cierre por acción del residente) ni suspensión/seguridad. Se conserva el estilo topmost anterior.
+- X D: área 44x34, contorno visible 34x32, radio 8, trazo 1.5–1.6 px, colores aprobados normal/hover/presionado. TrackMouseEvent y subclass nativo; ningún timer nuevo. Sin modificación del ICO/trayicon.
+- Limpieza: retiradas `fill_ranges`, `select_range`, `read_range`, sincronizaciones repetidas de ComboBox y wrapper `settings_panel::cooling_interval_ms` (se usa el modelo directamente). Se evita reescribir ayudas cuando no cambian. Se revisaron referencias textuales de encabezados y usos del selector antiguo; no se encontró archivo completo cuya retirada estuviera justificada. No es una prueba exhaustiva de código muerto a nivel de binario/linker Windows.
+
+## Validación
+
+GNU C++ 14.2.0, CMake con `PREDATOR_PROTOCOL_TESTS_ONLY=ON`: 13/13 suites CTest aprobadas. Pruebas ampliadas: capacidad/rotación de historial, búsqueda temporal, rangos y política de foco por apartado, persistencia y recuperación de preferencia inválida. La UI Win32/GDI y el hardware requieren compilación MSVC x64 y pruebas físicas. Probar apertura directa desde cada apartado guardado, menú y clic externo con preferencia en ambos estados, cambio de rango y comportamiento de X. No se han medido CPU/RAM del proceso en Windows. Se conserva limitación de normalización de claves INI desconocidas de la versión base.
+
+---
+
 # Auditoría técnica — PredatorNative v0.5.84
 
 Base: ZIP completo v0.5.83. Se han incorporado cuatro puntos. No se han cambiado los comandos del EC ni la semántica de control térmico o perfiles de energía.

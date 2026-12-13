@@ -218,7 +218,6 @@ void refresh_battery(){if(!ui.panel||ui.closing||!ui.active||!ui.expanded)return
 HWND window() noexcept{return ui.panel;}
 bool battery_expanded() noexcept{return ui.expanded;}
 int sections_extra_height() noexcept{return extra_height();}
-unsigned cooling_interval_ms() noexcept{return settings::cooling_interval_ms();}
 bool busy() noexcept{return ui.busy();}
 HANDLE worker_handle() noexcept{return ui.busy()?ui.worker.native_handle():nullptr;}
 void finish(){if(ui.busy())finish_impl();}

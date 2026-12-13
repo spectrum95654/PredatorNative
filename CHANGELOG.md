@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## v0.5.85
+
+- Primera lectura de Refrigeración diferida hasta que la GUI sea visible, incluso al recuperar el último apartado desde Hotkeys. Consolidación de notificaciones de visibilidad y foco.
+- Menú de reloj nativo, compartido entre los cuatro modos; ocho rangos hasta una hora, hasta diez divisiones temporales, agrupación por píxel preservando extremos y discontinuidades.
+- Preferencia persistente de cierre al perder foco exclusivamente en Refrigeración, desactivada por defecto. La navegación sigue siendo no persistente.
+- Botón de cierre D mediante GDI con respuesta al cursor por eventos, sin temporizadores adicionales.
+- Retiradas funciones ComboBox del historial, wrapper de intervalo de monitor y actualización inicial RGB duplicada. 13/13 suites CTest portátiles aprobadas; compilación Windows pendiente.
+
 ## v0.5.84
 
 - Brillo del botón de perfiles habilitado en los cuatro efectos existentes, sin modificar el protocolo HID.

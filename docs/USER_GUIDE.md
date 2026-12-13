@@ -1,5 +1,11 @@
 # Guía de uso
 
+## Nota de v0.5.85
+
+En Refrigeración pulsa el reloj para elegir 30 s, 1, 2, 5, 10, 15, 30 o 60 minutos. La marca del menú indica el intervalo actual (5 min al abrir). El eje muestra segundos para intervalos cortos y minutos:segundos para los demás. El historial se borra al cerrar la GUI; no se inventan muestras ni se sigue leyendo solo para rellenarlo. En Térmico el reloj permanece disponible tanto en Curvas como en Historial; cambiar rango no altera el control físico.
+
+El menú incluye «Cerrar al perder el foco». Desmarcado (predeterminado), Refrigeración permanece abierto al hacer clic fuera. Marcado, recupera el cierre por pérdida de foco. Esta preferencia se guarda en `[Cooling]` de `settings.ini` y no afecta a Perfiles, Iluminación, Energía CPU o Sistema. El cierre explícito y las acciones de seguridad de Windows se conservan. El comportamiento previo de ventana superior no cambia.
+
 ## Nota de v0.5.84
 
 Refrigeración conserva su altura al cambiar de modo y al abrir los ajustes térmicos. Automático, Máximo y Personalizado muestran el historial de temperaturas y las RPM disponibles; en Térmico los iconos de curvas e historial permiten cambiar de representación sin detener el control. El historial dispone de 1, 5, 10 y 15 minutos, se alimenta solo de muestras existentes y desaparece al cerrar la interfaz. No se reconstruyen los periodos sin medición. Los controles de perfil térmico, Iniciar/Detener y las protecciones se mantienen.

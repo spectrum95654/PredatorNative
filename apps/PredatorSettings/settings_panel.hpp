@@ -8,7 +8,6 @@ inline constexpr UINT layout_changed_message=WM_APP+2;
 HWND window() noexcept;
 bool battery_expanded() noexcept;
 int sections_extra_height() noexcept;
-unsigned cooling_interval_ms() noexcept;
 HWND create(HWND parent,HFONT font,HFONT heading,HFONT help,int dpi);
 void show(bool active);
 void set_available(bool available);

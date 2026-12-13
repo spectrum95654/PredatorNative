@@ -20,6 +20,7 @@ inline constexpr bool valid(Request r) noexcept {
 }
 // Called only after the firmware has accepted an explicit manual edit.
 constexpr Preferences remember(Preferences p,Request r) noexcept {if(r.mode!=Mode::Manual||!valid(r))return p;if(r.mask&1)p.cpu=r.cpu;if(r.mask&2)p.gpu=r.gpu;p.mask=r.mask;return p;}
+inline constexpr bool dismiss_on_blur(bool cooling_selected,bool enabled) noexcept{return !cooling_selected||enabled;}
 inline constexpr bool monitor(bool selected,bool thermal_view,bool thermal_owned,bool minimized,bool closing) noexcept{return selected&&!thermal_view&&!thermal_owned&&!minimized&&!closing;}
 inline constexpr bool thermal_exit_confirmed(bool running,unsigned status) noexcept{return !running&&status==0;}
 }

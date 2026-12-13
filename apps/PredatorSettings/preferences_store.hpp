@@ -25,9 +25,10 @@ inline void save_lighting(const rgb::Preferences& lighting){Lock l;auto s=load_u
 inline void save_hotkeys(hotkeys_model::Preferences p){Lock l;auto s=load_unlocked();auto next=s;next.hotkeys=p;write_changed(s,next);}
 inline void save_thermal(const thermal_model::Settings& thermal){Lock l;auto s=load_unlocked();auto next=s;next.thermal=thermal;write_changed(s,next);}
 // Reset RGB/hotkeys only; preserve thermal slots (including archives) and never store window coordinates.
-inline void save_all(const Settings& s){Lock l;auto next=s;auto before=load_unlocked();next.thermal=before.thermal;next.cpu=before.cpu;next.cooling=before.cooling;write_changed(before,next);}
+inline void save_all(const Settings& s){Lock l;auto next=s;auto before=load_unlocked();next.thermal=before.thermal;next.cpu=before.cpu;next.cooling=before.cooling;next.cooling_close_on_blur=before.cooling_close_on_blur;write_changed(before,next);}
 
 inline void save_cooling(predator::cooling::Request r){Lock l;auto s=load_unlocked();auto next=predator::cooling::remember(s.cooling,r);if(next==s.cooling)return;s.cooling=next;write_unlocked(path(),s);}
+inline void save_cooling_close_on_blur(bool value){Lock l;auto s=load_unlocked();if(s.cooling_close_on_blur==value)return;s.cooling_close_on_blur=value;write_unlocked(path(),s);}
 inline void save_cpu(const cpu_presets::Settings& cpu){Lock l;auto s=load_unlocked();auto next=s;next.cpu=cpu;write_changed(s,next);}
 inline void export_settings(const std::filesystem::path& destination){Lock l;auto s=load_unlocked();write_unlocked(destination,s);}
 inline void import_settings(const std::filesystem::path& source){Lock l;auto s=read_settings(source);auto p=path();if(std::filesystem::exists(p))backup(p);write_unlocked(p,s);}

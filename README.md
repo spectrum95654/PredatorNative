@@ -1,6 +1,6 @@
 # PredatorNative
 
-**v0.5.84 · Windows x64 · C++17 / Win32**
+**v0.5.85 · Windows x64 · C++17 / Win32**
 
 Aplicación nativa de control de hardware Acer Predator, desarrollada por **Abel Elias Ledo Amachi**. Sustituye las funciones de control investigadas sin depender de PredatorSense original, sus servicios ni sus recursos gráficos. No es una herramienta de inventario del sistema.
 
@@ -27,6 +27,14 @@ Ejecutar el instalador AMD64 o el binario portable. El residente Hotkeys es el �
 Para compilar, utilizar Visual Studio 2022, Windows SDK y CMake 3.21+. Véase [Desarrollo](docs/DEVELOPMENT.md). Esta entrega es código fuente, no un binario Windows certificado.
 
 En v0.5.80 se elimina el requisito de CA y 50 % para RGB, temporizador, Overdrive, MUX, POST, límite de carga y configuración USB. Se conserva la protección de calibración. En Perfiles → Ciclo de perfiles se configura Eco automático (60 % por defecto; 0 = desactivado). No hay restauración automática de Equilibrado al superar el umbral. Una versión anterior puede rechazar la nueva clave INI; respaldar settings.ini antes de volver a v0.5.79.
+
+## v0.5.85
+
+- Se difiere la primera lectura al mostrar la ventana al recuperar Refrigeración; la navegación inicial pasa por la misma ruta que una selección normal. No se fuerza un modo de ventilación.
+- Reloj desplegable nativo compartido por los cuatro modos, con 30 s, 1/2/5/10/15/30/60 min y hasta diez divisiones del eje temporal. Historial RAM de hasta una hora; datos disponibles según la duración real de la sesión y las lecturas existentes.
+- `Cerrar al perder el foco` configurable solo en Refrigeración, desactivado por defecto; `[Cooling] CloseOnBlur=0/1`. Los demás apartados mantienen cierre por pérdida de foco. La X, los cierres explícitos y las acciones de seguridad del sistema se conservan.
+- Botón X estilo D, esquinas redondeadas, borde fino, estados normal/hover/presionado; dibujo GDI por eventos.
+- Auditoría y 13/13 suites portátiles; compilación MSVC y verificación en el equipo pendientes.
 
 ## v0.5.84
 
