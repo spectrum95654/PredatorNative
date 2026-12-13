@@ -30,7 +30,6 @@ inline constexpr Telemetry unpack(uint64_t v) noexcept{return {unsigned(v&255),u
 inline constexpr bool release_manual(unsigned previous,unsigned next) noexcept{return (previous&~next)!=0;}
 inline constexpr bool write_due(unsigned desired,unsigned accepted,bool curve_due) noexcept{return desired!=accepted&&(desired>accepted||curve_due);}
 
-constexpr bool cooling_allowed(bool thermal_active) noexcept{return !thermal_active;}
 inline bool valid_name(std::string_view s){return !s.empty()&&s.size()<=128&&std::none_of(s.begin(),s.end(),[](unsigned char c){return c<32||c==127||c=='|';});}
 inline bool valid_curve(const Curve& c){if(c.size()<2||c.size()>71||c.front().t!=30||c.back().t!=100)return false;for(size_t i=0;i<c.size();++i)if(c[i].v>100||(i&&(c[i].t<=c[i-1].t||c[i].v<c[i-1].v)))return false;return true;}
 inline bool valid(const Profile& p){return valid_channels(p.channels)&&valid_name(p.name)&&std::find(intervals.begin(),intervals.end(),p.seconds)!=intervals.end()&&std::find(quantizers.begin(),quantizers.end(),p.quant)!=quantizers.end()&&p.hysteresis>=1&&p.hysteresis<=5&&valid_curve(p.cpu)&&valid_curve(p.gpu);}

@@ -96,11 +96,12 @@ int main(){
  check(cooling::mode(0x41)==Mode::Auto);check(cooling::mode(0x82)==Mode::Maximum);check(cooling::mode(0xc3)==Mode::Manual);
  check(cooling::mode(0x43)==Mode::Manual);check(cooling::mode(0xc1)==Mode::Manual);check(cooling::recognized(0x43));check(cooling::recognized(0xc1));check(cooling::recognized(0x42));check(cooling::recognized(0x81));check(!cooling::recognized(0xff));
  check(cooling::valid({Mode::Manual,50,100}));check(cooling::valid({Mode::Manual,49,100}));check(cooling::valid({Mode::Manual,0,0}));check(!cooling::valid({Mode::Manual,50,101}));check(cooling::valid({Mode::Auto}));check(cooling::valid({Mode::Maximum}));check(cooling::valid({Mode::Manual,75,90,0}));check(!cooling::valid({Mode::Manual,75,90,2}));check(!cooling::valid({Mode::Auto,75,90,0}));
- for(unsigned m=0;m<4;++m)check(cooling::manual_mask(cooling::manual_behavior(m))==m);
+ check(cooling::manual_mask(0x41)==0);check(cooling::manual_mask(fan_manual_expected(ManualFan::Cpu))==1);check(cooling::manual_mask(fan_manual_expected(ManualFan::Gpu))==2);check(cooling::manual_mask(fan_manual_expected(ManualFan::Both))==3);
  check(cooling::valid({Mode::Manual,0,10,0,1,0x43}));check(!cooling::valid({Mode::Manual,0,10,1,1,0x43}));
  check(cooling::valid({Mode::Manual,10,0,1,2,0xc1}));check(!cooling::valid({Mode::Manual,10,0,1,2,0xc3}));
  check(cooling::valid({Mode::Manual,0,0,-1,2,0xc3}));check(cooling::valid({Mode::Auto,0,0,-1,0,0x43}));check(!cooling::valid({Mode::Manual,0,0,-1,0,0x43}));check(!cooling::valid({Mode::Manual,0,0,-1,4,0x43}));check(cooling::panel_height(true)>cooling::panel_height(false));
- check(cooling::monitor(true,false,false));check(!cooling::monitor(false,false,false));check(!cooling::monitor(true,true,false));check(!cooling::monitor(true,false,true));
+ for(unsigned mask=0;mask<32;++mask)check(cooling::monitor(mask&1,mask&2,mask&4,mask&8,mask&16)==(mask==1));
+ check(cooling::thermal_exit_confirmed(false,0));check(!cooling::thermal_exit_confirmed(true,0));check(!cooling::thermal_exit_confirmed(false,3));
  std::atomic<bool> sample{false};check(sensor_read_allowed());check(!sensor_read_allowed(&sample));sample.store(true);check(sensor_read_allowed(&sample));sample.store(false);check(!sensor_read_allowed(&sample));
  check(cooling_interval_ms()==1000);
  Sensors cached{};auto channel=SensorChannel::CpuTemperature;
@@ -125,24 +126,25 @@ int main(){
  check(direct.height==direct.color+25+layout::margin);
  check(dynamic.height==dynamic.speed+28+layout::margin);
  check(breathing.height-direct.height==56);
+ check(layout::thermal_graph_top(false)+layout::thermal_graph_height(false)==layout::thermal_graph_top(true)+layout::thermal_graph_height(true));check(layout::thermal_graph_height(false)-layout::thermal_graph_height(true)==layout::thermal_options_height);check(layout::thermal_graph_height(true)>200);
  check(wave.height==wave.direction+28+layout::margin);
  check(direct.brightness==direct.effect&&breathing.brightness==direct.brightness);check(wave.direction==wave.speed&&direct.effect_label==direct.brightness_label);check(layout::content==586&&layout::half==289);
  check(layout::rgb_actions_y+layout::rgb_actions_height<layout::devices_y);
  check(layout::devices_y+34<direct.effect_label);
- check(layout::prefs_top(false,false)>=layout::battery_header_y+layout::battery_header_height);
+ check(layout::prefs_top(false)>=layout::battery_header_y+layout::battery_header_height);
  check(layout::battery_header_y==layout::windows_lock_y+37);
- for(bool battery:{false,true})for(bool cpu:{false,true})for(bool prefs:{false,true}){
-  check(layout::prefs_top(battery,false)>=layout::battery_header_y+layout::battery_header_height);
-  check(layout::system_panel_height(battery,cpu,prefs)==layout::panel_height(battery)+layout::cpu_extra_height(cpu,prefs));
+ for(bool battery:{false,true})for(bool prefs:{false,true}){
+  check(layout::prefs_top(battery)>=layout::battery_header_y+layout::battery_header_height);
+  check(layout::system_panel_height(battery,prefs)==layout::panel_height(battery)+layout::preferences_extra_height(prefs));
  }
- check(layout::system_panel_height(false,false,false)==263);
- check(layout::system_panel_height(false,false,true)-layout::system_panel_height(false,false,false)==69);
- check(direct.divider>direct.brightness+28&&direct.color>direct.picker+32);
+ check(layout::system_panel_height(false,false)==263);
+ check(layout::system_panel_height(false,true)-layout::system_panel_height(false,false)==69);
+ check(direct.divider>direct.brightness+28&&direct.color>direct.picker+26);
  check(wave.direction>wave.brightness+28);
  check(layout::navigation_top+layout::navigation_height<layout::panel_top);
- check(layout::system_extra(false,false,false,false)==layout::cpu_extra_height(false,false)+40);
- check(layout::system_extra(false,false,true,false)-layout::system_extra(false,false,false,false)==layout::credits_body_height);
- check(layout::system_extra(false,false,false,true)-layout::system_extra(false,false,false,false)==76);
+ check(layout::system_extra(false,false,false)==layout::preferences_extra_height(false)+40);
+ check(layout::system_extra(false,true,false)-layout::system_extra(false,false,false)==layout::credits_body_height);
+ check(layout::system_extra(false,false,true)-layout::system_extra(false,false,false)==76);
  check(layout::system_height(false)==370);
  check(layout::system_height(true)==594);
  check(layout::viewport_height(805,600)==600);

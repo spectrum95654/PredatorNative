@@ -1,6 +1,6 @@
 # PredatorNative
 
-**v0.5.82 · Windows x64 · C++17 / Win32**
+**v0.5.83 · Windows x64 · C++17 / Win32**
 
 Aplicación nativa de control de hardware Acer Predator, desarrollada por **Abel Elias Ledo Amachi**. Sustituye las funciones de control investigadas sin depender de PredatorSense original, sus servicios ni sus recursos gráficos. No es una herramienta de inventario del sistema.
 
@@ -9,9 +9,8 @@ Aplicación nativa de control de hardware Acer Predator, desarrollada por **Abel
 | Módulo | Alcance |
 |---|---|
 | Perfiles | Cinco perfiles con Cargador CA; Eco y Equilibrado con Batería o USB-C PD; Eco automático configurable. |
-| Refrigeración | Temperaturas de CPU, GPU y sistema, RPM y control de ventiladores según firmware. |
-| Térmico | Cuatro perfiles, curvas CPU/GPU, intervalo de curva de 1 s–10 min, cuantización e histéresis. Sin umbrales de 65/75 °C; subidas evaluadas cada segundo, descensos según intervalo; recuperación AUTO limitada ante pérdida de control. |
-| Iluminación | Teclado de cuatro zonas, botón y tapa; efectos y brillo. |
+| Refrigeración | Automático, Máximo, Personalizado y Térmico; temperaturas, RPM en los modos directos; Cuatro perfiles, curvas CPU/GPU, intervalo de curva de 1 s–10 min, cuantización e histéresis. Sin umbrales de 65/75 °C; subidas evaluadas cada segundo, descensos según intervalo; recuperación AUTO limitada ante pérdida de control. |
+| Iluminación | Teclado de cuatro zonas, botón y tapa; efectos y brillo; vista esquemática GDI. |
 | Sistema | MUX, batería, carga USB, Overdrive, bloqueo de la tecla Windows, POST, temporizador, importación, exportación y restauración de preferencias. |
 | Energía CPU | Nueve perfiles, 26 ajustes CA/batería, dos personalizados; aplicación explícita por API Windows. |
 | Hotkeys | Eventos físicos, apertura de GUI e indicadores OSD sin texto. |
@@ -28,6 +27,10 @@ Ejecutar el instalador AMD64 o el binario portable. El residente Hotkeys es el �
 Para compilar, utilizar Visual Studio 2022, Windows SDK y CMake 3.21+. Véase [Desarrollo](docs/DEVELOPMENT.md). Esta entrega es código fuente, no un binario Windows certificado.
 
 En v0.5.80 se elimina el requisito de CA y 50 % para RGB, temporizador, Overdrive, MUX, POST, límite de carga y configuración USB. Se conserva la protección de calibración. En Perfiles → Ciclo de perfiles se configura Eco automático (60 % por defecto; 0 = desactivado). No hay restauración automática de Equilibrado al superar el umbral. Una versión anterior puede rechazar la nueva clave INI; respaldar settings.ini antes de volver a v0.5.79.
+
+## v0.5.83
+
+Refrigeración integra el editor térmico como cuarto modo; el engranaje muestra ajustes y los controles Iniciar/Detener sin ampliar la ventana. El gráfico reúne temperaturas y consignas aceptadas. La vista de iluminación B+A utiliza iconos propios y una representación de las zonas de color sin animación. Limpieza de código sin uso y pruebas portátiles actualizadas. La compilación Windows y la validación física siguen pendientes.
 
 ## v0.5.82
 

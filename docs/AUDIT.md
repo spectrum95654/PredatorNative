@@ -1,3 +1,24 @@
+# Auditoría técnica — PredatorNative v0.5.83
+
+## Alcance y resultados
+
+Base: ZIP fuente v0.5.82. Fusión del panel de refrigeración y térmico, no del protocolo ni del trabajador bajo demanda. Se mantienen protecciones, curva estrictamente ordenada, temperaturas, cuantización, histéresis, persistencia y exclusión del hardware. El cuarto modo abre el editor; Iniciar/Detener son acciones explícitas dentro de los ajustes, como medida de continuidad con el comportamiento anterior. La gráfica se adapta al espacio, mantiene los ejes y muestra las consignas aceptadas. El paso de térmico activo a otro modo espera la parada y verifica AUTO una vez; si no se confirma no aplica ese cambio. La vista RGB representa los colores configurados y no requiere lecturas nuevas.
+
+## Limpieza
+
+- Retirado `include/predator/osd_events.hpp`: encabezado agrupador sin consumidores en código, pruebas o CMake.
+- Eliminado el parser, estructura y serialización de posición de ventana que se descartaba al cargar/guardar; se reconoce e ignora la sección antigua `[Window]` sin cambiar el esquema 2.
+- Eliminados los parámetros de layout de CPU obsoletos en Sistema y funciones de prueba duplicadas de modos/propiedad térmica, sustituidas por los modelos usados en producción.
+- Eliminada la rama de estado térmico 5 del panel, sin emisión en el trabajador actual; se preservan los avisos reales y la recuperación AUTO.
+- Reducidas actualizaciones repetidas de navegación, controles de brillo, sincronización de teclado RGB y visibilidad de Refrigeración. Conservadas las esperas bloqueantes, los monitores necesarios y el ciclo de seguridad térmica.
+- Se conserva `app.svg` como diseño editable y `app.ico` sin cambios; no se eliminan módulos de hardware por falta de referencias estáticas suficientes.
+
+## Verificación y límites
+
+CMake con `PREDATOR_PROTOCOL_TESTS_ONLY=ON`, GNU C++ 14.2.0, Release: 13/13 pruebas CTest aprobadas. Se comprobaron la geometría adaptable y las guardas del monitor y salida térmica, además de la normalización de coordenadas antiguas. Las pruebas portátiles no compilan ni ejecutan los controles Win32, ni validan WMI/HID físico. Pendientes: MSVC x64, apariencia DPI, transición real desde Térmico, curvas, RGB, medición CPU/RAM. No se han añadido temporizadores, residentes ni consultas periódicas; existe una única verificación de AUTO al salir de control térmico activo. Se mantiene la limitación previa del INI: normaliza claves desconocidas con respaldo.
+
+---
+
 # Auditoría técnica — PredatorNative v0.5.82
 
 Base comprobada: PredatorNative_v0.5.81_source.zip. Autor: Abel Elias Ledo Amachi.

@@ -94,8 +94,22 @@ inline void module_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg,
  else if(index==1){c.curve(17,16,{{9,14},{9,4},{16,3},{23,2},{30,9},{24,15}});c.line(24,15,22,17);c.curve(25,19,{{31,14},{39,19},{36,26},{34,33},{24,35},{22,27}});c.line(22,27,22,23);c.curve(17,25,{{19,33},{10,38},{5,31},{1,25},{4,16},{12,18}});c.line(12,18,16,20);c.circle(20,20,4);}
  else if(index==2){for(int i=0;i<3;++i){int y=9+11*i,x=i==0?14:i==1?27:18;c.line(4,y,x-4,y);c.line(x+4,y,36,y);c.circle(x,y,4);}}
  else if(index==3){c.curve(5,29,{{-1,16},{7,5},{20,5},{33,5},{41,16},{35,29},{35,32},{32,32},{32,32}});c.line(32,32,8,32);c.curve(8,32,{{5,32},{5,31},{5,29}});c.line(20,8,20,11);c.line(9,14,12,17);c.line(31,14,28,17);c.line(20,26,28,15);c.filled_circle(20,26,3);}
- else if(index==5){c.rounded(9,9,31,31,8);for(int p:{14,20,26}){c.line(p,4,p,9);c.line(p,31,p,36);c.line(4,p,9,p);c.line(31,p,36,p);}c.solid({{22,13},{15,21},{21,21},{18,27},{26,18},{20,18}});}
- else{c.line(15,23,15,9);c.curve(15,9,{{15,2},{25,2},{25,9}});c.line(25,9,25,23);c.curve(25,23,{{34,29},{27,39},{20,39},{10,39},{7,29},{15,23}});c.line(20,13,20,28);c.line(27,11,31,11);c.line(27,17,30,17);c.filled_circle(20,29,3);}
+ else if(index==4){c.rounded(9,9,31,31,8);for(int p:{14,20,26}){c.line(p,4,p,9);c.line(p,31,p,36);c.line(4,p,9,p);c.line(31,p,36,p);}c.solid({{22,13},{15,21},{21,21},{18,27},{26,18},{20,18}});}
+
+}
+// RGB destination icons share the same vector renderer as navigation.
+inline void rgb_device_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg,COLORREF paper=bg){
+ IconCanvas c(dc,cx,cy,size,ink,paper,32,2);
+ if(index==0){c.rounded(2,6,30,26,5);for(int y:{11,16})for(int x:{6,11,16,21,26})c.line(x,y,x+1,y);c.line(8,21,24,21);}
+ else if(index==1){c.rounded(5,5,27,27,7);c.curve(10,20,{{4,12},{11,8},{16,8},{21,8},{28,12},{22,20}});c.line(16,17,21,11);c.filled_circle(16,17,1);}
+ else{c.rounded(5,3,27,24,3);c.path({{5,24},{1,29},{31,29},{27,24}});c.path({{11,8},{16,12},{21,8},{19,16},{16,19},{13,16},{11,8}});}
+}
+inline void rgb_label_icon(HDC dc,int cx,int cy,int size,unsigned kind,COLORREF ink=fg){
+ if(kind==3){module_icon(dc,cx,cy,size,0,ink);return;}
+ IconCanvas c(dc,cx,cy,size,ink,bg,24,2);
+ if(kind==2){c.path({{10,2},{12,9},{19,11},{12,13},{10,20},{8,13},{1,11},{8,9},{10,2}});c.line(19,2,19,6);c.line(17,4,21,4);c.line(20,17,20,23);c.line(17,20,23,20);}
+ else if(kind==4){c.path({{3,18},{12,6},{21,18}});c.line(12,6,12,22);}
+ else{c.path({{2,12},{8,6},{8,18},{2,12}});c.path({{22,12},{16,6},{16,18},{22,12}});}
 }
 inline void power_icon(HDC dc,int cx,int cy,int size,int index,COLORREF paper){IconCanvas c(dc,cx,cy,size,fg,paper,40,2);if(index<2){c.rounded(8,8,32,32,6);for(int p:{13,20,27}){c.line(p,3,p,8);c.line(p,32,p,37);c.line(3,p,8,p);c.line(32,p,37,p);}if(index==0)c.path({{12,22},{16,22},{19,15},{23,25},{26,18},{29,18}});else c.solid({{22,12},{14,22},{20,22},{17,29},{27,18},{21,18}});}else{c.rounded(3,9,37,32,6);for(int x:{13,27}){c.circle(x,20,7);c.filled_circle(x,20,2);c.line(x,16,x+2,14);c.line(x+4,20,x+6,22);c.line(x,24,x-2,26);c.line(x-4,20,x-6,18);}c.path({{8,32},{8,36},{22,36},{22,32}});c.line(3,5,3,36);}}
 inline void text_font(HDC dc,HFONT font,const wchar_t* value,RECT r,UINT flags,COLORREF color=fg){int s=SaveDC(dc);SelectObject(dc,font);SetBkMode(dc,TRANSPARENT);SetTextColor(dc,color);DrawTextW(dc,value,-1,&r,flags|DT_NOPREFIX);RestoreDC(dc,s);}
@@ -133,9 +147,9 @@ inline LRESULT CALLBACK paint(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR kind,DWOR
  if(m==WM_PAINT){PAINTSTRUCT ps{};auto dc=BeginPaint(h,&ps);RECT r{};GetClientRect(h,&r);fill(dc,r,bg);const bool enabled=IsWindowEnabled(h)!=FALSE;const auto ink=enabled?(kind==Text&&data==1?muted:fg):disabled;const int p=scale(h,1);wchar_t s[256]{};GetWindowTextW(h,s,256);
   if(kind==Combo){rounded(dc,r,scale(h,22),field,GetFocus()==h?outline:line);int idx=static_cast<int>(SendMessageW(h,CB_GETCURSEL,0,0));if(idx>=0&&SendMessageW(h,CB_GETLBTEXTLEN,idx,0)<256)SendMessageW(h,CB_GETLBTEXT,idx,reinterpret_cast<LPARAM>(s));RECT tr=r;tr.left+=scale(h,10);tr.right-=scale(h,24);label(dc,h,s,tr,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS,ink);int x=r.right-scale(h,14),y=(r.top+r.bottom)/2;auto old=SelectObject(dc,GetStockObject(DC_PEN));SetDCPenColor(dc,ink);MoveToEx(dc,x-scale(h,4),y-scale(h,2),nullptr);LineTo(dc,x,y+scale(h,2));LineTo(dc,x+scale(h,5),y-scale(h,3));SelectObject(dc,old);}
   else if(kind==Slider){RECT thumb{},channel{};SendMessageW(h,TBM_GETTHUMBRECT,0,reinterpret_cast<LPARAM>(&thumb));SendMessageW(h,TBM_GETCHANNELRECT,0,reinterpret_cast<LPARAM>(&channel));int x=(thumb.left+thumb.right)/2,y=(thumb.top+thumb.bottom)/2;int left=channel.left,right=channel.right;RECT bar{left,y-scale(h,2),right,y+scale(h,2)};rounded(dc,bar,scale(h,4),line,line);bar.right=(std::max)(left,(std::min)(right,x));if(bar.right>bar.left)rounded(dc,bar,scale(h,4),enabled?RGB(225,225,225):RGB(245,245,245),enabled?RGB(225,225,225):RGB(245,245,245));int rad=scale(h,8);dot(dc,{x-rad,y-rad,x+rad,y+rad},white,GetFocus()==h?outline:line);}
-  else if(kind==Tabs){int cur=TabCtrl_GetCurSel(h);for(int i=0;i<TabCtrl_GetItemCount(h);++i){RECT t{};if(!TabCtrl_GetItemRect(h,i,&t))continue;InflateRect(&t,-p,-p);TCITEMW item{};item.mask=TCIF_TEXT;item.pszText=s;item.cchTextMax=256;TabCtrl_GetItem(h,i,&item);rounded(dc,t,scale(h,9),tab,i==cur?outline:line);label(dc,h,s,t,DT_CENTER|DT_VCENTER|DT_SINGLELINE,ink);}}
+  else if(kind==Tabs){int cur=TabCtrl_GetCurSel(h);for(int i=0;i<TabCtrl_GetItemCount(h);++i){RECT t{};if(!TabCtrl_GetItemRect(h,i,&t))continue;InflateRect(&t,-p,-p);TCITEMW item{};item.mask=TCIF_TEXT;item.pszText=s;item.cchTextMax=256;TabCtrl_GetItem(h,i,&item);const auto paper=i==cur&&data==2?RGB(231,242,251):tab;rounded(dc,t,scale(h,9),paper,i==cur?outline:line);if(data==2){int saved=SaveDC(dc);if(auto f=SendMessageW(h,WM_GETFONT,0,0))SelectObject(dc,reinterpret_cast<HFONT>(f));SIZE e{};GetTextExtentPoint32W(dc,s,lstrlenW(s),&e);RestoreDC(dc,saved);int icon=scale(h,26),gap=scale(h,5);int left=t.left+(std::max)(scale(h,3),(static_cast<int>(t.right-t.left-e.cx)-icon-gap)/2);rgb_device_icon(dc,left+icon/2,(t.top+t.bottom)/2,icon,i,enabled?(i==cur?blue:fg):disabled,paper);t.left=left+icon+gap;label(dc,h,s,t,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS,ink);}else label(dc,h,s,t,DT_CENTER|DT_VCENTER|DT_SINGLELINE,ink);}}
   else if(kind==Divider){fill(dc,r,line);}
-  else if(kind==Text){const auto style=GetWindowLongPtrW(h,GWL_STYLE);const auto type=style&SS_TYPEMASK;const UINT align=type==SS_RIGHT?DT_RIGHT:type==SS_CENTER?DT_CENTER:DT_LEFT;label(dc,h,s,r,align|((style&SS_NOPREFIX)?DT_WORDBREAK|DT_NOPREFIX:DT_SINGLELINE)|((style&SS_ENDELLIPSIS)?DT_END_ELLIPSIS:0),ink);}
+  else if(kind==Text){const auto style=GetWindowLongPtrW(h,GWL_STYLE);const auto type=style&SS_TYPEMASK;const UINT align=type==SS_RIGHT?DT_RIGHT:type==SS_CENTER?DT_CENTER:DT_LEFT;if(data>=2){int n=scale(h,16);rgb_label_icon(dc,r.left+n/2,(r.top+r.bottom)/2,n,static_cast<unsigned>(data),ink);r.left+=n+scale(h,5);}label(dc,h,s,r,align|((style&SS_NOPREFIX)?DT_WORDBREAK|DT_NOPREFIX:DT_SINGLELINE)|((style&SS_ENDELLIPSIS)?DT_END_ELLIPSIS:0),ink);}
   EndPaint(h,&ps);return 0;
  }
  auto result=DefSubclassProc(h,m,w,l);

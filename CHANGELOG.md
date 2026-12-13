@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## v0.5.83
+
+- Fusionados Refrigeración y Térmico en cinco secciones principales; cuatro modos, ajustes desplegables y gráfica adaptable.
+- Transición desde control térmico activo con parada y verificación de AUTO antes de aplicar otro modo.
+- Iluminación B+A: iconos propios, representación esquemática y selección de zona.
+- Eliminadas rutas sin uso: antiguo formato de posición de ventana, auxiliares de modelos y encabezado `include/predator/osd_events.hpp`; reducidas actualizaciones repetidas.
+- 13/13 pruebas portátiles aprobadas; compilación MSVC y pruebas físicas pendientes.
+
 ## v0.5.82
 
 - Se aplican los 13 puntos de interfaz aprobados: cliente 618 px, área útil 586 px, perfiles y refrigeración a ancho completo, gráfica térmica ampliada, controles RGB en paralelo y ciclo de perfiles fijo.

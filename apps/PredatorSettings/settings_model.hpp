@@ -32,24 +32,28 @@ inline constexpr int calibration_note_y=telemetry_top+7*telemetry_step+4;
 inline constexpr int calibration_buttons_y=calibration_note_y+24;
 inline constexpr int expanded_panel_height=calibration_buttons_y+28+margin;
 constexpr int panel_height(bool expanded) noexcept {return expanded?expanded_panel_height:collapsed_panel_height;}
-inline constexpr int section_gap=10,prefs_header_height=30,prefs_button_height=30;
-constexpr int prefs_top(bool expanded,bool /*unused*/) noexcept {return panel_height(expanded)-margin+section_gap;}
+inline constexpr int section_gap=10,prefs_header_height=30;
+constexpr int prefs_top(bool expanded) noexcept {return panel_height(expanded)-margin+section_gap;}
 constexpr int prefs_body_end(bool open) noexcept {return open?99:prefs_header_height;}
-constexpr int system_panel_height(bool expanded,bool /*unused*/,bool prefs=false) noexcept {return prefs_top(expanded,false)+prefs_body_end(prefs)+margin;}
-constexpr int cpu_extra_height(bool /*unused*/,bool prefs=false) noexcept {return system_panel_height(false,false,prefs)-panel_height(false);}
+constexpr int system_panel_height(bool expanded,bool prefs=false) noexcept {return prefs_top(expanded)+prefs_body_end(prefs)+margin;}
+constexpr int preferences_extra_height(bool prefs=false) noexcept {return system_panel_height(false,prefs)-panel_height(false);}
 inline constexpr int credits_height=section_gap+30,credits_body_height=68,calibration_confirm_height=76;
 inline constexpr int edge_margin=12;
 constexpr int anchored_edge(int start,int end,int extent,int gap=edge_margin) noexcept {
  return extent+2*gap<=end-start?end-extent-gap:(extent<=end-start?end-extent:start);
 }
-constexpr int system_extra(bool cpu,bool reset,bool credits,bool calibration_confirm) noexcept {return cpu_extra_height(cpu,reset)+credits_height+(credits?credits_body_height:0)+(calibration_confirm?calibration_confirm_height:0);}
+constexpr int system_extra(bool prefs,bool credits,bool calibration_confirm) noexcept {return preferences_extra_height(prefs)+credits_height+(credits?credits_body_height:0)+(calibration_confirm?calibration_confirm_height:0);}
 // All RGB coordinates below are absolute logical client coordinates. The same
 // model drives placement and window height; hidden rows never reserve space.
-struct RgbLayout {int effect_label,effect,speed_label,speed,brightness_label,brightness,direction_label,direction,divider,color_label,picker,color,height;};
+struct RgbLayout {int effect_label,effect,speed_label,speed,brightness_label,brightness,direction_label,direction,divider,preview,picker,color,height;};
+inline constexpr int rgb_preview_height=116;
+inline constexpr int thermal_mode_height=40, thermal_base_height=446, thermal_options_height=108;
+constexpr int thermal_graph_top(bool expanded) noexcept{return 36+(expanded?thermal_options_height:0);}
+constexpr int thermal_graph_height(bool expanded) noexcept{return thermal_base_height-thermal_graph_top(expanded)-24;}
 constexpr RgbLayout rgb_layout(bool speed,bool direction,bool colors) noexcept {
  RgbLayout r{};r.effect_label=r.brightness_label=devices_y+42;r.effect=r.brightness=r.effect_label+20;int end=r.brightness+28;
  r.speed_label=r.direction_label=end+8;r.speed=r.direction=r.speed_label+20;if(speed||direction)end=r.speed+28;
- r.divider=end+10;r.color_label=r.divider+8;r.picker=r.color_label+20;r.color=r.picker+36;r.height=(colors?r.color+25:end)+margin;return r;
+ r.divider=end+10;r.preview=r.divider+8;r.picker=r.preview+rgb_preview_height+6;r.color=r.picker+30;r.height=(colors?r.color+25:end)+margin;return r;
 }
 constexpr int system_height(bool expanded,int extra=0) noexcept {return panel_top+panel_height(expanded)+extra;}
 // A large System page must fit the work area; the unused content is scrollable.

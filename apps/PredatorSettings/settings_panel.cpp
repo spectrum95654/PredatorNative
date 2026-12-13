@@ -137,8 +137,8 @@ void draw_switch(const DRAWITEMSTRUCT& d){
 void start(int index,int requested=0){if(ui.busy()||ui.closing||!ui.available||(index>=0&&!ui.active)||((index==BATTERY_READ||index==CAL_WRITE)&&(!ui.active||!ui.expanded)))return;if(index>=0){if(index>=static_cast<int>(settings::count))return;const auto& s=ui.shown.state[static_cast<unsigned>(index)];if(!settings::can_apply(static_cast<Field>(index),s.value,requested,false,s.writable))return;}ui.task=index;try{ui.worker=std::thread(run_work,index,requested,ui.shown);}catch(...){ui.task=-1;throw;}if(index>=0)populate(index);enable_controls();SendMessageW(GetParent(ui.panel),work_started_message,0,0);}
 void finish_impl(){ui.worker.join();const int index=ui.task;ui.task=-1;
  ui.shown=std::move(ui.result);if(index==INITIAL_READ&&!ui.shown.initial_complete)ui.initial_started=false;if(!ui.closing){populate(index==static_cast<int>(Field::WindowsLock)?DISPLAY_READ:index);if(ui.shown.write_failed)ui_status::show(ui.panel,L"No se pudo confirmar el ajuste solicitado.");if(index==CAL_WRITE&&ui.shown.cal_failed)ui_status::show(ui.panel,L"No se pudo confirmar la operación de calibración.");}if(!ui.closing)enable_controls();}
-int extra_height(){return settings::layout::system_extra(false,ui.prefs_open,ui.credits_open,ui.expanded&&ui.cal_confirm);}
-void layout_sections(HWND h){const int pref=settings::layout::prefs_top(ui.expanded,false)+(ui.expanded&&ui.cal_confirm?settings::layout::calibration_confirm_height:0);
+int extra_height(){return settings::layout::system_extra(ui.prefs_open,ui.credits_open,ui.expanded&&ui.cal_confirm);}
+void layout_sections(HWND h){const int pref=settings::layout::prefs_top(ui.expanded)+(ui.expanded&&ui.cal_confirm?settings::layout::calibration_confirm_height:0);
  auto place=[&](HWND c,int x,int y){SetWindowPos(c,nullptr,px(x),px(y),0,0,SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE);};
  place(ui.prefs_header,16,pref);SetWindowTextW(ui.prefs_header,ui.prefs_open?L"Preferencias ▴":L"Preferencias ▾");
  for(unsigned i=0;i<3;++i){place(ui.prefs_buttons[i],i==1?315:16,pref+(i==2?69:34));ShowWindow(ui.prefs_buttons[i],ui.prefs_open?SW_SHOW:SW_HIDE);}
