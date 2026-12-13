@@ -20,7 +20,7 @@ struct BatteryRefresh {
 };
 // Logical client geometry at 96 DPI. Combo dropdown lists are not part of the closed page height.
 namespace layout {
-inline constexpr int width=618, header_extra=16, panel_top=131+header_extra, margin=14, rgb_actions_y=130+header_extra,rgb_actions_height=30,rgb_actions_extra=40, devices_y=169+header_extra;
+inline constexpr int width=618, inset=16, content=width-2*inset, half=(content-8)/2, header_extra=16, panel_top=131+header_extra, margin=14, rgb_actions_y=130+header_extra,rgb_actions_height=30, devices_y=169+header_extra;
 inline constexpr int navigation_top=73,navigation_height=66;
 inline constexpr int mux_y=4, usb_y=4, combo_offset=21, combo_closed_height=32;
 inline constexpr int battery_limit_y=72,overdrive_y=72,timer_y=107,post_y=107,
@@ -45,20 +45,11 @@ constexpr int anchored_edge(int start,int end,int extent,int gap=edge_margin) no
 constexpr int system_extra(bool cpu,bool reset,bool credits,bool calibration_confirm) noexcept {return cpu_extra_height(cpu,reset)+credits_height+(credits?credits_body_height:0)+(calibration_confirm?calibration_confirm_height:0);}
 // All RGB coordinates below are absolute logical client coordinates. The same
 // model drives placement and window height; hidden rows never reserve space.
-struct RgbLayout {
- int effect_label=169+rgb_actions_extra+header_extra,effect=189+rgb_actions_extra+header_extra,speed_label=221+rgb_actions_extra+header_extra,speed=241+rgb_actions_extra+header_extra;
- int brightness_label,brightness,direction_label,direction,divider,color_label,picker,color,height;
-};
+struct RgbLayout {int effect_label,effect,speed_label,speed,brightness_label,brightness,direction_label,direction,divider,color_label,picker,color,height;};
 constexpr RgbLayout rgb_layout(bool speed,bool direction,bool colors) noexcept {
- RgbLayout r{};
- r.speed_label=229+rgb_actions_extra+header_extra;r.speed=249+rgb_actions_extra+header_extra;
- r.brightness_label=(speed?285:229)+rgb_actions_extra+header_extra;r.brightness=r.brightness_label+20;
- int end=r.brightness+28;
- r.direction_label=end+8;r.direction=r.direction_label+20;
- if(direction)end=r.direction+28;
- r.divider=end+12;r.color_label=r.divider+10;r.picker=r.color_label+24;r.color=r.picker+40;
- r.height=(colors?r.color+25:end)+margin;
- return r;
+ RgbLayout r{};r.effect_label=r.brightness_label=devices_y+42;r.effect=r.brightness=r.effect_label+20;int end=r.brightness+28;
+ r.speed_label=r.direction_label=end+8;r.speed=r.direction=r.speed_label+20;if(speed||direction)end=r.speed+28;
+ r.divider=end+10;r.color_label=r.divider+8;r.picker=r.color_label+20;r.color=r.picker+36;r.height=(colors?r.color+25:end)+margin;return r;
 }
 constexpr int system_height(bool expanded,int extra=0) noexcept {return panel_top+panel_height(expanded)+extra;}
 // A large System page must fit the work area; the unused content is scrollable.

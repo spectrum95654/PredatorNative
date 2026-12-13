@@ -1,6 +1,6 @@
 # PredatorNative
 
-**v0.5.81 · Windows x64 · C++17 / Win32**
+**v0.5.82 · Windows x64 · C++17 / Win32**
 
 Aplicación nativa de control de hardware Acer Predator, desarrollada por **Abel Elias Ledo Amachi**. Sustituye las funciones de control investigadas sin depender de PredatorSense original, sus servicios ni sus recursos gráficos. No es una herramienta de inventario del sistema.
 
@@ -28,6 +28,10 @@ Ejecutar el instalador AMD64 o el binario portable. El residente Hotkeys es el �
 Para compilar, utilizar Visual Studio 2022, Windows SDK y CMake 3.21+. Véase [Desarrollo](docs/DEVELOPMENT.md). Esta entrega es código fuente, no un binario Windows certificado.
 
 En v0.5.80 se elimina el requisito de CA y 50 % para RGB, temporizador, Overdrive, MUX, POST, límite de carga y configuración USB. Se conserva la protección de calibración. En Perfiles → Ciclo de perfiles se configura Eco automático (60 % por defecto; 0 = desactivado). No hay restauración automática de Equilibrado al superar el umbral. Una versión anterior puede rechazar la nueva clave INI; respaldar settings.ini antes de volver a v0.5.79.
+
+## v0.5.82
+
+Interfaz compacta de seis apartados con navegación de 40 px, perfiles de 34 px y OSD compartido. Fuente general 13 px, ayudas 11 px y valores destacados 22/20 px. Refrigeración personalizada se guarda en `[Cooling]` del INI global y se recupera únicamente al seleccionar Personalizado. AUTO/MAX conservan el ajuste manual. No se agregan residentes ni consultas al EC. Consulte `docs/AUDIT.md` para alcance y validaciones pendientes.
 
 ## v0.5.81
 

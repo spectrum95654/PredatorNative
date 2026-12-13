@@ -1,3 +1,46 @@
+# Auditoría técnica — PredatorNative v0.5.82
+
+Base comprobada: PredatorNative_v0.5.81_source.zip. Autor: Abel Elias Ledo Amachi.
+
+## Implementación de los 13 puntos
+
+| Punto | Cambio en código |
+|---:|---|
+| 1 | Cliente de 618 y contenido de 586 px; modelo compartido; Perfiles y Refrigeración ampliados, Térmico y RGB ajustados; Sistema y Energía CPU ya eran de ancho completo. |
+| 2 | `[Cooling]` en esquema 2: CpuSpeed, GpuSpeed, ManualMask; guardado tras aceptación WMI y recuperación al seleccionar Personalizado. Exportación/importación por el INI único. |
+| 3 | Tarjetas CPU/GPU en paralelo; temperatura/RPM en una fila, velocidad y edición inline, AUTO independiente. |
+| 4 | Térmico en dos columnas, controles inline y gráfica de 586 px (eje útil ampliado de 420 a 518 px). Conserva transformación inversa del ratón y límites de curvas. |
+| 5 | Eliminado mensaje normal de desactivación y reserva vertical; altura de estado solo si hay texto. |
+| 6 | Efecto/brillo en paralelo, velocidad/dirección condicionales y zonas horizontales; sin cambiar efectos. |
+| 7 | Navegación 40 px, botones 96 x 66 px. |
+| 8 | Geometrías GDI C (velocímetro, ventilador, termómetro, sol, chip, sliders). |
+| 9 | Ciclo fijo, una fila de cinco casillas y Eco automático en línea. |
+| 10 | Tarjeta de 96 px con icono de 36, fuentes 22/20, iconos técnicos de 32 y origen CA/PD/batería. Referencias GPU no medidas en batería/PD: guion; sin inferir carga efectiva. |
+| 11 | Perfil U, botones 114 x 60 px y símbolo 34 px. |
+| 12 | Fuentes GDI compartidas Segoe UI 13 px, encabezados seminegrita; ayuda gris 11 px; indicadores 22 px y batería 20 px. Menús del sistema conservados. |
+| 13 | OSD U/H, dibujo vectorial común. Dimensiones, tiempos, posición, comportamiento y recurso ICO sin cambios. Curvas SVG de prototipo aproximadas con curvas/polígonos GDI enteros. |
+
+## Auditoría posterior
+
+- CPU: retirado el lector/escritor legado de cuatro campos; solo se mantiene la ruta de 26 campos, con orden seguro de límites compartido y arreglos fijos en lugar de dos vectores dinámicos. Se sustituyó la prueba del camino obsoleto por la del orden real.
+- Perfiles: eliminado estado, mapa, contenedores y manejador del encabezado expandible; referencias numéricas centralizadas en un único modelo comprobable; retirados formateadores textuales antiguos.
+- Refrigeración: eliminada creación duplicada de fuentes; solo se modifica el texto de temperatura cuando cambia y se recalcula la altura si cambia el modo. Rama de errores de lectura que exigía simultáneamente `request` y `!request` retirada. No se altera el muestreo secuencial de sensores.
+- RGB: las lecturas A0 de brillo/temporizador no copian la configuración RGB completa ni sustituyen las preferencias; la lectura de brillo no actualiza sliders si el valor no cambia; no se reescribe el INI al cerrar si todas las operaciones fueron guardadas. Se conserva reintento de persistencia tras fallo y el guardado antes de exportar si hay cambios pendientes.
+- Térmico: no reinicia monitor en llamadas duplicadas al mostrar un panel ya visible; no reescribe el mismo mensaje ni reserva espacio de estado vacío. Se mantienen supervisión y recuperación de seguridad, incluso ante datos inválidos.
+- Sistema: no actualiza controles ocultos por cada cambio de disponibilidad de un trabajo de otro apartado. Conserva eventos de batería y confirmaciones.
+- Archivos: no se elimina ningún archivo completo. `app.svg` no está enlazado al ejecutable pero es el original editable del icono; se conserva. `app.ico`, `hotkeys_host.cpp`, todos los módulos de protocolos/firmware y el instalador se conservan. No se detectó evidencia suficiente para retirar bibliotecas enlazadas a los objetivos de CMake.
+- Ciclos conservados: residente bloquea en `MsgWaitForMultipleObjectsEx(INFINITE)`; no es espera activa. Brillo cada segundo únicamente en teclado visible; lectura refrigeración solo en vista visible; Térmico usa el intervalo configurado y protecciones, y el monitor visual solo con su panel visible. No se añaden temporizadores ni consultas hardware.
+
+## Decisiones y límites
+
+- Si no hay preferencias Cooling antiguas se preserva el valor inicial previo de 100/100 y ambos manuales; no se escribe firmware al migrar. Si ambos switches de canal pasan a AUTO el firmware entra en AUTO global y se conserva el último ajuste personalizado no vacío. Las velocidades aceptadas por WMI no constituyen lectura física de RPM ni confirmación independiente del EC.
+- La tarjeta muestra rangos GPU de referencia a una decimal para caber en el diseño compacto; datos experimentales originales mantienen toda su precisión en `profile_reference.hpp`. El porcentaje no afirma que la batería se esté cargando; el modelo de perfil no proporciona ese estado.
+- La migración existente de INI normaliza secciones conocidas y respalda el original; la preservación literal de claves/secciones desconocidas **no está implementada** en el decodificador heredado. No se modificó esa política en esta revisión visual y de limpieza.
+- No se ha compilado con MSVC/Windows SDK en este entorno Linux. No hay pruebas de interfaz real, medición de RAM/CPU, ni aceptación en el PHN16-73. La geometría y tamaños propuestos deben comprobarse físicamente, incluidos los estados de ambos AUTO, RGB, OSD y DPI. No se certifica el funcionamiento del hardware.
+- Pruebas portátiles: CMake Release con `PREDATOR_PROTOCOL_TESTS_ONLY=ON`; 13/13 CTest aprobadas (incluyen persistencia Cooling, geometría común OSD/perfiles, orden CPU, layout RGB y seguridad térmica). Estas pruebas no compilan ni ejecutan código Win32.
+
+## Auditoría histórica v0.5.81
+
 # Auditoría técnica — PredatorNative v0.5.81
 
 Base: ZIP completo v0.5.80. Autor Abel Elias Ledo Amachi.

@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## v0.5.82
+
+- Se aplican los 13 puntos de interfaz aprobados: cliente 618 px, área útil 586 px, perfiles y refrigeración a ancho completo, gráfica térmica ampliada, controles RGB en paralelo y ciclo de perfiles fijo.
+- Fuente Segoe UI compartida de 13 px; ayudas de 11 px; valores destacados de 22 px y batería destacada de 20 px. Iconos C (navegación), U (rendimiento) y H (teclas especiales), dibujados mediante geometría GDI reutilizable. Trayicon, temporización y posición del OSD sin cambios.
+- Refrigeración personalizada: persistencia del último ajuste manual aceptado por WMI, velocidades y máscara de canales manuales, exportación/importación. AUTO/MAX no sobrescriben el ajuste personalizado; ambos canales AUTO equivalen a AUTO global y conservan la última máscara manual no vacía. No se restaura automáticamente al inicio ni al reanudar.
+- Auditoría: retiradas rutinas antiguas de cuatro campos de CPU, estado de expansión del ciclo, clamping histórico de posición, formateadores de potencia reemplazados y ramas inalcanzables. Menos copias, repintados, escrituras INI de cierre y redimensionados repetidos. No se alteran los protocolos ni las salvaguardas térmicas.
+- 13/13 suites portátiles CTest aprobadas; compilación MSVC, apariencia DPI y aceptación física pendientes. Véase `docs/AUDIT.md`.
+
 ## v0.5.81
 
 - Confirmación única de perfil y MUX, esperas largas de comunicación de 100 ms; tiempos de restauración RGB conservados. RGB usa destinos y efectos conocidos sin consultar A1/A3 en cada escritura.

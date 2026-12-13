@@ -9,10 +9,6 @@ constexpr std::optional<unsigned> percent_text(std::wstring_view s) noexcept {
  if(n>100)return {};
  return n;
 }
-template<class T> constexpr bool valid(const std::array<std::optional<T>,4>& before,const std::array<std::optional<T>,4>& desired){
- if(!before[0]||!before[1]||!desired[0]||!desired[1]||!*desired[1]||*desired[0]>*desired[1])return false;
- for(unsigned i=0;i<4;++i)if(before[i].has_value()!=desired[i].has_value()||(desired[i]&&*desired[i]>(i==3?6u:100u)))return false;
- return true;
-}
-template<class T> constexpr std::array<unsigned,4> order(const std::array<std::optional<T>,4>& before,const std::array<std::optional<T>,4>& desired){return *desired[0]>*before[1]?std::array<unsigned,4>{1,0,2,3}:std::array<unsigned,4>{0,1,2,3};}
+// Write every min/max pair in an order that cannot transiently invert bounds.
+template<class Values> constexpr std::array<unsigned,26> order(const Values& before,const Values& desired){std::array<unsigned,26> out{};unsigned n=0;for(unsigned base:{0u,12u})for(unsigned j=0;j<4;++j){auto lo=base+j,hi=lo+4;if(desired[lo]>before[hi]){out[n++]=hi;out[n++]=lo;}else{out[n++]=lo;out[n++]=hi;}}for(unsigned i=8;i<12;++i)out[n++]=i;for(unsigned i=20;i<26;++i)out[n++]=i;return out;}
 }

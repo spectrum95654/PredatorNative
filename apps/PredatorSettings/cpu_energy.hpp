@@ -3,8 +3,8 @@
 #include "cpu_presets.hpp"
 #include "preferences_store.hpp"
 #include "dark_ui.hpp"
+#include "settings_model.hpp"
 #include "ui_status.hpp"
-#include <vector>
 namespace cpu_energy {
 using cpu_presets::Values;
 inline constexpr GUID parking_min={0x0cc5b647,0xc1df,0x4637,{0x89,0x1a,0xde,0xc3,0x5c,0x31,0x85,0x83}};
@@ -20,12 +20,10 @@ inline GUID personality(const GUID& scheme){
  GUID g{};DWORD bytes=sizeof(g),type=0;if(PowerReadACValue(nullptr,&scheme,&NO_SUBGROUP_GUID,&GUID_POWERSCHEME_PERSONALITY,&type,reinterpret_cast<UCHAR*>(&g),&bytes)!=ERROR_SUCCESS||bytes!=sizeof(g))throw std::runtime_error("Power scheme personality");return g;
 }
 inline Values read(const GUID& scheme,bool defaults){const auto default_scheme=defaults?personality(scheme):scheme;Values v{};for(unsigned i=0;i<v.size();++i){auto g=id(i);DWORD n=0;DWORD rc=defaults?(ac(i)?PowerReadACDefaultIndex(nullptr,&default_scheme,&cpu_power::subgroup,&g,&n):PowerReadDCDefaultIndex(nullptr,&default_scheme,&cpu_power::subgroup,&g,&n)):(ac(i)?PowerReadACValueIndex(nullptr,&scheme,&cpu_power::subgroup,&g,&n):PowerReadDCValueIndex(nullptr,&scheme,&cpu_power::subgroup,&g,&n));if(rc!=ERROR_SUCCESS)throw std::runtime_error("CPU power parameter unavailable");v[i]=n;}if(!cpu_presets::valid(v))throw std::runtime_error("CPU power values invalid");return v;}
-inline void apply(const Values& desired){if(!cpu_presets::valid(desired))throw std::invalid_argument("CPU power bounds");auto scheme=active();auto before=read(scheme,false);std::vector<unsigned> order,changed;order.reserve(26);changed.reserve(26);
- for(unsigned base:{0u,12u})for(unsigned j=0;j<4;++j){auto lo=base+j,hi=base+j+4;if(desired[lo]>before[hi]){order.push_back(hi);order.push_back(lo);}else{order.push_back(lo);order.push_back(hi);}}
- for(unsigned i=8;i<12;++i)order.push_back(i);for(unsigned i=20;i<26;++i)order.push_back(i);
+inline void apply(const Values& desired){if(!cpu_presets::valid(desired))throw std::invalid_argument("CPU power bounds");auto scheme=active();auto before=read(scheme,false);auto order=cpu_power_model::order(before,desired);std::array<unsigned,26> changed{};unsigned count=0;
  auto put=[&](unsigned i,unsigned n){auto g=id(i);return (ac(i)?PowerWriteACValueIndex(nullptr,&scheme,&cpu_power::subgroup,&g,n):PowerWriteDCValueIndex(nullptr,&scheme,&cpu_power::subgroup,&g,n))==ERROR_SUCCESS;};
- try{for(auto i:order)if(desired[i]!=before[i]){if(!put(i,desired[i]))throw std::runtime_error("CPU power write");changed.push_back(i);}if(!cpu_power::same(active(),scheme))throw std::runtime_error("Power plan changed");if(!changed.empty()&&PowerSetActiveScheme(nullptr,&scheme)!=ERROR_SUCCESS)throw std::runtime_error("Power plan activation");if(read(scheme,false)!=desired)throw std::runtime_error("CPU power confirmation");}
- catch(...){for(auto i=changed.rbegin();i!=changed.rend();++i)put(*i,before[*i]);try{if(cpu_power::same(active(),scheme))PowerSetActiveScheme(nullptr,&scheme);}catch(...){}throw;}}
+ try{for(auto i:order)if(desired[i]!=before[i]){if(!put(i,desired[i]))throw std::runtime_error("CPU power write");changed[count++]=i;}if(!cpu_power::same(active(),scheme))throw std::runtime_error("Power plan changed");if(count!=0&&PowerSetActiveScheme(nullptr,&scheme)!=ERROR_SUCCESS)throw std::runtime_error("Power plan activation");if(read(scheme,false)!=desired)throw std::runtime_error("CPU power confirmation");}
+ catch(...){while(count){auto i=changed[--count];put(i,before[i]);}try{if(cpu_power::same(active(),scheme))PowerSetActiveScheme(nullptr,&scheme);}catch(...){}throw;}}
 class Panel {
  HWND combo{},reset{},apply_button{};std::array<HWND,26> fields{};std::array<HWND,20> spins{};HFONT font{};int dpi=96;cpu_presets::Settings config{};Values defaults=cpu_presets::reference;bool ready=false,defaults_valid=false;unsigned selected=0;
  int px(int n)const{return MulDiv(n,dpi,96);}
@@ -37,7 +35,7 @@ class Panel {
  static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){auto p=reinterpret_cast<Panel*>(GetWindowLongPtrW(h,GWLP_USERDATA));if(m==WM_NCCREATE){p=static_cast<Panel*>(reinterpret_cast<CREATESTRUCTW*>(l)->lpCreateParams);SetWindowLongPtrW(h,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(p));}if(p)try{if(m==WM_COMMAND){p->command(LOWORD(w),HIWORD(w));return 0;}if(m==WM_DRAWITEM){auto& d=*reinterpret_cast<DRAWITEMSTRUCT*>(l);if(d.CtlType==ODT_COMBOBOX){dark_ui::draw_combo_item(d);return TRUE;}}if(m==WM_CTLCOLORSTATIC||m==WM_CTLCOLOREDIT||m==WM_CTLCOLORLISTBOX||m==WM_CTLCOLORBTN)return dark_ui::colors(m,w,l);}catch(...){ui_status::show(h,L"No se pudo aplicar la configuración energética. Revisa los valores.");return 0;}return DefWindowProcW(h,m,w,l);}
 public:
  HWND panel{};static constexpr int height=310;
- void create(HWND parent,HFONT f,int d,int top){font=f;dpi=d;WNDCLASSW wc{};wc.hInstance=GetModuleHandleW(nullptr);wc.lpfnWndProc=proc;wc.hbrBackground=dark_ui::brush();wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.lpszClassName=L"PredatorNative.CpuEnergy";if(!RegisterClassW(&wc)&&GetLastError()!=ERROR_CLASS_ALREADY_EXISTS)throw std::runtime_error("CPU panel class");panel=CreateWindowExW(WS_EX_CONTROLPARENT,wc.lpszClassName,L"",WS_CHILD|WS_CLIPCHILDREN,0,px(top),px(618),px(height),parent,nullptr,wc.hInstance,this);if(!panel)throw std::runtime_error("CPU panel");
+ void create(HWND parent,HFONT f,int d,int top){font=f;dpi=d;WNDCLASSW wc{};wc.hInstance=GetModuleHandleW(nullptr);wc.lpfnWndProc=proc;wc.hbrBackground=dark_ui::brush();wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.lpszClassName=L"PredatorNative.CpuEnergy";if(!RegisterClassW(&wc)&&GetLastError()!=ERROR_CLASS_ALREADY_EXISTS)throw std::runtime_error("CPU panel class");panel=CreateWindowExW(WS_EX_CONTROLPARENT,wc.lpszClassName,L"",WS_CHILD|WS_CLIPCHILDREN,0,px(top),px(predator::settings::layout::width),px(height),parent,nullptr,wc.hInstance,this);if(!panel)throw std::runtime_error("CPU panel");
  add(L"STATIC",L"Perfil energético",0,16,7,148,22);combo=add(L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP,168,3,434,240,1);for(auto n:cpu_presets::names)SendMessageW(combo,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(n));
  add(L"STATIC",L"CA",SS_CENTER,168,38,214,18);add(L"STATIC",L"Batería",SS_CENTER,388,38,214,18);for(int j=0;j<4;++j)add(L"STATIC",j%2?L"P-Core":L"E-Core",SS_CENTER,168+110*j,57,104,18);
  const wchar_t* names[]={L"Estado Min [%]",L"Estado Max [%]",L"EPP [%]",L"Núcleos Min [%]",L"Núcleos Max [%]",L"Turbo Boost",L"Tareas cortas",L"Tareas largas"};const wchar_t* boost[]={L"Deshabilitado",L"Habilitado",L"Agresivo",L"Eficiente habilitado",L"Eficiente agresivo",L"Agresivo garantizado",L"Eficiente garantizado"};const wchar_t* sched[]={L"Todos",L"Solo P",L"Preferir P",L"Solo E",L"Preferir E",L"Automático"};

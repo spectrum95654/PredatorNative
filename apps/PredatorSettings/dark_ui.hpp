@@ -13,6 +13,8 @@
 #include "../common/rounded_checkbox.hpp"
 namespace dark_ui {
 inline constexpr COLORREF bg=RGB(255,255,255), field=RGB(255,255,255), tab=RGB(243,243,243), line=RGB(218,218,218), fg=RGB(35,35,35), muted=RGB(105,105,105), disabled=RGB(170,170,170), blue=RGB(0,120,215), outline=RGB(0,120,215), white=RGB(255,255,255);
+inline constexpr int text_px=13,help_px=11,value_px=22,battery_px=20;
+inline HFONT make_font(int dpi,int size,int weight=FW_NORMAL){return CreateFontW(-MulDiv(size,dpi,96),0,0,0,weight,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");}
 inline int scale(HWND h,int n){return MulDiv(n,static_cast<int>(GetDpiForWindow(h)),96);}
 inline HBRUSH brush(){static HBRUSH b=CreateSolidBrush(bg);return b;}
 inline HBRUSH field_brush(){static HBRUSH b=CreateSolidBrush(field);return b;}
@@ -81,23 +83,22 @@ public:
  void path(std::initializer_list<POINT> p){if(saved)Polyline(dc,p.begin(),static_cast<int>(p.size()));}
  void curve(int x,int y,std::initializer_list<POINT> p){if(saved){MoveToEx(dc,x,y,nullptr);PolyBezierTo(dc,p.begin(),static_cast<DWORD>(p.size()));}}
  void circle(int x,int y,int r){if(saved)Ellipse(dc,x-r,y-r,x+r,y+r);}
+ void solid(std::initializer_list<POINT> p){if(saved){int s=SaveDC(dc);SelectObject(dc,GetStockObject(NULL_PEN));SelectObject(dc,GetStockObject(DC_BRUSH));SetDCBrushColor(dc,buffered?RGB(255,255,255):ink);Polygon(dc,p.begin(),static_cast<int>(p.size()));RestoreDC(dc,s);}}
+ void filled_circle(int x,int y,int r){if(saved){int s=SaveDC(dc);SelectObject(dc,GetStockObject(NULL_PEN));SelectObject(dc,GetStockObject(DC_BRUSH));SetDCBrushColor(dc,buffered?RGB(255,255,255):ink);Ellipse(dc,x-r,y-r,x+r,y+r);RestoreDC(dc,s);}}
+ void slash(){if(saved){int s=SaveDC(dc);LOGBRUSH b{BS_SOLID,buffered?RGB(0,0,0):paper,0};auto p=ExtCreatePen(PS_GEOMETRIC|PS_SOLID|PS_ENDCAP_ROUND|PS_JOIN_ROUND,8,&b,0,nullptr);if(p){SelectObject(dc,p);line(4,4,44,44);}RestoreDC(dc,s);if(p)DeleteObject(p);line(4,4,44,44);}}
  void rounded(int l,int t,int r,int b,int rad){if(saved)RoundRect(dc,l,t,r,b,rad,rad);}
 };
 inline void module_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg,COLORREF paper=bg){
- IconCanvas c(dc,cx,cy,size,ink,paper,24,2);
- if(index==0){ // illumination: sun
-  c.circle(12,12,4);c.line(12,2,12,5);c.line(12,19,12,22);c.line(2,12,5,12);c.line(19,12,22,12);c.line(5,5,7,7);c.line(17,17,19,19);c.line(5,19,7,17);c.line(17,7,19,5);
- }else if(index==1){ // three-blade fan
-  c.circle(12,12,2);c.curve(10,10,{{5,10},{4,6},{7,4},{10,2},{13,5},{12,9}});c.curve(14,11,{{17,7},{21,9},{21,12},{21,16},{17,17},{14,14}});c.curve(12,14,{{14,18},{11,22},{8,20},{4,18},{6,14},{10,13}});
- }else if(index==2){ // system: adjustable controls
-  c.line(4,5,7,5);c.line(11,5,20,5);c.line(4,12,14,12);c.line(18,12,20,12);c.line(4,19,8,19);c.line(12,19,20,19);c.rounded(7,2,11,8,3);c.rounded(14,9,18,15,3);c.rounded(8,16,12,22,3);
- }else if(index==3){ // performance: gauge
-  c.curve(4,18,{{0,12},{5,5},{12,5},{19,5},{24,12},{20,18}});c.line(4,18,20,18);c.line(12,15,17,10);c.circle(12,15,1);
- }else if(index==5){c.rounded(5,5,19,19,3);c.rounded(9,9,15,15,1);for(int i:{8,16}){c.line(i,1,i,5);c.line(i,19,i,23);c.line(1,i,5,i);c.line(19,i,23,i);}
- }else{ // thermal: thermometer
-  c.curve(9,15,{{9,11},{9,6},{9,5},{9,1},{15,1},{15,5},{15,8},{15,12},{15,15}});c.curve(15,15,{{19,17},{18,22},{12,22},{6,22},{5,17},{9,15}});c.line(12,8,12,17);c.circle(12,18,1);
- }
+ IconCanvas c(dc,cx,cy,size,ink,paper,40,2);
+ if(index==0){c.circle(20,20,8);c.line(20,3,20,8);c.line(20,32,20,37);c.line(3,20,8,20);c.line(32,20,37,20);c.line(8,8,12,12);c.line(28,28,32,32);c.line(8,32,12,28);c.line(28,12,32,8);}
+ else if(index==1){c.curve(17,16,{{9,14},{9,4},{16,3},{23,2},{30,9},{24,15}});c.line(24,15,22,17);c.curve(25,19,{{31,14},{39,19},{36,26},{34,33},{24,35},{22,27}});c.line(22,27,22,23);c.curve(17,25,{{19,33},{10,38},{5,31},{1,25},{4,16},{12,18}});c.line(12,18,16,20);c.circle(20,20,4);}
+ else if(index==2){for(int i=0;i<3;++i){int y=9+11*i,x=i==0?14:i==1?27:18;c.line(4,y,x-4,y);c.line(x+4,y,36,y);c.circle(x,y,4);}}
+ else if(index==3){c.curve(5,29,{{-1,16},{7,5},{20,5},{33,5},{41,16},{35,29},{35,32},{32,32},{32,32}});c.line(32,32,8,32);c.curve(8,32,{{5,32},{5,31},{5,29}});c.line(20,8,20,11);c.line(9,14,12,17);c.line(31,14,28,17);c.line(20,26,28,15);c.filled_circle(20,26,3);}
+ else if(index==5){c.rounded(9,9,31,31,8);for(int p:{14,20,26}){c.line(p,4,p,9);c.line(p,31,p,36);c.line(4,p,9,p);c.line(31,p,36,p);}c.solid({{22,13},{15,21},{21,21},{18,27},{26,18},{20,18}});}
+ else{c.line(15,23,15,9);c.curve(15,9,{{15,2},{25,2},{25,9}});c.line(25,9,25,23);c.curve(25,23,{{34,29},{27,39},{20,39},{10,39},{7,29},{15,23}});c.line(20,13,20,28);c.line(27,11,31,11);c.line(27,17,30,17);c.filled_circle(20,29,3);}
 }
+inline void power_icon(HDC dc,int cx,int cy,int size,int index,COLORREF paper){IconCanvas c(dc,cx,cy,size,fg,paper,40,2);if(index<2){c.rounded(8,8,32,32,6);for(int p:{13,20,27}){c.line(p,3,p,8);c.line(p,32,p,37);c.line(3,p,8,p);c.line(32,p,37,p);}if(index==0)c.path({{12,22},{16,22},{19,15},{23,25},{26,18},{29,18}});else c.solid({{22,12},{14,22},{20,22},{17,29},{27,18},{21,18}});}else{c.rounded(3,9,37,32,6);for(int x:{13,27}){c.circle(x,20,7);c.filled_circle(x,20,2);c.line(x,16,x+2,14);c.line(x+4,20,x+6,22);c.line(x,24,x-2,26);c.line(x-4,20,x-6,18);}c.path({{8,32},{8,36},{22,36},{22,32}});c.line(3,5,3,36);}}
+inline void text_font(HDC dc,HFONT font,const wchar_t* value,RECT r,UINT flags,COLORREF color=fg){int s=SaveDC(dc);SelectObject(dc,font);SetBkMode(dc,TRANSPARENT);SetTextColor(dc,color);DrawTextW(dc,value,-1,&r,flags|DT_NOPREFIX);RestoreDC(dc,s);}
 enum class ActionIcon : unsigned { Save=1, Reset, Check, Battery, Stop, Cancel, Export, Import, Repeat, Gear, Info };
 inline void action_glyph(IconCanvas& c,ActionIcon icon){switch(icon){
  case ActionIcon::Save:c.path({{4,3},{17,3},{21,7},{21,21},{3,21},{3,3},{4,3}});c.path({{7,3},{7,10},{16,10},{16,3}});c.rounded(7,14,17,21,1);break;
@@ -121,7 +122,7 @@ inline void profile_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg
 inline void osd_icon(HDC dc,int cx,int cy,int size,int state,COLORREF ink,COLORREF paper){IconCanvas c(dc,cx,cy,size,ink,paper,predator_icons::grid,predator_icons::stroke);predator_icons::osd(c,state);}
 enum Kind:UINT_PTR {Combo=1, Slider, Tabs, Divider, Edit, Text};
 inline void draw_combo_item(const DRAWITEMSTRUCT& d){auto dc=d.hDC;auto r=d.rcItem;const bool sel=(d.itemState&ODS_SELECTED)!=0;fill(dc,r,sel?RGB(225,239,252):field);wchar_t s[256]{};if(d.itemID!=static_cast<UINT>(-1)&&SendMessageW(d.hwndItem,CB_GETLBTEXTLEN,d.itemID,0)<256)SendMessageW(d.hwndItem,CB_GETLBTEXT,d.itemID,reinterpret_cast<LPARAM>(s));r.left+=scale(d.hwndItem,9);label(dc,d.hwndItem,s,r,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS,(d.itemState&ODS_DISABLED)?disabled:fg);}
-inline LRESULT CALLBACK paint(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR kind,DWORD_PTR){
+inline LRESULT CALLBACK paint(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR kind,DWORD_PTR data){
  if(m==WM_NCDESTROY){RemoveWindowSubclass(h,paint,kind);return DefSubclassProc(h,m,w,l);}
  if(kind==Edit){ // native text editing, with a thin rounded nonclient border
   if(m==WM_NCCALCSIZE){auto r=w?&reinterpret_cast<NCCALCSIZE_PARAMS*>(l)->rgrc[0]:reinterpret_cast<RECT*>(l);InflateRect(r,-scale(h,5),-scale(h,3));return 0;}
@@ -129,7 +130,7 @@ inline LRESULT CALLBACK paint(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR kind,DWOR
   auto v=DefSubclassProc(h,m,w,l);if(m==WM_SETFOCUS||m==WM_KILLFOCUS||m==WM_ENABLE)RedrawWindow(h,nullptr,nullptr,RDW_INVALIDATE|RDW_FRAME);return v;
  }
  if(m==WM_ERASEBKGND)return 1;
- if(m==WM_PAINT){PAINTSTRUCT ps{};auto dc=BeginPaint(h,&ps);RECT r{};GetClientRect(h,&r);fill(dc,r,bg);const bool enabled=IsWindowEnabled(h)!=FALSE;const auto ink=enabled?fg:disabled;const int p=scale(h,1);wchar_t s[256]{};GetWindowTextW(h,s,256);
+ if(m==WM_PAINT){PAINTSTRUCT ps{};auto dc=BeginPaint(h,&ps);RECT r{};GetClientRect(h,&r);fill(dc,r,bg);const bool enabled=IsWindowEnabled(h)!=FALSE;const auto ink=enabled?(kind==Text&&data==1?muted:fg):disabled;const int p=scale(h,1);wchar_t s[256]{};GetWindowTextW(h,s,256);
   if(kind==Combo){rounded(dc,r,scale(h,22),field,GetFocus()==h?outline:line);int idx=static_cast<int>(SendMessageW(h,CB_GETCURSEL,0,0));if(idx>=0&&SendMessageW(h,CB_GETLBTEXTLEN,idx,0)<256)SendMessageW(h,CB_GETLBTEXT,idx,reinterpret_cast<LPARAM>(s));RECT tr=r;tr.left+=scale(h,10);tr.right-=scale(h,24);label(dc,h,s,tr,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS,ink);int x=r.right-scale(h,14),y=(r.top+r.bottom)/2;auto old=SelectObject(dc,GetStockObject(DC_PEN));SetDCPenColor(dc,ink);MoveToEx(dc,x-scale(h,4),y-scale(h,2),nullptr);LineTo(dc,x,y+scale(h,2));LineTo(dc,x+scale(h,5),y-scale(h,3));SelectObject(dc,old);}
   else if(kind==Slider){RECT thumb{},channel{};SendMessageW(h,TBM_GETTHUMBRECT,0,reinterpret_cast<LPARAM>(&thumb));SendMessageW(h,TBM_GETCHANNELRECT,0,reinterpret_cast<LPARAM>(&channel));int x=(thumb.left+thumb.right)/2,y=(thumb.top+thumb.bottom)/2;int left=channel.left,right=channel.right;RECT bar{left,y-scale(h,2),right,y+scale(h,2)};rounded(dc,bar,scale(h,4),line,line);bar.right=(std::max)(left,(std::min)(right,x));if(bar.right>bar.left)rounded(dc,bar,scale(h,4),enabled?RGB(225,225,225):RGB(245,245,245),enabled?RGB(225,225,225):RGB(245,245,245));int rad=scale(h,8);dot(dc,{x-rad,y-rad,x+rad,y+rad},white,GetFocus()==h?outline:line);}
   else if(kind==Tabs){int cur=TabCtrl_GetCurSel(h);for(int i=0;i<TabCtrl_GetItemCount(h);++i){RECT t{};if(!TabCtrl_GetItemRect(h,i,&t))continue;InflateRect(&t,-p,-p);TCITEMW item{};item.mask=TCIF_TEXT;item.pszText=s;item.cchTextMax=256;TabCtrl_GetItem(h,i,&item);rounded(dc,t,scale(h,9),tab,i==cur?outline:line);label(dc,h,s,t,DT_CENTER|DT_VCENTER|DT_SINGLELINE,ink);}}
@@ -143,4 +144,5 @@ inline LRESULT CALLBACK paint(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR kind,DWOR
 }
 inline DWORD style_for(const wchar_t* cls,DWORD style){if(lstrcmpiW(cls,L"ComboBox")==0)return style|CBS_OWNERDRAWFIXED|CBS_HASSTRINGS;return style;}
 inline void attach(HWND h,const wchar_t* cls,DWORD style){if(lstrcmpiW(cls,L"Button")==0&&(style&BS_TYPEMASK)==BS_AUTOCHECKBOX){rounded_checkbox::attach(h);return;}UINT_PTR k=0;if(lstrcmpiW(cls,L"ComboBox")==0){k=Combo;SendMessageW(h,CB_SETITEMHEIGHT,static_cast<WPARAM>(-1),scale(h,25));SendMessageW(h,CB_SETITEMHEIGHT,0,scale(h,26));}else if(lstrcmpiW(cls,TRACKBAR_CLASSW)==0)k=Slider;else if(lstrcmpiW(cls,WC_TABCONTROLW)==0)k=Tabs;else if(lstrcmpiW(cls,L"Static")==0){const auto type=style&SS_TYPEMASK;if(type==SS_ETCHEDHORZ||type==SS_ETCHEDVERT)k=Divider;else if(type==SS_LEFT||type==SS_CENTER||type==SS_RIGHT)k=Text;}else if(lstrcmpiW(cls,L"Edit")==0&&!(style&ES_MULTILINE))k=Edit;if(k){SetWindowSubclass(h,paint,k,0);if(k==Edit){SetWindowLongPtrW(h,GWL_EXSTYLE,GetWindowLongPtrW(h,GWL_EXSTYLE)&~WS_EX_CLIENTEDGE);SetWindowPos(h,nullptr,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_FRAMECHANGED);}}}
+inline void help_label(HWND h,HFONT font){SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(font),TRUE);SetWindowSubclass(h,paint,Text,1);InvalidateRect(h,nullptr,FALSE);}
 }

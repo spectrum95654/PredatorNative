@@ -22,6 +22,8 @@ struct MockCanvas {struct Point{int x,y;};std::vector<int> trace;
  void path(std::initializer_list<Point> p){check(p.size()>1);trace.push_back(2);trace.push_back(static_cast<int>(p.size()));for(auto q:p)point(q.x,q.y);}
  void curve(int x,int y,std::initializer_list<Point> p){check(p.size()>0&&p.size()%3==0);trace.push_back(3);point(x,y);trace.push_back(static_cast<int>(p.size()));for(auto q:p)point(q.x,q.y);}
  void circle(int x,int y,int r){check(r>0);trace.push_back(4);point(x,y);trace.push_back(r);}
+ void solid(std::initializer_list<Point> p){trace.push_back(6);for(auto q:p)point(q.x,q.y);}
+ void slash(){trace.push_back(7);line(4,4,44,44);}
  void rounded(int l,int t,int r,int b,int rad){check(l<r&&t<b&&rad>0);trace.push_back(5);point(l,t);point(r,b);trace.push_back(rad);}
 };
 int main(){
@@ -66,34 +68,24 @@ int main(){
  check(cp::spectrum_pixel({255,0,0},319,179,320,180)==0);
  using predator::Profile;
  // The displayed references are exact measured CA limits, not actual power draw.
- const wchar_t* cpu_text[]={L"CPU: PL1 130 W · PL2 160 W",L"CPU: PL1 105 W · PL2 160 W",L"CPU: PL1 80 W · PL2 160 W",L"CPU: PL1 55 W · PL2 160 W",L"CPU: PL1 45 W · PL2 50 W"};
- const wchar_t* gpu_text[]={L"GPU: 140 W",L"GPU: 130 W",L"GPU: 106,49–107,81 W",L"GPU: 93,61–97,73 W",L"GPU: 90 W"};
- for(unsigned i=0;i<5;++i){auto t=hotkeys_model::power_reference_text(static_cast<Profile>(i));check(std::wcscmp(t.cpu.data(),cpu_text[i])==0);check(std::wcscmp(t.gpu.data(),gpu_text[i])==0);}
- const auto unknown=hotkeys_model::power_reference_text(static_cast<Profile>(255));check(unknown.cpu[0]==0&&unknown.gpu[0]==0);
- // Exhaustive source decoding: only corroborated AC grants unrestricted profiles.
- for(unsigned h=0;h<=255;++h)for(unsigned w=0;w<=255;++w){
-  auto source=confirmed_power_source(static_cast<uint8_t>(h),static_cast<uint8_t>(w));std::optional<PowerSource> expected;
-  if(w==0&&(h==0||h==1||h==4))expected=PowerSource::Battery;else if(w==1&&h==1)expected=PowerSource::AC;else if(w==1&&(h==0||h==4))expected=PowerSource::UsbPd;
-  check(source==expected);if(!source)continue;auto card=hotkeys_model::power_card_text(Profile::Balanced,*source);check(card.has_ac_reference==(*source==PowerSource::AC));check(card.source&&*card.source);
-  if(card.has_ac_reference){check(std::wcscmp(card.reference.cpu.data(),cpu_text[2])==0);check(std::wcscmp(card.reference.gpu.data(),gpu_text[2])==0);}
-  else if(*source==PowerSource::Battery){check(std::wcscmp(card.reference.cpu.data(),cpu_text[2])==0);check(!card.reference.gpu[0]);}else check(!card.reference.cpu[0]&&!card.reference.gpu[0]);
- }
- check(std::wcscmp(hotkeys_model::power_card_text(Profile::Balanced,PowerSource::UsbPd).source,L"USB-C PD")==0);
- check(std::wcscmp(hotkeys_model::power_card_text(Profile::Balanced,PowerSource::Battery).source,L"Batería")==0);
- check(std::wcscmp(hotkeys_model::power_card_text(Profile::Balanced,PowerSource::AC).source,L"Cargador CA")==0);
- check(!hotkeys_model::power_card_text(static_cast<Profile>(255),PowerSource::AC).has_ac_reference);
+ const unsigned pl1[]={130,105,80,55,45},pl2[]={160,160,160,160,50};const double gpu_min[]={140,130,106.49,93.61,90},gpu_max[]={140,130,107.81,97.73,90};
+ for(unsigned i=0;i<5;++i){auto t=hotkeys_model::power_card(static_cast<Profile>(i),PowerSource::AC);check(t.pl1==pl1[i]&&t.pl2==pl2[i]&&t.gpu_min==gpu_min[i]&&t.gpu_max==gpu_max[i]);}
+ check(!hotkeys_model::power_card(static_cast<Profile>(255),PowerSource::AC).pl1);
+ // Exhaustive source decoding; only corroborated AC grants unrestricted profiles.
+ for(unsigned h=0;h<=255;++h)for(unsigned w=0;w<=255;++w){auto source=confirmed_power_source(static_cast<uint8_t>(h),static_cast<uint8_t>(w));std::optional<PowerSource> expected;
+ if(w==0&&(h==0||h==1||h==4))expected=PowerSource::Battery;else if(w==1&&h==1)expected=PowerSource::AC;else if(w==1&&(h==0||h==4))expected=PowerSource::UsbPd;
+ check(source==expected);if(!source)continue;auto card=hotkeys_model::power_card(Profile::Balanced,*source);check(card.gpu_min.has_value()==(*source==PowerSource::AC));check(card.pl1.has_value()==(*source!=PowerSource::UsbPd));}
  check(hotkeys_model::decode("profiles=31\n").eco_threshold==60);check(hotkeys_model::decode(hotkeys_model::encode({31,73})).eco_threshold==73);reject([&]{hotkeys_model::decode("profiles=31\neco_threshold=101\n");});
  // Hotkeys backups reuse the exact parser of the resident configuration.
  {hotkeys_model::Preferences hp{7};auto data=hotkeys_model::encode(hp);auto parsed=hotkeys_model::decode(data);check(parsed.profiles==hp.profiles);check(hotkeys_model::encode(parsed)==data);reject([&]{hotkeys_model::decode(data+"tray=1\n");});reject([&]{hotkeys_model::decode("profiles=0\n");});reject([&]{hotkeys_model::decode("profiles=32\n");});reject([&]{hotkeys_model::decode("version=1\n");});reject([&]{hotkeys_model::decode(std::string(513,'x'));});}
  check(hotkeys_model::layout::card_height==96&&hotkeys_model::layout::card_extra==33);
- auto battery_eco=hotkeys_model::power_card_text(Profile::Eco,PowerSource::Battery);
- check(std::wcscmp(battery_eco.reference.cpu.data(),L"CPU: PL1 55 W · PL2 50 W")==0&&!battery_eco.reference.gpu[0]);
- for(auto p:{Profile::Turbo,Profile::Performance,Profile::Quiet}){auto card=hotkeys_model::power_card_text(p,PowerSource::Battery);check(!card.reference.cpu[0]&&!card.reference.gpu[0]);}
- for(unsigned i=0;i<5;++i){auto card=hotkeys_model::power_card_text(static_cast<Profile>(i),PowerSource::UsbPd);check(!card.reference.cpu[0]&&!card.reference.gpu[0]);}
+ auto battery_eco=hotkeys_model::power_card(Profile::Eco,PowerSource::Battery);check(battery_eco.pl1==55&&battery_eco.pl2==50&&!battery_eco.gpu_min);
+ for(auto p:{Profile::Turbo,Profile::Performance,Profile::Quiet}){auto card=hotkeys_model::power_card(p,PowerSource::Battery);check(!card.pl1&&!card.gpu_min);}
+ for(unsigned i=0;i<5;++i){auto card=hotkeys_model::power_card(static_cast<Profile>(i),PowerSource::UsbPd);check(!card.pl1&&!card.gpu_min);}
  for(unsigned i=0;i<=100;++i)check(cpu_power_model::percent_text(std::to_wstring(i))==i);
  for(auto s:{L"",L"-1",L"101",L"999",L" 1",L"1a",L"1.5",L"1234"})check(!cpu_power_model::percent_text(s));
  check(cpu_power_model::percent_text(L"025")==25);
- using CpuValues=std::array<std::optional<unsigned>,4>;CpuValues old{5,100,25,2},low{5,10,80,0};check(cpu_power_model::valid(old,low));check(cpu_power_model::order(old,low)[0]==0);check(cpu_power_model::order(low,CpuValues{90,100,25,2})[0]==1);check(!cpu_power_model::valid(old,CpuValues{50,10,80,0}));check(!cpu_power_model::valid(old,CpuValues{0,0,80,0}));check(!cpu_power_model::valid(old,CpuValues{5,100,101,0}));check(!cpu_power_model::valid(old,CpuValues{5,100,80,7}));check(!cpu_power_model::valid(old,CpuValues{5,100,std::nullopt,0}));check(cpu_power_model::valid(CpuValues{5,100,std::nullopt,2},CpuValues{5,10,std::nullopt,0}));
+ std::array<unsigned,26> before{},desired{};before[4]=10;desired[0]=20;auto order=cpu_power_model::order(before,desired);check(order[0]==4&&order[1]==0);std::array<bool,26> seen{};for(auto i:order){check(i<26&&!seen[i]);seen[i]=true;}
  for(unsigned mask=1;mask<=31;++mask){for(unsigned i=0;i<5;++i){auto before=static_cast<Profile>(i);auto got=predator::next_available_profile(before,PowerSource::AC,mask);auto c=predator::next_ac_profile(before);std::optional<Profile> expected;for(int n=0;n<4;++n){if(mask&predator::profile_bit(*c)){expected=c;break;}c=predator::next_ac_profile(*c);}check(got==expected);if(got)check(*got!=before);}}
  check(!predator::next_available_profile(Profile::Eco,PowerSource::AC,0));check(!predator::next_available_profile(Profile::Eco,PowerSource::AC,32));
  check(predator::next_available_profile(Profile::Balanced,PowerSource::AC,1)==Profile::Turbo);
@@ -131,10 +123,10 @@ int main(){
  // Every RGB effect layout uses one model for coordinates and height.
  auto direct=layout::rgb_layout(false,false,true), dynamic=layout::rgb_layout(true,false,false), breathing=layout::rgb_layout(true,false,true), wave=layout::rgb_layout(true,true,false);
  check(direct.height==direct.color+25+layout::margin);
- check(dynamic.height==dynamic.brightness+28+layout::margin);
+ check(dynamic.height==dynamic.speed+28+layout::margin);
  check(breathing.height-direct.height==56);
  check(wave.height==wave.direction+28+layout::margin);
- check(direct.brightness==249+layout::rgb_actions_extra+layout::header_extra&&breathing.brightness==305+layout::rgb_actions_extra+layout::header_extra);
+ check(direct.brightness==direct.effect&&breathing.brightness==direct.brightness);check(wave.direction==wave.speed&&direct.effect_label==direct.brightness_label);check(layout::content==586&&layout::half==289);
  check(layout::rgb_actions_y+layout::rgb_actions_height<layout::devices_y);
  check(layout::devices_y+34<direct.effect_label);
  check(layout::prefs_top(false,false)>=layout::battery_header_y+layout::battery_header_height);

@@ -9,6 +9,9 @@ inline constexpr bool recognized(unsigned b) noexcept {return mode(b).has_value(
 inline constexpr unsigned manual_mask(unsigned b) noexcept {return b==0x43?1:b==0xc1?2:b==0xc3?3:0;}
 inline constexpr unsigned manual_behavior(unsigned mask) noexcept {return mask==1?0x43:mask==2?0xc1:mask==3?0xc3:0x41;}
 inline constexpr bool percent(unsigned v) noexcept {return v<=100;}
+struct Preferences {unsigned cpu=100,gpu=100,mask=3;};
+constexpr bool valid(Preferences p) noexcept{return percent(p.cpu)&&percent(p.gpu)&&p.mask>=1&&p.mask<=3;}
+constexpr bool operator==(Preferences a,Preferences b) noexcept{return a.cpu==b.cpu&&a.gpu==b.gpu&&a.mask==b.mask;}
 struct Request {Mode mode;unsigned cpu=100,gpu=100;int channel=-1;unsigned mask=3,expected=0;};
 inline constexpr bool valid(Request r) noexcept {
  if(r.expected&&!recognized(r.expected))return false;
@@ -16,6 +19,8 @@ inline constexpr bool valid(Request r) noexcept {
  if(r.mode!=Mode::Manual||!percent(r.cpu)||!percent(r.gpu)||r.mask<1||r.mask>3||r.channel< -1||r.channel>1)return false;
  return r.channel<0||((r.mask&(1u<<r.channel))!=0&&(!r.expected||manual_mask(r.expected)==r.mask));
 }
+// Called only after the firmware has accepted an explicit manual edit.
+constexpr Preferences remember(Preferences p,Request r) noexcept {if(r.mode!=Mode::Manual||!valid(r))return p;if(r.mask&1)p.cpu=r.cpu;if(r.mask&2)p.gpu=r.gpu;p.mask=r.mask;return p;}
 inline constexpr bool monitor(bool selected,bool minimized,bool closing) noexcept{return selected&&!minimized&&!closing;}
-inline constexpr int panel_height(bool manual) noexcept{return manual?335:212;}
+inline constexpr int panel_height(bool manual) noexcept{return manual?239:152;}
 }
