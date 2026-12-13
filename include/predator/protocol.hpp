@@ -15,7 +15,5 @@ Report profile_read();
 Report profile_write(Profile p);
 std::optional<Profile> parse_profile(const Report& r);
 const wchar_t* profile_name(Profile p);
-// Legacy helper: assumes AC=1 is conventional, not PD. Use profile_write_allowed for new code.
-bool profile_allowed(Profile p, uint8_t ac, uint8_t battery);
 std::optional<uint16_t> sensor_value(uint64_t raw, bool temperature);
 }

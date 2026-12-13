@@ -1,5 +1,9 @@
 # Arquitectura
 
+## Nota de v0.5.81
+
+La versión 0.5.81 usa una sexta pestaña Energía CPU (API PowrProf, aplicación explícita), sin nuevo residente ni supervisión. Las preferencias usan esquema global 2 y recuperación con respaldo. Las confirmaciones de perfil y MUX son únicas; la lectura de brillo es visible y a 1 s. El tray conserva sus comandos. Los párrafos históricos siguientes describen versiones anteriores cuando contradigan esta nota.
+
 PredatorNative utiliza C++17, Win32 y bibliotecas estáticas. El ejecutable AMD64 tiene interfaz temporal, `--hotkeys` residente, `--restore` y `--restore-unlock` temporales, y la instancia temporal `--thermal`. El instalador es independiente. No requiere servicios ni controladores propios, .NET ni recursos originales de Acer.
 
 ## Componentes
@@ -36,3 +40,12 @@ No hay umbrales de 65/75 °C ni abandono por antigüedad de 2 s. Cada perfil gua
 Refrigeración no lee porcentajes en AUTO/MAX. Se elimina la guarda manual de 80 °C y sus GET de temperatura. Se mantiene una consulta de modo por transacción y se comprueba el resultado del SET sin relecturas de porcentajes. Un ajuste individual de velocidad envía únicamente el canal modificado; cambiar modo usa la transición AUTO preexistente si es necesaria. El muestreo visual de temperaturas/RPM solo se realiza con la sección visible. Se conserva el retorno a AUTO de una sola tentativa ante fallo de una transacción que ya modificó hardware. Las restricciones de Perfiles, RGB y Sistema no cambian.
 
 El recurso ICO 101 es el símbolo negro sobre fondo blanco cuadrado de esquinas redondeadas, borde negro y exterior transparente (13 resoluciones de 16 a 256 px; SVG editable). La GUI carga el mismo recurso a 24 unidades lógicas adaptadas al DPI y libera su HICON al cerrar. El residente carga solo su icono de bandeja como antes. Los títulos usan Segoe UI Regular (400), no seminegrita. No se añaden dependencias de ejecución, tareas, servicios ni procesos permanentes.
+
+
+## Política energética v0.5.80
+
+Cargador CA permite los cinco perfiles sin mínimo de batería. Batería y USB-C PD permiten solo Eco y Equilibrado. En Perfiles → Ciclo de perfiles, Eco automático acepta 1–100 % (60 % por defecto); Desactivado equivale a 0. El residente existente evalúa al iniciar, reanudar, cambiar alimentación/porcentaje o cambiar el umbral. Por debajo del umbral selecciona Eco; una selección manual de Equilibrado puede volver a Eco con el próximo evento. No fuerza Equilibrado al superar el umbral ni restaura automáticamente un perfil CA previo. Si el perfil actual no es admisible, cambia a Eco bajo el umbral o a Equilibrado. No se altera RGB, ventiladores ni otros ajustes por cambiar perfil.
+
+Se interpreta EC 01 + Windows conectado como Cargador CA; EC 00/04 + Windows conectado como USB-C PD; Windows desconectado con EC 00/01/04 como Batería. El caso EC 00 conectado es una inferencia de PD no reconocido, pendiente de prueba física. Una lectura inválida genera error de comunicación, no un cuarto estado ni permisos de CA.
+
+No se exige CA ni porcentaje mínimo para iluminación, restauración RGB, temporizador, Overdrive, MUX, POST, límite de carga y configuración USB. Se mantienen las protecciones de calibración y las capacidades del firmware. `[Hotkeys] eco_threshold` es opcional al leer archivos previos; el valor predeterminado es 60. Respaldar settings.ini antes de regresar a una versión que no reconozca esa clave.

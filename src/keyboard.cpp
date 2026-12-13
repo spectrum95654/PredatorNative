@@ -20,25 +20,25 @@ KeyboardState read_timer(HidCollection& h,std::ostream* trace){return request(h,
 void validate_timer_state(const KeyboardState& s){if(s.state!=1||s.brightness>100||(s.timeout!=0&&s.timeout!=30))throw std::runtime_error("Unexpected timer state; state="+std::to_string(s.state)+", brightness="+std::to_string(s.brightness)+", timeout="+std::to_string(s.timeout));}
 }
 KeyboardState read_keyboard(std::ostream* trace){OperationLock l;note(trace,"Open COL01");HidCollection h;init_keyboard(h,trace);auto s=read_timer(h,trace);validate_timer_state(s);note(trace,"Read verified: timeout="+std::to_string(s.timeout));return s;}
-void set_keyboard_timeout(unsigned t,std::ostream* trace){
- if(t!=0&&t!=30)throw std::invalid_argument("Timeout 0 or 30");
- OperationLock l;note(trace,"Validate power");require_ac50();note(trace,"Open COL01");HidCollection h;init_keyboard(h,trace);
+void set_keyboard_timer(bool enabled,std::ostream* trace){
+ const unsigned t=enabled?30u:0u;
+ OperationLock l;note(trace,"Open COL01");HidCollection h;init_keyboard(h,trace);
  auto old=read_timer(h,trace);validate_timer_state(old);note(trace,"Before: brightness="+std::to_string(old.brightness)+", timeout="+std::to_string(old.timeout));if(old.timeout==t){note(trace,"Already configured; no write needed");return;}
- require_ac50();std::string ack;
+ std::string ack;
  try{(void)request(h,keyboard_write(old.brightness,t),"Timer WRITE",trace,[](const Report& r){validate_keyboard_write_ack(r);return true;});}catch(const std::runtime_error& e){ack=e.what();note(trace,"Write stage error: "+ack);}
  note(trace,"Write response received or uncertain; explicit readback required");
  Sleep(20);
- try{auto now=read_timer(h,trace);validate_timer_state(now);if(now.brightness!=old.brightness||now.timeout!=t)throw std::runtime_error("Readback mismatch: brightness="+std::to_string(now.brightness)+", timeout="+std::to_string(now.timeout));note(trace,"READBACK VERIFIED: timeout="+std::to_string(t));}
+ try{auto now=read_timer(h,trace);if(now.state!=1||now.timeout!=t)throw std::runtime_error("Readback mismatch: brightness="+std::to_string(now.brightness)+", timeout="+std::to_string(now.timeout));note(trace,"READBACK VERIFIED: timeout="+std::to_string(t));}
  catch(const std::runtime_error& e){throw std::runtime_error(std::string("Timer verification: ")+e.what()+(ack.empty()?"":"; write stage: "+ack));}
 }
 void set_keyboard_brightness(unsigned b,std::ostream* trace,bool force){
  if(b>100||b%25!=0)throw std::invalid_argument("Brightness 0,25,50,75,100");
- OperationLock l;require_ac50();HidCollection h;init_keyboard(h,trace);
+ OperationLock l;HidCollection h;init_keyboard(h,trace);
  auto old=read_timer(h,trace);validate_timer_state(old);if(old.brightness==b&&!force){note(trace,"Brightness already configured; no write");return;}
- require_ac50();std::string ack;
+ std::string ack;
  try{(void)request(h,keyboard_write(b,old.timeout),"Brightness WRITE",trace,[](const Report& r){validate_keyboard_write_ack(r);return true;});}catch(const std::runtime_error& e){ack=e.what();note(trace,"Write stage error: "+ack);}
  Sleep(20);
- try{auto now=read_timer(h,trace);validate_timer_state(now);if(now.brightness!=b||now.timeout!=old.timeout)throw std::runtime_error("Brightness readback mismatch");note(trace,"READBACK VERIFIED: brightness="+std::to_string(b));}
+ try{auto now=read_timer(h,trace);if(now.state!=1||now.brightness!=b)throw std::runtime_error("Brightness readback mismatch");note(trace,"READBACK VERIFIED: brightness="+std::to_string(b));}
  catch(const std::runtime_error& e){throw std::runtime_error(std::string("Brightness verification: ")+e.what()+(ack.empty()?"":"; write stage: "+ack));}
 }
 }

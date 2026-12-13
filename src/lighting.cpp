@@ -21,24 +21,16 @@ public:
  Handle candidate;candidate.h=CreateFileW(detail->DevicePath,0,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_EXISTING,0,nullptr);if(candidate.h==INVALID_HANDLE_VALUE)continue;HIDD_ATTRIBUTES a{};a.Size=sizeof(a);if(!HidD_GetAttributes(candidate.h,&a)||a.VendorID!=0x0cf2||a.ProductID!=0x5130)continue;PHIDP_PREPARSED_DATA pp=nullptr;if(!HidD_GetPreparsedData(candidate.h,&pp))continue;HIDP_CAPS c{};auto status=HidP_GetCaps(pp,&c);HidD_FreePreparsedData(pp);if(status!=HIDP_STATUS_SUCCESS||c.UsagePage!=0xff5a||c.Usage!=1||c.FeatureReportByteLength!=11)continue;
  if(handle.h!=INVALID_HANDLE_VALUE)throw std::runtime_error("Multiple ENE controllers");handle.h=CreateFileW(detail->DevicePath,GENERIC_READ|GENERIC_WRITE,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_EXISTING,0,nullptr);if(handle.h==INVALID_HANDLE_VALUE)throw std::runtime_error("ENE access denied");
  }if(handle.h==INVALID_HANDLE_VALUE)throw std::runtime_error("Validated ENE controller not found");}
- LedReport get(unsigned id){LedReport r{};r[0]=static_cast<std::uint8_t>(id);if(!HidD_GetFeature(handle.h,r.data(),static_cast<ULONG>(r.size())))throw std::runtime_error("ENE GetFeature failed");return r;}
  void send(LedReport r){if(!HidD_SetFeature(handle.h,r.data(),static_cast<ULONG>(r.size())))throw std::runtime_error("ENE SetFeature failed");Sleep(20);}
- LedCaps caps(LedTarget t){send(led_select(t));return parse_led_caps(get(0xa3),t);}
 };
 }
 void set_lights(const std::vector<LedSettings>& settings,LedAvailability policy){
  if(settings.empty())return;
  std::vector<LedReport> reports;reports.reserve(settings.size());unsigned masks[3]{};
- for(const auto& s:settings){reports.push_back(led_effect(s));const auto bit=led_target_bit(s.target);unsigned i=bit==1?0:bit==2?1:2;if(masks[i]&s.mask)throw std::invalid_argument("Overlapping LED zones");masks[i]|=s.mask;}
- OperationLock lock;require_ac50();Ene e;const auto available=led_target_mask(e.get(0xa1));
- if(policy==LedAvailability::RequireAll)for(const auto& s:settings)if(!led_target_available(available,s.target))throw std::runtime_error("Requested LED target unavailable");
- for(auto t:{LedTarget::Keyboard,LedTarget::Button,LedTarget::Lid}){
-  if(!led_target_available(available,t))continue;
-  bool used=false;for(const auto& s:settings)if(s.target==t)used=true;if(!used)continue;
-  auto c=e.caps(t);for(size_t i=0;i<settings.size();++i)if(settings[i].target==t)reports[i]=led_wire_effect(settings[i],c);
- }
- // Only targets in a validated A1 list can receive A4. An invalid A3 still aborts preflight.
+ for(const auto& s:settings){const auto t=s.target;reports.push_back(led_wire_effect(s,LedCaps{t,t==LedTarget::Keyboard?4u:1u,t==LedTarget::Keyboard?0x7fbu:0x3bu}));const auto bit=led_target_bit(s.target);unsigned i=bit==1?0:bit==2?1:2;if(masks[i]&s.mask)throw std::invalid_argument("Overlapping LED zones");masks[i]|=s.mask;}
+ (void)policy;OperationLock lock;Ene e;
+ // PHN16-73 fixed targets. No A1/A3 traffic per write. Preserve the known wire encoding.
  std::optional<LedTarget> selected;
- for(size_t i=0;i<reports.size();++i){if(!led_target_available(available,settings[i].target))continue;require_ac50();if(!selected||*selected!=settings[i].target){e.send(led_select(settings[i].target));selected=settings[i].target;}e.send(reports[i]);}
+ for(size_t i=0;i<reports.size();++i){if(!selected||*selected!=settings[i].target){e.send(led_select(settings[i].target));selected=settings[i].target;}e.send(reports[i]);}
 }
 }

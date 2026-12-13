@@ -1,5 +1,9 @@
 # Guía de uso
 
+## Nota de v0.5.81
+
+Energía CPU aparece como sexta pestaña. Selecciona un perfil para ver los 26 valores; solo Personalizado 1/2 son editables. Aplicar cambios escribe el plan CA/batería y lo activa; Restablecer recupera defaults para el personalizado seleccionado. Sistema: Preferencias permite exportar/importar el INI y restaurar iluminación/teclas; importar conserva respaldo y no aplica automáticamente hardware ni CPU. Calibración: mantener Cargador CA recomendado, puede durar horas; el EC gestiona el ciclo. No hay cambios en el tray.
+
 Instalar `PredatorNative_Setup_x64.exe` o ejecutar `PredatorNative.exe` en Windows x64. La instalación solicita elevación, registra tareas por usuario y no instala servicios ni controladores propios. La compatibilidad depende de las interfaces del equipo.
 
 ## Panel de control
@@ -13,3 +17,12 @@ La ventana se sitúa sobre las demás en la esquina inferior derecha del área �
 - **Sistema:** bloqueo de tecla Windows, configuración de hardware, batería, procesador, restauración de preferencias y créditos. Las confirmaciones se presentan en el panel y los avisos en la cabecera.
 
 El archivo `settings.ini` contiene las preferencias propias. No se importan ni exportan desde la interfaz. Restaurar valores predeterminados requiere confirmación y no cambia los ajustes de firmware, perfil ni ventiladores. La restauración de iluminación en inicio y reanudación procesa los destinos por separado y conserva las guardas de alimentación. La compatibilidad física y el comportamiento de la interfaz deben verificarse en Windows.
+
+
+## Política energética v0.5.80
+
+Cargador CA permite los cinco perfiles sin mínimo de batería. Batería y USB-C PD permiten solo Eco y Equilibrado. En Perfiles → Ciclo de perfiles, Eco automático acepta 1–100 % (60 % por defecto); Desactivado equivale a 0. El residente existente evalúa al iniciar, reanudar, cambiar alimentación/porcentaje o cambiar el umbral. Por debajo del umbral selecciona Eco; una selección manual de Equilibrado puede volver a Eco con el próximo evento. No fuerza Equilibrado al superar el umbral ni restaura automáticamente un perfil CA previo. Si el perfil actual no es admisible, cambia a Eco bajo el umbral o a Equilibrado. No se altera RGB, ventiladores ni otros ajustes por cambiar perfil.
+
+Se interpreta EC 01 + Windows conectado como Cargador CA; EC 00/04 + Windows conectado como USB-C PD; Windows desconectado con EC 00/01/04 como Batería. El caso EC 00 conectado es una inferencia de PD no reconocido, pendiente de prueba física. Una lectura inválida genera error de comunicación, no un cuarto estado ni permisos de CA.
+
+No se exige CA ni porcentaje mínimo para iluminación, restauración RGB, temporizador, Overdrive, MUX, POST, límite de carga y configuración USB. Se mantienen las protecciones de calibración y las capacidades del firmware. `[Hotkeys] eco_threshold` es opcional al leer archivos previos; el valor predeterminado es 60. Respaldar settings.ini antes de regresar a una versión que no reconozca esa clave.

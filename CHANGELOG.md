@@ -1,5 +1,21 @@
 # Historial de cambios
 
+## v0.5.81
+
+- Confirmación única de perfil y MUX, esperas largas de comunicación de 100 ms; tiempos de restauración RGB conservados. RGB usa destinos y efectos conocidos sin consultar A1/A3 en cada escritura.
+- A0 ON/OFF; confirmación únicamente del campo solicitado; brillo leído cada segundo con teclado visible. Eliminadas comprobaciones de cambios externos en RGB y ventiladores.
+- Límite de batería y calibración sin umbrales energéticos propios; cuatro opciones USB. MUX conserva capacidades 7 y admite otros identificadores PCI NVIDIA operativos.
+- Esquema INI global 2, migración y recuperación no destructiva, exportación/importación de preferencias. No se aplican ajustes del hardware al importar.
+- Energía CPU: nueve perfiles, 26 parámetros CA/DC, dos personalizados, tabla compacta y API Windows; sin polling ni restauración automática. Sistema en dos columnas, ventana de 618 px, iconos GDI y tray intacto.
+- Compilación portable y 13 pruebas CTest aprobadas; MSVC y aceptación física pendientes.
+
+## v0.5.80
+
+- Eliminadas las restricciones energéticas propias para RGB/A0/temporizador, restauración RGB, LCD Overdrive, MUX, POST, límite de batería y configuración USB. Retirada la función `require_ac50`.
+- Política de perfiles única: Cargador CA = cinco perfiles sin mínimo de batería; Batería/USB-C PD = Eco y Equilibrado. Sin estado de alimentación desconocida; lecturas inválidas se tratan como errores de comunicación.
+- Eco automático configurable (60 % inicial, 0 = desactivado), reevaluado por eventos de alimentación, inicio y reanudación en el residente existente. Sin polling nuevo ni nuevos procesos. Si un perfil no es admisible, se selecciona Eco bajo el umbral o Equilibrado en otro caso.
+- Conservadas validaciones de protocolo, calibración, exclusión de transacciones y confirmación de cambios. Aceptación física y compilación MSVC pendientes.
+
 ## v0.5.79
 
 - 93–95: gráfica con temperaturas actuales CPU/GPU/sistema, selección efectiva automática por telemetría sin cancelar la otra curva, sistema informativo.

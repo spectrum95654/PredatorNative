@@ -8,14 +8,14 @@
 #include <vector>
 namespace predator {BatteryLimit read_battery_limit(){OperationLock l;Wmi w(L"ROOT\\WMI");return w.battery_limit();}
 void set_battery_limit(bool enabled){
-OperationLock l;require_ac50();Wmi w(L"ROOT\\WMI");const auto before=w.battery_limit();if(before.limited()==enabled)return;if(battery_calibration_status(before)==CalibrationStatus::Active||battery_calibration_status(before)==CalibrationStatus::Unknown)throw std::runtime_error("Calibration active or unknown");require_ac50();w.battery_set_limit(enabled);Sleep(1000);if(w.battery_limit().limited()!=enabled)throw std::runtime_error("Battery limit readback mismatch");}}
+OperationLock l;Wmi w(L"ROOT\\WMI");w.battery_set_limit(enabled);Sleep(100);if(w.battery_limit().limited()!=enabled)throw std::runtime_error("Battery limit readback mismatch");}}
 
 namespace predator {
 void set_battery_calibration(bool enabled){
  OperationLock l;Wmi w(L"ROOT\\WMI");const auto before=w.battery_limit();
- if(enabled){SYSTEM_POWER_STATUS power{};if(!GetSystemPowerStatus(&power)||!calibration_start_allowed(before,power.ACLineStatus==1,power.BatteryLifePercent))throw std::runtime_error("Calibration precondition");}
+ if(enabled){if(battery_calibration_status(before)!=CalibrationStatus::Inactive)throw std::runtime_error("Calibration unavailable or active");}
  else if(!calibration_cancel_allowed(before))throw std::runtime_error("Calibration not active");
- w.battery_set_calibration(enabled);Sleep(1000);
+ w.battery_set_calibration(enabled);Sleep(100);
  if(battery_calibration_status(w.battery_limit())!=(enabled?CalibrationStatus::Active:CalibrationStatus::Inactive))throw std::runtime_error("Calibration readback mismatch");
 }
 }

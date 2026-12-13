@@ -17,15 +17,14 @@ FansState configure_fans(uint16_t expected,unsigned mask,bool maximum,unsigned c
  const auto f=mask==1?ManualFan::Cpu:mask==2?ManualFan::Gpu:ManualFan::Both;
  const auto target=static_cast<uint16_t>(mask?fan_manual_expected(f):maximum?0x82:0x41);
  // One mode read protects against a change since the GUI was opened.
- uint16_t b=0xffff;try{b=behavior(w);}catch(...){if(target!=0x41)throw;}
- if(target!=0x41&&expected&&b!=expected)throw std::runtime_error("Fan behavior changed");
+ uint16_t b=static_cast<uint16_t>(expected);
  bool attempted=false;
  auto mode=[&](uint64_t cmd,uint16_t wanted){attempted=true;call(w,L"SetGamingFanBehavior",cmd,true);b=wanted;};
  auto set=[&](ManualFan fan,unsigned v){attempted=true;call(w,L"SetGamingFanSpeed",fan_speed_command(fan,v),true);};
  try{
-  if(!mask){if(b!=target){if(target==0x41)mode(0x410009,0x41);else{if(b!=0x41){mode(0x410009,0x41);Sleep(1000);}mode(0x820009,0x82);}}return {b,0xffff,0xffff};}
-  if(channel>=0){if(b!=target)throw std::runtime_error("Manual mode changed");set(channel==0?ManualFan::Cpu:ManualFan::Gpu,channel==0?c:g);}
-  else if(b!=target){if(b!=0x41){mode(0x410009,0x41);Sleep(1000);}if(mask&1u)set(ManualFan::Cpu,c);if(mask&2u)set(ManualFan::Gpu,g);mode(fan_manual_command(f),target);}
+  if(!mask){if(b!=target){if(target==0x41)mode(0x410009,0x41);else{if(b!=0x41){mode(0x410009,0x41);Sleep(100);}mode(0x820009,0x82);}}return {b,0xffff,0xffff};}
+  if(channel>=0){set(channel==0?ManualFan::Cpu:ManualFan::Gpu,channel==0?c:g);}
+  else if(b!=target){if(b!=0x41){mode(0x410009,0x41);Sleep(100);}if(mask&1u)set(ManualFan::Cpu,c);if(mask&2u)set(ManualFan::Gpu,g);mode(fan_manual_command(f),target);}
   // WMI validates return status. Values are accepted requests, not RPM proof.
   return {b,static_cast<uint16_t>(c),static_cast<uint16_t>(g)};
  }catch(...){if(attempted){try{call(w,L"SetGamingFanBehavior",0x410009,true);}catch(...){throw std::runtime_error("Fan transaction failed; AUTO recovery not confirmed; restore AUTO immediately");}}throw;}

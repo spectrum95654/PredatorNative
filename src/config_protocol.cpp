@@ -13,8 +13,9 @@ bool decode_overdrive(uint64_t r){validate_profile_field(r,48);return ((r>>48)&2
 uint64_t windows_lock_command(bool blocked){return blocked?0x00000002ULL:0x01000002ULL;}
 bool decode_windows_lock(uint64_t r){validate_profile_field(r,24);return ((r>>24)&255)==0;}
 static bool valid_cutoff(unsigned n){return n==10||n==20||n==30;}
-uint64_t usb_command(UsbCharge s){if(!valid_cutoff(s.cutoff))throw std::invalid_argument("USB cutoff: 10, 20, 30");return ((s.enabled?s.cutoff:30u)<<16)|((s.enabled?0x0f:0x1f)<<8)|4;}
-UsbCharge decode_usb(uint64_t r){auto state=(r>>8)&255;auto cutoff=static_cast<unsigned>((r>>16)&255);if((r&255)||(r>>24)||!valid_cutoff(cutoff)||(state!=0x0f&&state!=0x1f))throw std::runtime_error("Unexpected USB response");return {state==0x0f,cutoff};}
+// OFF carries the captured 0x1e byte; it is a wire constant, not a configured threshold.
+uint64_t usb_command(UsbCharge s){if(s.enabled&&!valid_cutoff(s.cutoff))throw std::invalid_argument("USB cutoff: 10, 20, 30");return ((s.enabled?s.cutoff:30u)<<16)|((s.enabled?0x0f:0x1f)<<8)|4;}
+UsbCharge decode_usb(uint64_t r){auto state=(r>>8)&255;auto cutoff=static_cast<unsigned>((r>>16)&255);if((r&255)||(r>>24)||(state==0x0f&&!valid_cutoff(cutoff))||(state!=0x0f&&state!=0x1f))throw std::runtime_error("Unexpected USB response");return {state==0x0f,state==0x0f?cutoff:0u};}
 namespace {std::string keyboard_header(const Report& r){const char* digits="0123456789ABCDEF";std::string out;for(unsigned i=0;i<13;++i){if(i)out+=' ';out+=digits[r[i]>>4];out+=digits[r[i]&15];}return out;}}
 Report keyboard_init(){Report r{};r[0]=0xa0;r[2]=0xa0;return r;}
 void validate_keyboard_init(const Report& r){if(r[0]!=0xa0||r[1]!=0||r[2]!=0xe0||r[3]!=0||r[4]!=0)throw std::runtime_error("Keyboard init response: "+keyboard_header(r));}

@@ -3,7 +3,7 @@
 namespace settings_panel {
 inline constexpr UINT work_started_message=WM_APP+1;
 inline constexpr int timer_switch_id=400;
-inline constexpr int prefs_first_id=170;
+inline constexpr int prefs_first_id=170,prefs_export_id=172,prefs_import_id=173;
 inline constexpr UINT layout_changed_message=WM_APP+2;
 HWND window() noexcept;
 bool battery_expanded() noexcept;

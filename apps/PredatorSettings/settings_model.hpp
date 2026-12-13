@@ -20,27 +20,23 @@ struct BatteryRefresh {
 };
 // Logical client geometry at 96 DPI. Combo dropdown lists are not part of the closed page height.
 namespace layout {
-inline constexpr int width=520, header_extra=16, panel_top=131+header_extra, margin=14, rgb_actions_y=130+header_extra,rgb_actions_height=30,rgb_actions_extra=40, devices_y=169+header_extra;
+inline constexpr int width=618, header_extra=16, panel_top=131+header_extra, margin=14, rgb_actions_y=130+header_extra,rgb_actions_height=30,rgb_actions_extra=40, devices_y=169+header_extra;
 inline constexpr int navigation_top=73,navigation_height=66;
-inline constexpr int mux_y=4, usb_y=64, combo_offset=21, combo_closed_height=32;
-inline constexpr int battery_limit_y=132,overdrive_y=167,timer_y=202,post_y=237,
- windows_lock_y=post_y+35,battery_header_y=windows_lock_y+37,battery_header_height=30;
+inline constexpr int mux_y=4, usb_y=4, combo_offset=21, combo_closed_height=32;
+inline constexpr int battery_limit_y=72,overdrive_y=72,timer_y=107,post_y=107,
+ windows_lock_y=142,battery_header_y=179,battery_header_height=30;
 inline constexpr int telemetry_top=battery_header_y+44, telemetry_step=22, telemetry_height=20,telemetry_count=14;
 inline constexpr unsigned calibration_index=13;
 inline constexpr int collapsed_panel_height=battery_header_y+battery_header_height+margin;
-inline constexpr int calibration_note_y=telemetry_top+telemetry_count*telemetry_step+4;
+inline constexpr int calibration_note_y=telemetry_top+7*telemetry_step+4;
 inline constexpr int calibration_buttons_y=calibration_note_y+24;
 inline constexpr int expanded_panel_height=calibration_buttons_y+28+margin;
 constexpr int panel_height(bool expanded) noexcept {return expanded?expanded_panel_height:collapsed_panel_height;}
-inline constexpr int section_gap=10, cpu_header_height=30, cpu_selector_y=58, cpu_note_y=98,
- cpu_field_y=144, cpu_field_step=38,cpu_apply_y=296,cpu_apply_height=28;
-constexpr int cpu_header_top(bool expanded) noexcept {return panel_height(expanded)-margin+section_gap;}
-constexpr int cpu_body_end(bool open) noexcept {return open?cpu_apply_y+cpu_apply_height:cpu_header_height;}
-inline constexpr int prefs_header_height=30, reset_note_offset=34, reset_note_height=38, reset_buttons_offset=78, prefs_button_height=30;
-constexpr int prefs_top(bool expanded,bool open) noexcept {return cpu_header_top(expanded)+cpu_body_end(open)+section_gap;}
-constexpr int prefs_body_end(bool open) noexcept {return open?reset_buttons_offset+prefs_button_height:prefs_header_height;}
-constexpr int system_panel_height(bool expanded,bool open,bool prefs=false) noexcept {return prefs_top(expanded,open)+prefs_body_end(prefs)+margin;}
-constexpr int cpu_extra_height(bool open,bool prefs=false) noexcept {return system_panel_height(false,open,prefs)-panel_height(false);}
+inline constexpr int section_gap=10,prefs_header_height=30,prefs_button_height=30;
+constexpr int prefs_top(bool expanded,bool /*unused*/) noexcept {return panel_height(expanded)-margin+section_gap;}
+constexpr int prefs_body_end(bool open) noexcept {return open?99:prefs_header_height;}
+constexpr int system_panel_height(bool expanded,bool /*unused*/,bool prefs=false) noexcept {return prefs_top(expanded,false)+prefs_body_end(prefs)+margin;}
+constexpr int cpu_extra_height(bool /*unused*/,bool prefs=false) noexcept {return system_panel_height(false,false,prefs)-panel_height(false);}
 inline constexpr int credits_height=section_gap+30,credits_body_height=68,calibration_confirm_height=76;
 inline constexpr int edge_margin=12;
 constexpr int anchored_edge(int start,int end,int extent,int gap=edge_margin) noexcept {
@@ -76,8 +72,8 @@ constexpr bool valid(Field f,int i) noexcept {
 }
 inline MuxMode mux_mode(int i){if(!valid(Field::Mux,i))throw std::invalid_argument("MUX selection");return static_cast<MuxMode>(i+1);}
 inline int mux_index(MuxMode m){const int i=static_cast<int>(m)-1;if(!valid(Field::Mux,i))throw std::runtime_error("Unknown MUX state");return i;}
-inline UsbCharge usb_mode(int i){if(!valid(Field::Usb,i))throw std::invalid_argument("USB selection");return {i!=0,i?static_cast<unsigned>(i*10):30u};}
-inline int usb_index(UsbCharge s){if(s.cutoff!=10&&s.cutoff!=20&&s.cutoff!=30)throw std::runtime_error("Unknown USB cutoff");return s.enabled?static_cast<int>(s.cutoff/10):0;}
+inline UsbCharge usb_mode(int i){if(!valid(Field::Usb,i))throw std::invalid_argument("USB selection");return {i!=0,static_cast<unsigned>(i*10)};}
+inline int usb_index(UsbCharge s){if(s.enabled&&s.cutoff!=10&&s.cutoff!=20&&s.cutoff!=30)throw std::runtime_error("Unknown USB cutoff");return s.enabled?static_cast<int>(s.cutoff/10):0;}
 constexpr bool can_apply(Field f,std::optional<int> observed,int requested,bool busy,bool writable) noexcept {
  return !busy&&writable&&observed.has_value()&&valid(f,*observed)&&valid(f,requested)&&*observed!=requested;
 }

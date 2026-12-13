@@ -29,7 +29,7 @@ void remember(Preferences&,LedTarget,const Mode&,bool activate);
 std::optional<LedColor> parse_hex_color(std::wstring_view) noexcept;
 std::optional<unsigned> parse_slider_value(std::wstring_view,unsigned,unsigned) noexcept;
 std::string encode(const Preferences&);
-Preferences decode(std::string_view);
+Preferences decode(std::string_view s,bool recover=false);
 bool preferences_changed(const Preferences&,const Preferences&);
 bool same_target(const Preferences&,LedTarget,const Mode&);
 }

@@ -1,5 +1,9 @@
 # Protocolos de hardware
 
+## Nota de v0.5.81
+
+En 0.5.81 se elimina la consulta A1/A3 de cada escritura RGB para usar los destinos/capacidades ya conocidos. A0 conserva los campos de brillo/temporizador en la trama, confirma solo el solicitado. USB OFF conserva el byte histórico 30 en la trama, no como ajuste del usuario. Esperas largas de confirmación reducidas a 100 ms, sin cambiar restauración ni esperas cortas. Estas modificaciones requieren aceptación física; la descripción histórica no implica validación de la nueva secuencia.
+
 Referencia de investigación: PHN16-73, BIOS V1.28. La versión no es un filtro del programa. No se ha verificado físicamente PHN16-72 ni PHN16S-73. La fuente normativa de la implementación es el código de transporte y protocolo de esta versión.
 
 | Interfaz | Comportamiento |

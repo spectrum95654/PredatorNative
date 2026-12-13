@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(PredatorNative VERSION 0.5.79 LANGUAGES CXX)
+project(PredatorNative VERSION 0.5.81 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -84,7 +84,7 @@ enable_language(RC)
 configure_file(apps/common/version.rc.in generated/version.rc @ONLY)
 add_executable(PredatorNative WIN32 "${CMAKE_CURRENT_BINARY_DIR}/generated/version.rc" apps/PredatorSettings/app.rc apps/common/color_picker.cpp apps/PredatorSettings/main.cpp apps/PredatorSettings/hotkeys_host.cpp apps/PredatorSettings/hotkeys_task.cpp apps/common/task_scheduler.cpp apps/PredatorSettings/settings_panel.cpp)
 target_include_directories(PredatorNative PRIVATE apps/PredatorRGB apps/PredatorSettings "${CMAKE_CURRENT_BINARY_DIR}/generated")
-target_link_libraries(PredatorNative PRIVATE predator_rgb_preferences predator_controller predator_lighting predator_keyboard predator_mux predator_battery predator_usb predator_display predator_fans predator_sensors predator_platform predator_wmi user32 gdi32 shell32 comctl32 dwmapi taskschd advapi32 powrprof uuid setupapi)
+target_link_libraries(PredatorNative PRIVATE predator_rgb_preferences predator_controller predator_lighting predator_keyboard predator_mux predator_battery predator_usb predator_display predator_fans predator_sensors predator_platform predator_wmi user32 gdi32 shell32 comctl32 dwmapi taskschd advapi32 powrprof uuid setupapi comdlg32)
 
 # Require elevation for the Acer WMI configuration interface.
 if(MSVC)

@@ -37,7 +37,7 @@ class Controller {
  thermal_model::Control cpu,gpu;
  std::optional<unsigned> sent_cpu,sent_gpu;
  uint64_t next_curve=0,interval;
- unsigned target,mask=0;bool modified=false,overridden=false,waiting=false,auto_attempt_failed=false,mode_known=false;
+ unsigned target,mask=0;bool modified=false,waiting=false,auto_attempt_failed=false,mode_known=false;
  static predator::ManualFan fan(unsigned channels){return channels==1?predator::ManualFan::Cpu:channels==2?predator::ManualFan::Gpu:predator::ManualFan::Both;}
  unsigned behavior(){return static_cast<unsigned>(call(*w,L"GetGamingFanBehavior",9)>>8);}
  void connect(){if(!w)w=std::make_unique<predator::Wmi>(L"ROOT\\WMI");}
@@ -47,15 +47,14 @@ class Controller {
 public:
  thermal_model::Telemetry telemetry{};
  explicit Controller(const thermal_model::Profile& p):cpu{thermal_model::compile(p.cpu,p.quant),p.hysteresis},gpu{thermal_model::compile(p.gpu,p.quant),p.hysteresis},interval(static_cast<uint64_t>(p.seconds)*1000),target(p.channels){if(!thermal_model::valid(p))throw std::invalid_argument("Thermal profile");}
- bool idle() const noexcept{return overridden||target==0;}
+ bool idle() const noexcept{return target==0;}
  void channels(unsigned value) noexcept{if(thermal_model::valid_channels(value))target=value;}
- // 0 running, 4 no selected sensor, 5 firmware override, 6 partial, 7 both AUTO.
+ // 0 running, 4 no selected sensor, 6 partial, 7 both AUTO.
  WPARAM sample(bool visible){
   telemetry={};
-  if(overridden&&!visible)return 5;
   if(!target&&mode_known&&!mask&&!visible)return 7;
   predator::OperationLock lock;
-  if((overridden||(!target&&mode_known&&!mask))){try{connect();if(visible){telemetry.cpu=optional_temperature(*w,0x101);telemetry.gpu=optional_temperature(*w,0xa01);telemetry.system=optional_temperature(*w,0x301);}}catch(...){w.reset();}return overridden?5:7;}
+  if(!target&&mode_known&&!mask){try{connect();if(visible){telemetry.cpu=optional_temperature(*w,0x101);telemetry.gpu=optional_temperature(*w,0xa01);telemetry.system=optional_temperature(*w,0x301);}}catch(...){w.reset();}return 7;}
   connect();
   // Selected readings are the only ones needed by the controller. Display-only reads cannot stop it.
   const auto a=((target&1u)||visible)?optional_temperature(*w,0x101):0u;
@@ -68,14 +67,12 @@ public:
   bool change_cpu=(wanted&1u)&&(!sent_cpu||thermal_model::write_due(c,*sent_cpu,due));
   bool change_gpu=(wanted&2u)&&(!sent_gpu||thermal_model::write_due(g,*sent_gpu,due));
   const bool transition=!mode_known||wanted!=mask;
-  if(mask&&(transition||change_cpu||change_gpu)&&behavior()!=predator::fan_manual_expected(fan(mask))){overridden=true;clear();return 5;}
-  if(transition&&mode_known&&!mask&&wanted&&behavior()!=0x41){overridden=true;clear();return 5;}
   if(transition){
    // A partial command may leave the other channel unchanged; release previous manual mode first.
    if(thermal_model::release_manual(mask,wanted)||(!mode_known&&wanted!=3)){
     // When removing a manual channel, release both before restoring the remaining one.
     // Keep the previously validated settling time only for an actual release.
-    if(mask||behavior()!=0x41){modified=true;request_auto();if(wanted)Sleep(1000);}
+    if(mask||behavior()!=0x41){modified=true;request_auto();if(wanted)Sleep(100);}
     clear();change_cpu=(wanted&1u)!=0;change_gpu=(wanted&2u)!=0;
    }
    mode_known=true;
@@ -91,14 +88,14 @@ public:
   return !target?7:waiting?4:wanted!=target?6:0;
  }
  bool transient_failure() noexcept{
-  telemetry={};if(overridden)return true;
+  telemetry={};
   if(auto_attempt_failed)return false;
   if(waiting&&!modified){w.reset();return true;}
   if(!modified)modified=true;
   if(!recover())return false;waiting=true;w.reset();return true;
  }
  bool recover() noexcept{
-  if(overridden||!modified)return true;
+  if(!modified)return true;
   try{predator::OperationLock lock;w.reset();connect();request_auto();clear();mode_known=true;return true;}catch(...){w.reset();return false;}
  }
 };

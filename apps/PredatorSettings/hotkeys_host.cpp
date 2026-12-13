@@ -27,7 +27,7 @@ constexpr auto& receiver_class=predator_ipc::hotkeys_window;
 constexpr wchar_t osd_class[]=L"PredatorSettings.Hotkeys.Indicator";
 constexpr UINT tray_message=WM_APP+205,reload_message=WM_APP+206,show_profile_message=WM_APP+207;
 constexpr UINT tray_id=1;
-constexpr UINT_PTR resume_rgb_timer=8;
+constexpr UINT_PTR resume_rgb_timer=8, auto_profile_timer=9;
 // Match the logon task's 10-second hardware settling time.
 constexpr UINT resume_rgb_delay_ms=10000,unlock_rgb_delay_ms=3000;
 constexpr GUID acdc_source={0x5d3e9a59,0xe9D5,0x4b00,{0xa6,0xbd,0xff,0x34,0xff,0x51,0x65,0x48}};
@@ -46,7 +46,7 @@ LRESULT CALLBACK osd_proc(HWND h,UINT m,WPARAM w,LPARAM l){switch(m){case WM_NCD
  return DefWindowProcW(h,m,w,l);}
 struct Host {
  std::unique_ptr<predator::Runtime> runtime;HWND indicator{};
- hotkeys_model::Preferences prefs{};HWND window{};HICON icon{};bool icon_added=false,version4=false;UINT taskbar_created=RegisterWindowMessageW(L"TaskbarCreated");std::thread direct;bool closing=false,menu_query=false,resume_rgb_pending=false,resume_rgb_armed=false,resume_seen=false,session_locked=false;ULONGLONG resume_rgb_due=0;HPOWERNOTIFY source_notify{},percent_notify{};unsigned direct_result=255;std::optional<predator::ProfileStatus> menu_status;POINT menu_point{};
+ hotkeys_model::Preferences prefs{};HWND window{};HICON icon{};bool icon_added=false,version4=false;UINT taskbar_created=RegisterWindowMessageW(L"TaskbarCreated");std::thread direct;bool closing=false,menu_query=false,auto_query=false,auto_pending=false,suspended=false,resume_rgb_pending=false,resume_rgb_armed=false,resume_seen=false,session_locked=false;ULONGLONG resume_rgb_due=0;HPOWERNOTIFY source_notify{},percent_notify{};unsigned direct_result=255;std::optional<predator::ProfileStatus> menu_status;POINT menu_point{};
  thermal_runtime::Handle thermal_process,thermal_gate,thermal_clean,thermal_stop_event;
  bool thermal_warned=false;
  bool watch_thermal(DWORD pid,HWND worker){
@@ -77,20 +77,22 @@ struct Host {
  NOTIFYICONDATAW tray_data(){NOTIFYICONDATAW n{};n.cbSize=sizeof(n);n.hWnd=window;n.uID=tray_id;n.uFlags=NIF_MESSAGE|NIF_ICON|NIF_TIP|NIF_SHOWTIP;n.uCallbackMessage=tray_message;n.hIcon=icon;lstrcpynW(n.szTip,L"PredatorNative",static_cast<int>(sizeof(n.szTip)/sizeof(wchar_t)));return n;}
  void remove_icon(){if(icon_added){auto n=tray_data();Shell_NotifyIconW(NIM_DELETE,&n);icon_added=false;}}
  void sync_icon(){if(icon_added)return;if(!icon)icon=tray_icon();if(!icon)return;auto n=tray_data();icon_added=Shell_NotifyIconW(NIM_ADD,&n)!=FALSE;if(icon_added){n.uVersion=NOTIFYICON_VERSION_4;version4=Shell_NotifyIconW(NIM_SETVERSION,&n)!=FALSE;}}
- void reload(){prefs=load();if(runtime)runtime->profile_mask(prefs.profiles);sync_icon();}
+ void schedule_auto(UINT delay=750){if(!closing&&!suspended){auto_pending=true;SetTimer(window,auto_profile_timer,delay,nullptr);}}
+ void automatic(){KillTimer(window,auto_profile_timer);if(closing||suspended||!auto_pending||direct.joinable())return;auto_pending=false;auto_query=true;menu_query=false;direct_result=254;const auto threshold=prefs.eco_threshold;try{direct=std::thread([this,threshold]{try{auto change=predator::apply_automatic_profile(threshold);if(change)direct_result=static_cast<unsigned>(change->after);}catch(...){direct_result=255;}});}catch(...){auto_query=false;}}
+ void reload(){const auto old=prefs.eco_threshold;prefs=load();if(runtime)runtime->profile_mask(prefs.profiles);sync_icon();if(old!=prefs.eco_threshold)schedule_auto();}
  void activate(){open_settings();}
  void cancel_resume_rgb() noexcept{KillTimer(window,resume_rgb_timer);resume_rgb_pending=false;resume_rgb_armed=false;resume_rgb_due=0;}
  void arm_resume_rgb(UINT delay=resume_rgb_delay_ms) noexcept{if(!closing&&!session_locked&&resume_rgb_pending&&!resume_rgb_armed){resume_rgb_armed=SetTimer(window,resume_rgb_timer,delay,nullptr)!=0;resume_rgb_due=resume_rgb_armed?GetTickCount64()+delay:0;}}
  // Resume without a locked session uses the existing settling delay. When locked,
  // the unlock event is authoritative; cancel stale timers and coalesce events.
  void power_event(WPARAM w,LPARAM l){
-  if(w==PBT_APMSUSPEND){cancel_resume_rgb();resume_seen=false;return;}
+  if(w==PBT_APMSUSPEND){suspended=true;auto_pending=false;KillTimer(window,auto_profile_timer);cancel_resume_rgb();resume_seen=false;return;}
   if((w==PBT_APMRESUMEAUTOMATIC||w==PBT_APMRESUMESUSPEND)&&!resume_seen){
-   resume_seen=true;resume_rgb_pending=true;arm_resume_rgb();return;
+   suspended=false;resume_seen=true;resume_rgb_pending=true;arm_resume_rgb();schedule_auto(3000);return;
   }
   bool changed=w==PBT_APMPOWERSTATUSCHANGE;
   if(w==PBT_POWERSETTINGCHANGE&&l){const auto* data=reinterpret_cast<const POWERBROADCAST_SETTING*>(l);changed=IsEqualGUID(data->PowerSetting,acdc_source)||IsEqualGUID(data->PowerSetting,battery_percent);}
-  if(changed&&resume_rgb_pending)arm_resume_rgb();
+  if(changed){if(resume_rgb_pending)arm_resume_rgb();schedule_auto();}
  }
  void session_changed(predator::SessionChange s){
   if(s==predator::SessionChange::Suspend||s==predator::SessionChange::Lock)hide();
@@ -99,12 +101,11 @@ struct Host {
   if(s==predator::SessionChange::Logoff)cancel_resume_rgb();
  }
  void restore_after_resume(){if(!resume_rgb_armed||GetTickCount64()<resume_rgb_due)return;KillTimer(window,resume_rgb_timer);resume_rgb_armed=false;if(closing||session_locked||!resume_rgb_pending)return;
-  try{predator::require_ac50();}catch(...){return;}
   try{if(launch(L"--restore-unlock"))resume_rgb_pending=false;}catch(...){}
  }
- void change_profile(predator::Profile p){if(closing||direct.joinable())return;menu_query=false;direct_result=255;direct=std::thread([this,p]{try{auto before=predator::get_profile();predator::set_profile(p);direct_result=static_cast<unsigned>(p)+(before==p?10u:0u);}catch(...){}});}
+ void change_profile(predator::Profile p){if(closing||direct.joinable())return;menu_query=false;direct_result=255;direct=std::thread([this,p]{try{const bool changed=predator::set_profile(p);direct_result=static_cast<unsigned>(p)+(changed?0u:10u);}catch(...){}});}
  void request_menu(){if(closing||direct.joinable())return;GetCursorPos(&menu_point);menu_query=true;menu_status.reset();direct=std::thread([this]{try{menu_status=predator::profile_status();}catch(...){}});}
- void finish_direct(){if(!direct.joinable())return;direct.join();if(closing)return;if(menu_query){menu_query=false;menu(menu_status,menu_point);return;}if(direct_result<=4)show(predator::profile_osd(static_cast<predator::Profile>(direct_result)));gui_notify(profile_message);if(direct_result==255){if(auto h=FindWindowW(predator_ipc::gui_window,nullptr))PostMessageW(h,profile_error_message,0,0);else if(icon_added){auto n=tray_data();n.uFlags=NIF_INFO;n.dwInfoFlags=NIIF_WARNING;lstrcpynW(n.szInfoTitle,L"PredatorNative",64);lstrcpynW(n.szInfo,L"No se pudo confirmar el perfil solicitado.",256);Shell_NotifyIconW(NIM_MODIFY,&n);}}}
+ void finish_direct(){if(!direct.joinable())return;direct.join();if(closing)return;if(menu_query){menu_query=false;menu(menu_status,menu_point);if(auto_pending)schedule_auto();return;}if(auto_query){auto_query=false;if(direct_result<=4&&!suspended){show(predator::profile_osd(static_cast<predator::Profile>(direct_result)));gui_notify(profile_message);}else if(direct_result==255&&!suspended)gui_notify(profile_error_message);if(auto_pending)schedule_auto();return;}if(auto_pending)schedule_auto();if(direct_result<=4)show(predator::profile_osd(static_cast<predator::Profile>(direct_result)));gui_notify(profile_message);if(direct_result==255){if(auto h=FindWindowW(predator_ipc::gui_window,nullptr))PostMessageW(h,profile_error_message,0,0);else if(icon_added){auto n=tray_data();n.uFlags=NIF_INFO;n.dwInfoFlags=NIIF_WARNING;lstrcpynW(n.szInfoTitle,L"PredatorNative",64);lstrcpynW(n.szInfo,L"No se pudo confirmar el perfil solicitado.",256);Shell_NotifyIconW(NIM_MODIFY,&n);}}}
 
  void menu(const std::optional<predator::ProfileStatus>& status,POINT pt){auto root=CreatePopupMenu();if(!root)return;AppendMenuW(root,MF_STRING,1,L"Abrir PredatorNative");AppendMenuW(root,MF_SEPARATOR,0,nullptr);std::array<HBITMAP,5> bitmaps{};for(unsigned i=0;i<5;++i){auto p=hotkeys_model::from_tile(i);UINT flags=MF_STRING;if(!status||!(status->available&predator::profile_bit(p)))flags|=MF_GRAYED;if(status&&status->current==p)flags|=MF_CHECKED;AppendMenuW(root,flags,10+i,hotkeys_model::names[i]);bitmaps[i]=menu_icon(static_cast<int>(i));if(bitmaps[i]){MENUITEMINFOW info{};info.cbSize=sizeof(info);info.fMask=MIIM_BITMAP;info.hbmpItem=bitmaps[i];SetMenuItemInfoW(root,10+i,FALSE,&info);}}SetForegroundWindow(window);auto cmd=TrackPopupMenuEx(root,TPM_RETURNCMD|TPM_RIGHTBUTTON|TPM_NONOTIFY,pt.x,pt.y,window,nullptr);DestroyMenu(root);for(auto b:bitmaps)if(b)DeleteObject(b);PostMessageW(window,WM_NULL,0,0);if(cmd==1)open_settings();else if(cmd>=10&&cmd<15)change_profile(hotkeys_model::from_tile(cmd-10));}
 
@@ -124,6 +125,7 @@ LRESULT CALLBACK receiver(HWND h,UINT m,WPARAM w,LPARAM l){if(m==WM_NCCREATE){au
  if(host->closing)return DefWindowProcW(h,m,w,l);
  if(m==host->taskbar_created&&m!=0){host->icon_added=false;host->sync_icon();return 0;}
  if(m==tray_message){auto event=LOWORD(l);if(event==WM_CONTEXTMENU||(!host->version4&&event==WM_RBUTTONUP))host->request_menu();else if(event==NIN_SELECT||event==NIN_KEYSELECT||(!host->version4&&event==WM_LBUTTONUP))open_settings();return 0;}
+ if(m==WM_TIMER&&w==auto_profile_timer){host->automatic();return 0;}
  if(m==WM_TIMER&&w==resume_rgb_timer){host->restore_after_resume();return 0;}
  if(m==reload_message){host->reload();return 0;}
  if(m==show_profile_message&&w<=4){host->show(predator::profile_osd(static_cast<predator::Profile>(w)));return 0;}
@@ -148,8 +150,8 @@ int run(HINSTANCE instance){Handle stop_event{CreateEventW(nullptr,TRUE,FALSE,st
  register_class(instance,receiver_class,receiver);register_class(instance,osd_class,osd_proc);
  HWND h=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,receiver_class,L"",WS_POPUP,0,0,0,0,nullptr,nullptr,instance,&host);if(!h)return 2;host.window=h;
  host.source_notify=RegisterPowerSettingNotification(h,&acdc_source,DEVICE_NOTIFY_WINDOW_HANDLE);host.percent_notify=RegisterPowerSettingNotification(h,&battery_percent,DEVICE_NOTIFY_WINDOW_HANDLE);
- int result=0;try{predator::RuntimeOptions options{};options.profile_button=true;options.profile_mask=host.prefs.profiles;predator::ControllerCallbacks cb;cb.activate=[&](){host.activate();};cb.show_osd=[&](predator::OsdState s){host.show(s);};cb.session=[&](predator::SessionChange s){host.session_changed(s);};host.runtime=std::make_unique<predator::Runtime>(h,WM_APP+100,std::move(cb),predator::Preferences{},options);host.reload();gui_notify(state_message);
- auto stop_host=[&]{if(host.closing)return;host.release_thermal();host.closing=true;host.cancel_resume_rgb();host.hide();host.remove_icon();host.runtime->begin_stop();};
+ int result=0;try{predator::RuntimeOptions options{};options.profile_button=true;options.profile_mask=host.prefs.profiles;predator::ControllerCallbacks cb;cb.activate=[&](){host.activate();};cb.show_osd=[&](predator::OsdState s){host.show(s);};cb.session=[&](predator::SessionChange s){host.session_changed(s);};host.runtime=std::make_unique<predator::Runtime>(h,WM_APP+100,std::move(cb),predator::Preferences{},options);host.reload();host.schedule_auto(3000);gui_notify(state_message);
+ auto stop_host=[&]{if(host.closing)return;host.release_thermal();host.closing=true;KillTimer(h,auto_profile_timer);host.cancel_resume_rgb();host.hide();host.remove_icon();host.runtime->begin_stop();};
  for(;;){HANDLE handles[4]{};int kinds[4]{};DWORD count=0;
   if(!host.closing){handles[count]=stop_event.h;kinds[count++]=0;}
   if(auto worker=host.runtime->worker_handle()){handles[count]=worker;kinds[count++]=1;}

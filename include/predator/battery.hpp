@@ -19,7 +19,7 @@ constexpr CalibrationStatus battery_calibration_status(const BatteryLimit& b) no
  return b.status[1]==0?CalibrationStatus::Inactive:b.status[1]==1?CalibrationStatus::Active:CalibrationStatus::Unknown;
 }
 constexpr bool calibration_start_allowed(const BatteryLimit& b,bool ac,unsigned percent) noexcept {
- return battery_calibration_status(b)==CalibrationStatus::Inactive&&b.status[0]==0&&ac&&percent>=50&&percent<=100;
+ (void)ac;(void)percent;return battery_calibration_status(b)==CalibrationStatus::Inactive;
 }
 constexpr bool calibration_cancel_allowed(const BatteryLimit& b) noexcept {return battery_calibration_status(b)==CalibrationStatus::Active;}
 void set_battery_calibration(bool enabled);

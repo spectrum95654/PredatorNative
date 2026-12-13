@@ -9,12 +9,13 @@
 #include "hotkeys_model.hpp"
 #include "rgb_preferences.hpp"
 #include "thermal_model.hpp"
+#include "cpu_presets.hpp"
 namespace preferences_model {
 struct WindowPosition {int x=0,y=0;};
 inline bool operator==(WindowPosition a,WindowPosition b){return a.x==b.x&&a.y==b.y;}
 inline bool operator!=(WindowPosition a,WindowPosition b){return !(a==b);}
 inline WindowPosition clamp_position(WindowPosition p,int left,int top,int right,int bottom,int width,int height){return {std::clamp(p.x,left,(std::max)(left,right-width)),std::clamp(p.y,top,(std::max)(top,bottom-height))};}
-struct Settings {rgb::Preferences lighting=rgb::default_preferences();hotkeys_model::Preferences hotkeys;std::optional<WindowPosition> window{};thermal_model::Settings thermal{};};
+struct Settings {rgb::Preferences lighting=rgb::default_preferences();hotkeys_model::Preferences hotkeys;std::optional<WindowPosition> window{};thermal_model::Settings thermal{};cpu_presets::Settings cpu{};};
 inline WindowPosition decode_window(std::string_view text){
  WindowPosition p;unsigned seen=0;
  while(!text.empty()){
@@ -28,18 +29,25 @@ inline WindowPosition decode_window(std::string_view text){
  if(seen!=3)throw std::runtime_error("Missing window coordinate");
  return p;
 }
-inline std::string encode(const Settings& s){return "[General]\nSchemaVersion=1\n[RGB]\n"+rgb::encode(s.lighting)+"[Hotkeys]\n"+hotkeys_model::encode(s.hotkeys)+(s.window?"[Window]\nx="+std::to_string(s.window->x)+"\ny="+std::to_string(s.window->y)+"\n":std::string{})+"[Thermal]\n"+thermal_model::encode(s.thermal); }
+inline std::string encode(const Settings& s){return "[General]\nSchemaVersion=2\n[RGB]\n"+rgb::encode(s.lighting)+"[Hotkeys]\n"+hotkeys_model::encode(s.hotkeys)+(s.window?"[Window]\nx="+std::to_string(s.window->x)+"\ny="+std::to_string(s.window->y)+"\n":std::string{})+"[Thermal]\n"+thermal_model::encode(s.thermal)+"[CpuPower]\n"+cpu_presets::encode(s.cpu); }
 inline Settings decode(std::string_view text){
- if(text.size()>16384)throw std::runtime_error("Settings too large");
- std::array<std::string,5> body;unsigned seen=0;int section=-1;
+ Settings s;std::array<std::string,6> body;int section=-1;bool recognized=false;
  while(!text.empty()){
   auto end=text.find('\n');auto line=text.substr(0,end);text=end==text.npos?std::string_view{}:text.substr(end+1);
-  if(!line.empty()&&line.back()=='\r')line.remove_suffix(1);
-  if(line.empty())continue;
-  if(line.front()=='['){if(line=="[General]")section=0;else if(line=="[RGB]")section=1;else if(line=="[Hotkeys]")section=2;else if(line=="[Window]")section=3;else if(line=="[Thermal]")section=4;else throw std::runtime_error("Unknown section");const auto bit=1u<<section;if(seen&bit)throw std::runtime_error("Duplicate section");seen|=bit;}
-  else {if(section<0)throw std::runtime_error("Missing section");body[section].append(line);body[section]+='\n';}
+  if(!line.empty()&&line.back()=='\r')line.remove_suffix(1);if(line.empty()||line.front()==';'||line.front()=='#')continue;
+  if(line.front()=='['){section=-1;constexpr std::string_view names[]={"[General]","[RGB]","[Hotkeys]","[Window]","[Thermal]","[CpuPower]"};for(int i=0;i<6;++i)if(line==names[i]){section=i;recognized=true;break;}}
+  else if(section>=0){body[section].append(line);body[section]+='\n';}
  }
- if((seen&7)!=7||body[0]!="SchemaVersion=1\n")throw std::runtime_error("Invalid settings version/sections");
- Settings s{rgb::decode(body[1]),hotkeys_model::decode(body[2])};if(!rgb::complete(s.lighting))throw std::runtime_error("Incomplete RGB settings");if(seen&8)s.window=decode_window(body[3]);if(seen&16)s.thermal=thermal_model::decode(body[4]);return s;
+ if(!recognized)throw std::runtime_error("Unrecognized settings");
+ auto lines=[](std::string_view text,auto fn){while(!text.empty()){auto end=text.find('\n');auto line=text.substr(0,end);text=end==text.npos?std::string_view{}:text.substr(end+1);if(!line.empty())fn(line);}};
+ lines(body[0],[](auto l){if(l.substr(0,14)=="SchemaVersion="&&l!="SchemaVersion=1"&&l!="SchemaVersion=2")throw std::runtime_error("Unsupported settings schema");});
+ s.lighting=rgb::decode(body[1],true);
+ lines(body[2],[&](auto l){try{if(l.substr(0,9)=="profiles=")s.hotkeys.profiles=hotkeys_model::decode(std::string(l)+"\n").profiles;else if(l.substr(0,14)=="eco_threshold=")s.hotkeys.eco_threshold=hotkeys_model::decode("profiles=31\n"+std::string(l)+"\n").eco_threshold;}catch(const std::exception&){} });
+ if(!body[3].empty())try{s.window=decode_window(body[3]);}catch(const std::exception&){}
+ try{if(!body[4].empty())s.thermal=thermal_model::decode(body[4]);}catch(const std::exception&){
+  lines(body[4],[&](auto l){try{auto pos=l.find('=');if(pos==l.npos)return;auto key=l.substr(0,pos),value=l.substr(pos+1);if(key=="Selected"){auto n=thermal_model::number(value);if(n<4)s.thermal.selected=n;}else if(key.size()==5&&key.substr(0,4)=="Slot"&&key.back()>='1'&&key.back()<='4')s.thermal.slots[key.back()-'1']=thermal_model::decode_profile(value);else if(key.size()==8&&key.substr(0,7)=="Archive"&&key.back()>='5'&&key.back()<='8'){(void)thermal_model::decode_profile(value);s.thermal.archived[key.back()-'5']=std::string(value);}}catch(const std::exception&){} });
+ }
+ lines(body[5],[&](auto l){try{if(l.substr(0,9)=="Selected="&&l.size()==10&&l[9]>='0'&&l[9]<='8')s.cpu.selected=l[9]-'0';else if(l.substr(0,8)=="Custom1=")s.cpu.custom[0]=cpu_presets::parse(l.substr(8));else if(l.substr(0,8)=="Custom2=")s.cpu.custom[1]=cpu_presets::parse(l.substr(8));}catch(const std::exception&){} });
+ return s;
 }
 }

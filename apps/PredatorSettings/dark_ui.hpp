@@ -93,10 +93,28 @@ inline void module_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg,
   c.line(4,5,7,5);c.line(11,5,20,5);c.line(4,12,14,12);c.line(18,12,20,12);c.line(4,19,8,19);c.line(12,19,20,19);c.rounded(7,2,11,8,3);c.rounded(14,9,18,15,3);c.rounded(8,16,12,22,3);
  }else if(index==3){ // performance: gauge
   c.curve(4,18,{{0,12},{5,5},{12,5},{19,5},{24,12},{20,18}});c.line(4,18,20,18);c.line(12,15,17,10);c.circle(12,15,1);
+ }else if(index==5){c.rounded(5,5,19,19,3);c.rounded(9,9,15,15,1);for(int i:{8,16}){c.line(i,1,i,5);c.line(i,19,i,23);c.line(1,i,5,i);c.line(19,i,23,i);}
  }else{ // thermal: thermometer
   c.curve(9,15,{{9,11},{9,6},{9,5},{9,1},{15,1},{15,5},{15,8},{15,12},{15,15}});c.curve(15,15,{{19,17},{18,22},{12,22},{6,22},{5,17},{9,15}});c.line(12,8,12,17);c.circle(12,18,1);
  }
 }
+enum class ActionIcon : unsigned { Save=1, Reset, Check, Battery, Stop, Cancel, Export, Import, Repeat, Gear, Info };
+inline void action_glyph(IconCanvas& c,ActionIcon icon){switch(icon){
+ case ActionIcon::Save:c.path({{4,3},{17,3},{21,7},{21,21},{3,21},{3,3},{4,3}});c.path({{7,3},{7,10},{16,10},{16,3}});c.rounded(7,14,17,21,1);break;
+ case ActionIcon::Reset:c.curve(4,10,{{6,3},{17,2},{20,9},{25,18},{12,25},{5,18}});c.path({{3,4},{3,11},{10,11}});break;
+ case ActionIcon::Check:c.path({{4,12},{10,18},{21,6}});break;
+ case ActionIcon::Battery:c.rounded(2,6,20,18,2);c.path({{20,10},{23,10},{23,14},{20,14}});c.path({{11,8},{8,13},{13,13},{10,16}});break;
+ case ActionIcon::Stop:c.rounded(5,5,19,19,2);break;
+ case ActionIcon::Cancel:c.line(5,5,19,19);c.line(5,19,19,5);break;
+ case ActionIcon::Export:case ActionIcon::Import:c.path({{4,3},{15,3},{20,8},{20,21},{4,21},{4,3}});c.path({{15,3},{15,8},{20,8}});if(icon==ActionIcon::Export){c.line(12,18,12,10);c.path({{8,14},{12,10},{16,14}});}else{c.line(12,10,12,18);c.path({{8,14},{12,18},{16,14}});}break;
+ case ActionIcon::Repeat:c.path({{3,8},{3,5},{19,5},{19,9}});c.path({{15,5},{19,9},{23,5}});c.path({{21,16},{21,19},{5,19},{5,15}});c.path({{1,19},{5,15},{9,19}});break;
+ case ActionIcon::Gear:c.circle(12,12,4);c.path({{10,2},{14,2},{15,5},{18,6},{21,5},{23,9},{20,11},{20,13},{23,15},{21,19},{18,18},{15,19},{14,22},{10,22},{9,19},{6,18},{3,19},{1,15},{4,13},{4,11},{1,9},{3,5},{6,6},{9,5},{10,2}});break;
+ case ActionIcon::Info:c.circle(12,12,10);c.line(12,11,12,17);c.circle(12,7,1);break;
+ }}
+inline void paint_action(HWND h,HDC dc,ActionIcon icon){RECT r{};GetClientRect(h,&r);const auto state=SendMessageW(h,BM_GETSTATE,0,0);const auto paper=(state&BST_PUSHED)?RGB(225,225,225):tab;const auto ink=IsWindowEnabled(h)?fg:disabled;fill(dc,r,bg);rounded(dc,r,scale(h,7),paper,GetFocus()==h?outline:line);wchar_t t[256]{};GetWindowTextW(h,t,256);std::wstring title=t;bool header=false,expanded=false;if(!title.empty()&&(title.back()==L'▾'||title.back()==L'▴')){header=true;expanded=title.back()==L'▴';title.pop_back();if(!title.empty()&&title.back()==L' ')title.pop_back();}
+ int save=SaveDC(dc);if(auto f=SendMessageW(h,WM_GETFONT,0,0))SelectObject(dc,reinterpret_cast<HFONT>(f));SIZE extent{};GetTextExtentPoint32W(dc,title.c_str(),static_cast<int>(title.size()),&extent);RestoreDC(dc,save);int n=scale(h,16),gap=scale(h,6),width=r.right-r.left,cy=(r.top+r.bottom)/2;int start=header?scale(h,10):(std::max)(scale(h,4),(width-static_cast<int>(extent.cx)-n-gap)/2);{IconCanvas c(dc,start+n/2,cy,n,ink,paper);action_glyph(c,icon);}RECT text=r;text.left=start+n+gap;text.right-=header?scale(h,27):scale(h,4);label(dc,h,title.c_str(),text,(header?DT_CENTER:DT_LEFT)|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS,ink);if(header){IconCanvas c(dc,width-scale(h,15),cy,scale(h,15),ink,paper);if(expanded)c.path({{5,15},{12,8},{19,15}});else c.path({{5,9},{12,16},{19,9}});}}
+inline LRESULT CALLBACK action_proc(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR id,DWORD_PTR data){if(m==WM_NCDESTROY){RemoveWindowSubclass(h,action_proc,id);return DefSubclassProc(h,m,w,l);}if(m==WM_PAINT){PAINTSTRUCT ps{};auto dc=BeginPaint(h,&ps);paint_action(h,dc,static_cast<ActionIcon>(data));EndPaint(h,&ps);return 0;}if(m==WM_PRINTCLIENT){paint_action(h,reinterpret_cast<HDC>(w),static_cast<ActionIcon>(data));return 0;}if(m==WM_ERASEBKGND)return TRUE;auto result=DefSubclassProc(h,m,w,l);switch(m){case WM_SETTEXT:case WM_SETFONT:case WM_ENABLE:case WM_SETFOCUS:case WM_KILLFOCUS:case WM_SIZE:case WM_LBUTTONDOWN:case WM_LBUTTONUP:case WM_KEYDOWN:case WM_KEYUP:case BM_SETSTATE:InvalidateRect(h,nullptr,FALSE);break;}return result;}
+inline void action_button(HWND h,ActionIcon icon){SetWindowSubclass(h,action_proc,77,static_cast<DWORD_PTR>(icon));InvalidateRect(h,nullptr,FALSE);}
 inline void profile_icon(HDC dc,int cx,int cy,int size,int index,COLORREF ink=fg,COLORREF paper=bg){
  IconCanvas c(dc,cx,cy,size,ink,paper,predator_icons::grid,predator_icons::stroke);predator_icons::profile(c,index);
 }
