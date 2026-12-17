@@ -68,12 +68,14 @@ Consulta [Auditoría](docs/AUDIT.md) para los 24 puntos, cambios de protocolo y 
 **Autor:** Abel Elias Ledo Amachi. Este paquete no contiene una licencia explícita; no presupone derechos adicionales de redistribución.
 
 ## Motor gráfico
-PredatorNative v0.5.95 continúa v0.5.94 (base funcional v0.5.85) y enlaza estáticamente GDIEngine desde la rama main de https://github.com/spectrum95654/GDIEngine. Studio y pruebas del motor desactivados en el build de la aplicación. Se puede usar una copia local con -DFETCHCONTENT_SOURCE_DIR_GDIENGINE=... para desarrollo sin red. No se importa la antigua carpeta de settings.
+PredatorNative v0.5.96 continúa v0.5.95 (base funcional v0.5.85) y enlaza estáticamente GDIEngine desde la rama main de https://github.com/spectrum95654/GDIEngine. Studio y pruebas del motor desactivados en el build de la aplicación. Se puede usar una copia local con -DFETCHCONTENT_SOURCE_DIR_GDIENGINE=... para desarrollo sin red. No se importa la antigua carpeta de settings.
 
-### Controles y mantenimiento (v0.5.95)
+### Controles y mantenimiento (v0.5.96)
 
-- GDIEngine requiere la revisión v0.8.40 o posterior compatible en `main`. No se copia el motor en el repositorio.
+- GDIEngine requiere la revisión v0.8.41 o posterior compatible en `main`. No se copia el motor en el repositorio.
 - Controles es la primera pestaña; Térmico se conserva exclusivamente dentro de Refrigeración. El residente conserva la última pestaña en RAM.
 - Wi-Fi/Bluetooth mediante radios de Windows; brillo mediante WMI de monitor; audio mediante endpoints de Windows; la sesión GUI no registra otro monitor de micrófono. Touchpad solicita al residente el cambio del interruptor nativo de Windows, comprueba el resultado y conserva el evento físico Fn existente. Si el bloqueo físico impide activarlo, indica usar Fn. Falta verificar la escritura y la compatibilidad DRR en el PHN16-73.
 - El rendimiento solo se obtiene al expandir el apartado visible. DXGI identifica la GPU NVIDIA por LUID; PDH obtiene uso y memoria, y WDDM consulta temperatura. WMI queda como respaldo de temperatura GPU si falla WDDM; CPU/sistema mantienen las lecturas Acer. Sin NVML, MSR, estimaciones de vatios CPU/GPU ni controladores adicionales. Los valores no disponibles se muestran como —. La pantalla incluye frecuencia dinámica cuando Windows valida la configuración.
 - El instalador usa cabecera, botones, barra de progreso y log de GDIEngine. Conserva tareas, propietario, restauración RGB y desinstalador protegido.
+
+- Tema claro: fondo blanco original de PredatorNative, incluido el encabezado mediante el fondo de contenedor GDIEngine. Se conserva el tema oscuro, tarjetas, botones e instalador.

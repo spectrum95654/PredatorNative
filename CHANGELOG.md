@@ -1,3 +1,10 @@
+# v0.5.96 — Recuperar el fondo blanco
+
+- Recuperar el lienzo blanco original en el tema claro de PredatorNative utilizando la paleta de GDIEngine y su fondo de contenedor existente.
+- Cabecera y esquinas de botones coherentes con el cliente mediante GDIEngine v0.8.41 desde main.
+- No alterar el tema oscuro, el instalador, controles, residentes o la telemetría. Sin archivos eliminados.
+- 14/14 pruebas portables existentes; comprobación Windows y aspecto visual pendientes.
+
 # v0.5.95 — Corrección de compilación MSVC
 
 - Corregir C2196 en thermal_panel: conservar una sola rama WM_ERASEBKGND.

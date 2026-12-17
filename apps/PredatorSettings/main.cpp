@@ -423,7 +423,7 @@ void pump_cooling(HWND h){
 }
 void queue_cooling(HWND h,std::optional<cooling::Request> r){if(!r||!cooling::valid(*r)||!cooling_visible(h)||ui.cooling_pending)return;ui.cooling_pending=r;cooling_enable(true);if(!ui.busy())pump_cooling(h);}
 void draw_module(const DRAWITEMSTRUCT& d){int i=static_cast<int>(d.CtlID)-MODULE;bool active=i==(ui.cpu_page?4:ui.hotkeys_page?3:ui.hardware_page?2:ui.controls_page?5:ui.cooling_page?1:0);if(i!=5){gdi_engine::draw_module_tile(d,i,active);return;}
- gdi_engine::CardData card;card.title=L"Controles";card.original_tile=true;card.icon_size=40;card.state.selected=active;card.state.focused=gdi_engine::keyboard_focus_visible(d);card.contextual_icon=[](HDC dc,RECT r,COLORREF ink,COLORREF paper,const void*) noexcept {gdi_engine::draw(dc,(r.left+r.right)/2,(r.top+r.bottom)/2,(std::min)(r.right-r.left,r.bottom-r.top),gdi_engine::Glyph::Activity,ink,paper);};gdi_engine::paint_card(d.hDC,d.rcItem,ui.dpi,gdi_engine::theme_for_window(d.hwndItem),ui.font,nullptr,card);}
+ gdi_engine::CardData card;card.title=L"Controles";card.original_tile=true;card.icon_size=40;card.state.selected=active;card.state.focused=gdi_engine::keyboard_focus_visible(d);card.contextual_icon=[](HDC dc,RECT r,COLORREF ink,COLORREF paper,const void*) noexcept {gdi_engine::draw(dc,(r.left+r.right)/2,(r.top+r.bottom)/2,(std::min)(r.right-r.left,r.bottom-r.top),gdi_engine::Glyph::Activity,ink,paper);};gdi_engine::paint_card(d.hDC,d.rcItem,ui.dpi,gdi_engine::control_theme_for_window(d.hwndItem),ui.font,nullptr,card);}
 // Normal close drains pending edits and retries a failed persistence operation.
 void finish_close(HWND h){
  if(ui.cooling_pending&&!ui.busy()){pump_cooling(h);if(ui.busy())return;}
