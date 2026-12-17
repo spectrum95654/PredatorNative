@@ -1,4 +1,5 @@
 #pragma once
+#include "settings_model.hpp"
 #include "hotkeys_host.hpp"
 #include "settings_panel.hpp"
 #include "dark_ui.hpp"
@@ -12,7 +13,8 @@
 #include <optional>
 #include <stdexcept>
 namespace hotkeys_panel {
-inline constexpr int card_extra=hotkeys_model::layout::card_extra;
+inline constexpr int gap=predator::settings::layout::vertical_gap;
+inline constexpr int card_y=8+19+gap, select_y=card_y+hotkeys_model::layout::card_height+gap, tiles_y=select_y+17+gap, cycle_y=tiles_y+60+gap, checks_y=cycle_y+23+gap, eco_y=checks_y+24+gap;
 inline constexpr int profile_card=820, tile=821, cycle=826;
 inline constexpr int eco_threshold_id=841;
 inline constexpr GUID source_guid={0x5d3e9a59,0xe9d5,0x4b00,{0xa6,0xbd,0xff,0x34,0xff,0x51,0x65,0x48}};
@@ -43,20 +45,20 @@ public:
  ~Panel(){if(worker.joinable())worker.join();}
  void create(HWND h,HFONT f,HFONT title,HFONT values,HFONT battery,int d,int y){parent=h;font=f;heading=title;value_font=values;battery_font=battery;dpi=d;top=y;
   control(L"STATIC",L"Perfiles de rendimiento",0,16,8,586,19,0,true);
-  current=control(L"BUTTON",L"Perfil actual",BS_OWNERDRAW,16,28,586,hotkeys_model::layout::card_height,profile_card);
-  control(L"STATIC",L"Seleccionar perfil",0,16,98+card_extra,586,17);
-  for(unsigned i=0;i<5;++i)tiles[i]=control(L"BUTTON",hotkeys_model::names[i],BS_OWNERDRAW|WS_TABSTOP,16+118*static_cast<int>(i),117+card_extra,114,60,tile+static_cast<int>(i));
-  control(L"STATIC",L"Ciclo de perfiles",0,40,185+card_extra,562,23,0,true);
-  for(unsigned i=0;i<5;++i)cycles[i]=control(L"BUTTON",hotkeys_model::names[i],BS_AUTOCHECKBOX|WS_TABSTOP,16+118*static_cast<int>(i),211+card_extra,114,24,cycle+static_cast<int>(i));
-  control(L"STATIC",L"Eco automático (batería / USB-C PD)",0,16,247+card_extra,430,22);
-  eco_threshold=control(L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP|WS_VSCROLL,476,242+card_extra,126,220,eco_threshold_id);
+  current=control(L"BUTTON",L"Perfil actual",BS_OWNERDRAW,16,card_y,586,hotkeys_model::layout::card_height,profile_card);
+  control(L"STATIC",L"Seleccionar perfil",0,16,select_y,586,17);
+  for(unsigned i=0;i<5;++i)tiles[i]=control(L"BUTTON",hotkeys_model::names[i],BS_OWNERDRAW|WS_TABSTOP,16+118*static_cast<int>(i),tiles_y,114,60,tile+static_cast<int>(i));
+  control(L"STATIC",L"Ciclo de perfiles",0,40,cycle_y,562,23,0,true);
+  for(unsigned i=0;i<5;++i)cycles[i]=control(L"BUTTON",hotkeys_model::names[i],BS_AUTOCHECKBOX|WS_TABSTOP,16+118*static_cast<int>(i),checks_y,114,24,cycle+static_cast<int>(i));
+  control(L"STATIC",L"Eco automático (batería / USB-C PD)",0,16,eco_y+4,430,22);
+  eco_threshold=control(L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP|WS_VSCROLL,476,eco_y,126,220,eco_threshold_id);
   for(unsigned i=0;i<=100;++i){auto label=i?std::to_wstring(i)+L" %":std::wstring(L"Desactivado");SendMessageW(eco_threshold,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(label.c_str()));}
 
  }
- int height()const{return 274+card_extra;}
+ int height()const{return eco_y+30+gap;}
  void show(bool on){bool entering=on&&!shown;shown=on;for(auto h:controls)ShowWindow(h,on?SW_SHOW:SW_HIDE);notifications(on&&window_visible&&!IsIconic(parent));if(!on){pending=false;InvalidateRect(parent,nullptr,TRUE);return;}if(entering){try{prefs=hotkeys_host::load();loaded=true;}catch(...){loaded=false;}observed.reset();sync();start_work();}else sync();InvalidateRect(parent,nullptr,TRUE);}
  void visible(bool on){bool restored=on&&!window_visible;window_visible=on;notifications(shown&&on);if(shown&&restored)refresh();}
- void paint(HDC dc){if(shown)gdi_engine::draw_predator(dc,px(25),px(top+195+card_extra),px(16),gdi_engine::PredatorGlyph::ActionRepeat,dark_ui::fg,dark_ui::bg);}
+ void paint(HDC dc){if(shown)gdi_engine::draw_predator(dc,px(25),px(top+cycle_y+10),px(16),gdi_engine::PredatorGlyph::ActionRepeat,dark_ui::fg,dark_ui::bg);}
  bool draw(const DRAWITEMSTRUCT& d){int id=static_cast<int>(d.CtlID);auto r=d.rcItem;auto dc=d.hDC;
   if(id==profile_card){
    gdi_engine::PredatorActiveCardData data;std::array<std::wstring,3> vals{L"—",L"—",L"—"};

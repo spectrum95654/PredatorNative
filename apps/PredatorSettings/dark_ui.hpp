@@ -86,5 +86,5 @@ inline void attach(HWND h,const wchar_t* cls,DWORD style){
 }
 inline void help_label(HWND h,HFONT font){SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(font),TRUE);SetWindowSubclass(h,paint,Text,1);InvalidateRect(h,nullptr,FALSE);}
 inline void rgb_tabs(HWND h){set_tab_layout(h,false,30);set_tab_icon(h,0,icon_painter<PG::RgbDeviceKeyboard>);set_tab_icon(h,1,icon_painter<PG::RgbDeviceModeButton>);set_tab_icon(h,2,icon_painter<PG::RgbDeviceLid>);}
-inline void cooling_tabs(HWND h){set_tab_layout(h,false,30);set_tab_icon(h,0,icon_painter<PG::CoolingAuto>);set_tab_icon(h,1,icon_painter<PG::CoolingMax>);set_tab_icon(h,2,icon_painter<PG::CoolingManual>);set_tab_icon(h,3,icon_painter<PG::CoolingThermal>);}
+inline void cooling_tabs(HWND h){set_tab_layout(h,false,30);set_tab_icon(h,0,icon_painter<PG::CoolingAuto>);set_tab_icon(h,1,icon_painter<PG::RgbLabelSpeed>);set_tab_icon(h,2,icon_painter<PG::CoolingManual>);set_tab_icon(h,3,icon_painter<PG::CoolingThermal>);}
 }

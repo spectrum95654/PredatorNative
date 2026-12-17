@@ -37,7 +37,7 @@ int main(){
  check(layout::anchored_edge(-1920,0,520)==-532);
  check(layout::anchored_edge(0,530,520)==10);
  check(layout::anchored_edge(0,400,520)==0);
- check(layout::width==618);check(layout::prefs_body_end(true)==99);
+ check(layout::width==618);check(layout::prefs_body_end(true)==3*30+2*layout::vertical_gap);
  // Actual captured function flags and status; no command generation in simulation.
  check(battery_calibration_status({3,{1,0,0,0,0}})==CalibrationStatus::Inactive);
  check(battery_calibration_status({3,{1,1,0,0,0}})==CalibrationStatus::Active);
@@ -134,34 +134,34 @@ int main(){
  check(layout::thermal_graph_top(false)+layout::thermal_graph_height(false)==layout::thermal_graph_top(true)+layout::thermal_graph_height(true));check(layout::thermal_graph_height(false)-layout::thermal_graph_height(true)==layout::thermal_options_height);check(layout::thermal_graph_height(true)>200);
  check(wave.height==direct.height);check(wave.preview+wave.preview_height==wave.height-layout::margin);check(breathing.preview+breathing.preview_height+6==breathing.picker);
  check(direct.brightness==direct.effect&&breathing.brightness==direct.brightness);check(wave.direction==wave.speed&&direct.effect_label==direct.brightness_label);check(layout::content==586&&layout::half==289);for(bool speed:{false,true})for(bool direction:{false,true})for(bool colored:{false,true}){auto a=layout::rgb_layout(speed,direction,colored);check(a.height==direct.height);check(a.preview_height>=layout::rgb_preview_height);if(colored)check(a.preview+a.preview_height+6==a.picker);else check(a.preview+a.preview_height==a.height-layout::margin);}check(layout::cooling_height==layout::thermal_mode_height+layout::thermal_base_height+layout::thermal_status_height);
- check(layout::rgb_actions_y+layout::rgb_actions_height<layout::devices_y);
- check(layout::devices_y+34<direct.effect_label);
+ check(layout::vertical_gap==6);check(layout::rgb_actions_y+layout::rgb_actions_height+layout::vertical_gap==layout::devices_y);
+ check(layout::devices_y+34+layout::vertical_gap==direct.effect_label);check(direct.effect_label+18+layout::vertical_gap==direct.effect);check(direct.picker+26+layout::vertical_gap==direct.color);
  check(layout::prefs_top(false)>=layout::battery_header_y+layout::battery_header_height);
- check(layout::battery_header_y==layout::windows_lock_y+37);
+ check(layout::battery_header_y==layout::windows_lock_y+24+2*layout::vertical_gap-1);
  for(bool battery:{false,true})for(bool prefs:{false,true}){
   check(layout::prefs_top(battery)>=layout::battery_header_y+layout::battery_header_height);
   check(layout::system_panel_height(battery,prefs)==layout::panel_height(battery)+layout::preferences_extra_height(prefs));
  }
- check(layout::system_panel_height(false,false)==263);
- check(layout::system_panel_height(false,true)-layout::system_panel_height(false,false)==69);
+ check(layout::system_panel_height(false,false)==layout::battery_header_y+2*30+layout::vertical_gap+layout::margin);
+ check(layout::system_panel_height(false,true)-layout::system_panel_height(false,false)==2*(30+layout::vertical_gap));
  check(direct.divider>direct.brightness+28&&direct.color>direct.picker+26);
  check(wave.direction>wave.brightness+28);
  check(layout::navigation_top+layout::navigation_height<layout::panel_top);
  check(layout::system_extra(false,false)==layout::preferences_extra_height(false));
  check(layout::system_extra(false,true)-layout::system_extra(false,false)==76);
- check(layout::system_height(false)==331);
- check(layout::system_height(true)==555);
+ check(layout::system_height(false)==layout::panel_top+layout::panel_height(false));
+ check(layout::system_height(true)==layout::panel_top+layout::panel_height(true));
  check(layout::viewport_height(805,600)==600);
  check(layout::viewport_height(400,600)==400);
  check(layout::scroll_limit(674,469)==205);
  check(layout::clamp_scroll(999,674,469)==205);
  check(layout::clamp_scroll(-1,674,469)==0);
  check(layout::clamp_scroll(50,400,600)==0);
- check(layout::battery_limit_y>=layout::combo_offset+layout::combo_closed_height+9);
+ check(layout::battery_limit_y>=layout::mux_y+layout::combo_offset+layout::combo_closed_height+layout::vertical_gap);
  check(layout::battery_limit_y==layout::overdrive_y);
- check(layout::overdrive_y+30<=layout::timer_y);
+ check(layout::overdrive_y+24+layout::vertical_gap==layout::timer_y);
  check(layout::timer_y==layout::post_y);
- check(layout::post_y+30<=layout::windows_lock_y);check(layout::windows_lock_y+30<=layout::battery_header_y);
+ check(layout::post_y+24+layout::vertical_gap==layout::windows_lock_y);check(layout::windows_lock_y+30<=layout::battery_header_y);
  check(layout::battery_header_y+layout::battery_header_height<layout::telemetry_top);
  check(layout::panel_height(true)>=layout::telemetry_top+(layout::telemetry_count/2-1)*layout::telemetry_step+layout::telemetry_height);
 

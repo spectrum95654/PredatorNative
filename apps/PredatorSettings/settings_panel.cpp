@@ -141,7 +141,7 @@ int extra_height(){return settings::layout::system_extra(ui.prefs_open,ui.expand
 void layout_sections(HWND h){const int pref=settings::layout::prefs_top(ui.expanded)+(ui.expanded&&ui.cal_confirm?settings::layout::calibration_confirm_height:0);
  auto place=[&](HWND c,int x,int y){SetWindowPos(c,nullptr,px(x),px(y),0,0,SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE);};
  place(ui.prefs_header,16,pref);SetWindowTextW(ui.prefs_header,ui.prefs_open?L"Preferencias ▴":L"Preferencias ▾");
- for(unsigned i=0;i<3;++i){place(ui.prefs_buttons[i],i==1?315:16,pref+(i==2?69:34));ShowWindow(ui.prefs_buttons[i],ui.prefs_open?SW_SHOW:SW_HIDE);}
+ for(unsigned i=0;i<3;++i){place(ui.prefs_buttons[i],i==1?315:16,pref+(i==2?2*(30+settings::layout::vertical_gap):30+settings::layout::vertical_gap));ShowWindow(ui.prefs_buttons[i],ui.prefs_open?SW_SHOW:SW_HIDE);}
  SetWindowPos(h,nullptr,0,0,px(settings::layout::width),px(settings::layout::panel_height(ui.expanded)+extra_height()),SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);SendMessageW(GetParent(h),layout_changed_message,0,0);RedrawWindow(h,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN);}
 void make_battery(HWND h);
 void toggle_battery(HWND h){
@@ -155,7 +155,7 @@ void toggle_battery(HWND h){
 }
 void make_battery(HWND h){if(ui.battery_created)return;
  try{ui.battery_children.reserve(5+2*settings::layout::telemetry_count);
- ui.battery_children.push_back(control(h,L"STATIC",L"",SS_ETCHEDHORZ,16,settings::layout::battery_header_y+34,586,1));
+ ui.battery_children.push_back(control(h,L"STATIC",L"",SS_ETCHEDHORZ,16,settings::layout::battery_header_y+30+settings::layout::vertical_gap,586,1));
  for(unsigned i=0;i<battery_names.size();++i){const int y=settings::layout::telemetry_top+static_cast<int>(i%7)*settings::layout::telemetry_step;const int x=i<7?16:315;
   ui.battery_children.push_back(control(h,L"STATIC",battery_names[i],0,x,y,176,20));
   ui.values[i]=control(h,L"STATIC",L"—",SS_RIGHT|SS_ENDELLIPSIS,x+176,y,111,20);ui.battery_children.push_back(ui.values[i]);
@@ -179,7 +179,7 @@ void make_ui(HWND h){
   else{row.selection=control(h,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP|WS_VSCROLL,x,y+settings::layout::combo_offset,287,152,SELECT+static_cast<int>(i));for(int j=0;j<(i==0?3:4);++j)SendMessageW(row.selection,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(choice_name(i,j)));}
   ShowWindow(row.selection,SW_HIDE);
  }
- for(int y:{settings::layout::battery_limit_y-10,settings::layout::battery_header_y-10})control(h,L"STATIC",L"",SS_ETCHEDHORZ,16,y,586,1);
+ for(int y:{settings::layout::battery_limit_y-2-settings::layout::vertical_gap,settings::layout::battery_header_y-1-settings::layout::vertical_gap})control(h,L"STATIC",L"",SS_ETCHEDHORZ,16,y,586,1);
  ui.battery_button=control(h,L"BUTTON",L"Batería ▾",WS_TABSTOP,16,settings::layout::battery_header_y,586,settings::layout::battery_header_height,BATTERY_EXPAND);
  ui.prefs_header=control(h,L"BUTTON",L"Preferencias ▾",WS_TABSTOP,16,0,586,30,PREFS_EXPAND);
  ui.prefs_buttons[0]=control(h,L"BUTTON",L"Exportar configuración",WS_TABSTOP,16,0,287,30,prefs_export_id);

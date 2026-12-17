@@ -85,3 +85,13 @@ GDIEngine fijado a v0.8.43 (la etiqueta remota debe existir); se admite copia lo
 
 ### v0.5.98 — integración para depuración
 GDIEngine desde `main`, selector de frecuencia/DRR asíncrono, brillo por eventos, estados de radio y ajustes de Refrigeración y encabezado. Véase [informe de integración](docs/INTEGRATION_0.5.98.md).
+
+### v0.5.99 — ajustes de depuración
+Requiere GDIEngine v0.8.44 o compatible para las correcciones de paleta y slider. La referencia remota sigue siendo `main`. Si la revisión todavía no se ha publicado, extraer el ZIP del motor y pasar su ruta raíz a CMake:
+
+```powershell
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DFETCHCONTENT_SOURCE_DIR_GDIENGINE="D:/GDIEngine_v0.8.44"
+cmake --build build --config Release --parallel
+```
+
+La ruta es un ejemplo; debe apuntar al directorio que contiene el `CMakeLists.txt` de GDIEngine. Para CI remoto, publicar primero v0.8.44 en `main`. Los ZIP de PredatorNative no contienen el motor ni binarios. Véase [informe de integración](docs/INTEGRATION_0.5.99.md).

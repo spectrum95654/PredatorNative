@@ -1,3 +1,11 @@
+# v0.5.99 — Ajustes de depuración visual y brillo
+- Térmico: misma área de cuadrícula al alternar curvas e historial, manteniendo renderizadores y escalas propios.
+- Refrigeración: reutiliza `RgbLabelSpeed` para Máximo, 20 px; no modifica el catálogo del motor.
+- Controles: brillo físico durante arrastre con una solicitud WMI en vuelo, cola de último valor y separación mínima de 50 ms entre inicios programados; conserva confirmación final.
+- Separación vertical lógica de 6 px entre filas y grupos en los seis apartados; conserva geometría de cabecera/navegación y anchura de 618 px.
+- Botón Rendimiento sin sufijos. Paleta y slider corregidos por GDIEngine v0.8.44, sin incorporar una segunda copia del motor.
+- 14 pruebas portables verificadas con copia local del motor. Compilación MSVC y validación visual/física pendientes.
+
 # v0.5.98 — Integración de ajustes para depuración
 
 - GDIEngine desde main.
