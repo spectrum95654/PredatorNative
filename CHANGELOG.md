@@ -1,3 +1,13 @@
+# v0.5.92 — Migración a GDIEngine (base funcional v0.5.85)
+
+- Enlace estático mediante FetchContent desde `https://github.com/spectrum95654/GDIEngine.git`, rama `main`; referencia de API v0.8.38. Solo módulos necesarios, Studio y tests del motor deshabilitados.
+- Cabecera de una fila, marco y cierre GDIEngine; seis tarjetas de navegación, tipografía regular de 12 px, pestañas, botones con iconos, menús, desplegables, sliders, campos, interruptores, casillas, selector de colores, previews RGB, tarjeta de perfil activo, histórico y curva térmica renderizados por el motor.
+- Reutilización del selector lateral del motor y de sus OSD de iconos originales, texto 14 y tema de Windows.
+- El almacenamiento se inicia en `%LOCALAPPDATA%\GDIEngineApps\PredatorNative\settings.ini`, sin importar la antigua ubicación.
+- Matriz CPU conserva edición permanente de los 26 parámetros y los controles GDIEngine por celda (no sustituida por el DataGrid de edición temporal); no se cambia el significado de los valores.
+- Sin modificaciones en src/ ni include/predator/ (protocolos y hardware); se conserva GUI y Hotkeys en un único EXE, cierre automático y excepciones de Refrigeración, controles térmicos y restauración RGB.
+- Se ejecutaron 13 pruebas portables en Linux con g++ y las cabeceras de la versión local aprobada del motor. Build nativo AMD64 e inspección PE/importaciones se ejecutarán en el workflow de Windows, en paralelo con las pruebas portables. Pendientes confirmar la rama remota efectiva, la compilación MSVC y validar la GUI en Windows/hardware.
+
 # Historial de cambios
 
 ## v0.5.85

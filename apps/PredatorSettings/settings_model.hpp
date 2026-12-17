@@ -20,8 +20,8 @@ struct BatteryRefresh {
 };
 // Logical client geometry at 96 DPI. Combo dropdown lists are not part of the closed page height.
 namespace layout {
-inline constexpr int width=618, inset=16, content=width-2*inset, half=(content-8)/2, header_extra=16, panel_top=131+header_extra, margin=14, rgb_actions_y=130+header_extra,rgb_actions_height=30, devices_y=169+header_extra;
-inline constexpr int navigation_top=73,navigation_height=66;
+inline constexpr int width=618, inset=16, content=width-2*inset, half=(content-8)/2, header_extra=-11, panel_top=131+header_extra, margin=14, rgb_actions_y=130+header_extra,rgb_actions_height=30, devices_y=169+header_extra;
+inline constexpr int navigation_top=32,navigation_height=66;
 inline constexpr int mux_y=4, usb_y=4, combo_offset=21, combo_closed_height=32;
 inline constexpr int battery_limit_y=72,overdrive_y=72,timer_y=107,post_y=107,
  windows_lock_y=142,battery_header_y=179,battery_header_height=30;

@@ -30,7 +30,7 @@ target_include_directories(rgb_app_tests PRIVATE ${PROJECT_SOURCE_DIR}/apps/Pred
 target_link_libraries(rgb_app_tests PRIVATE predator_rgb_preferences)
 add_test(NAME rgb_app COMMAND rgb_app_tests)
 add_executable(settings_app_tests settings_app_tests.cpp)
-target_include_directories(settings_app_tests PRIVATE ${PROJECT_SOURCE_DIR}/apps/PredatorSettings)
+target_include_directories(settings_app_tests PRIVATE "${PREDATOR_GDI_HEADER_DIR}" ${PROJECT_SOURCE_DIR}/apps/PredatorSettings)
 target_link_libraries(settings_app_tests PRIVATE predator_protocol)
 add_test(NAME settings_app COMMAND settings_app_tests)
 add_executable(preferences_tests preferences_tests.cpp)

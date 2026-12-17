@@ -6,7 +6,7 @@
 #include <filesystem>
 namespace preferences_store {
 using preferences_model::Settings;
-inline std::filesystem::path path(){DWORD n=GetEnvironmentVariableW(L"LOCALAPPDATA",nullptr,0);if(!n)throw std::runtime_error("LOCALAPPDATA");std::wstring p(n,L'\0');DWORD len=GetEnvironmentVariableW(L"LOCALAPPDATA",p.data(),n);if(!len||len>=n)throw std::runtime_error("LOCALAPPDATA");p.resize(len);return std::filesystem::path(p)/L"PredatorNative"/L"settings.ini";}
+inline std::filesystem::path path(){DWORD n=GetEnvironmentVariableW(L"LOCALAPPDATA",nullptr,0);if(!n)throw std::runtime_error("LOCALAPPDATA");std::wstring p(n,L'\0');DWORD len=GetEnvironmentVariableW(L"LOCALAPPDATA",p.data(),n);if(!len||len>=n)throw std::runtime_error("LOCALAPPDATA");p.resize(len);return std::filesystem::path(p)/L"GDIEngineApps"/L"PredatorNative"/L"settings.ini";}
 // Short-lived interprocess lock. No polling, worker or permanently open handle.
 class Lock {
  HANDLE h_{};

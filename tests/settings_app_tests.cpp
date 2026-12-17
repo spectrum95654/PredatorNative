@@ -1,9 +1,10 @@
 #include "temperature_history.hpp"
 #include "hotkeys_model.hpp"
-#include "profile_geometry.hpp"
+#include <GDIProfileGeometry.hpp>
+namespace predator_icons=gdi_engine::predator_geometry;
 #include <initializer_list>
 #include <vector>
-#include "../apps/common/color_picker_model.hpp"
+#include <GDIColorModel.hpp>
 #include "cpu_power_model.hpp"
 #include "settings_model.hpp"
 #include "cooling_model.hpp"
@@ -55,7 +56,7 @@ int main(){
  check(layout::calibration_buttons_y+28+layout::margin==layout::expanded_panel_height);
 
  // Color picker model: exact 8-bit RGB round trip, input and spectrum edges.
- namespace cp=color_picker::model;
+ namespace cp=gdi_engine::color_model;
  for(unsigned r=0;r<=255;r+=17)for(unsigned g=0;g<=255;g+=17)for(unsigned b=0;b<=255;b+=17){
   const auto c=cp::unpack((r<<16)|(g<<8)|b);check(cp::pixel(cp::rgb(cp::hsv(c)))==cp::pixel(c));
  }
@@ -123,8 +124,8 @@ int main(){
  for(auto raw:{2ULL,0x101ULL,0x200ULL,0xff00ULL,0x10000ULL})reject([raw]{decode_post_animation(raw);});
  check(!valid(Field::PostAnimation,2));
  // Every RGB effect layout uses one model for coordinates and height.
- temperature_history::History history;history.add(0,100,46);history.add(0,100,47);check(history.channels[0].count==1&&history.channels[0].at(0).value==47);history.gap(200);check(history.channels[0].at(1).value==0);history.add(0,150,49);check(history.channels[0].count==2);for(unsigned i=0;i<4000;++i)history.add(0,300+i,50);check(history.channels[0].count==temperature_history::capacity);check(history.channels[0].at(history.channels[0].count-1).tick==4299);check(history.channels[1].count==0);check(sizeof(temperature_history::History)<64*1024);history.add(1,100,40);history.add(1,100+(1ULL<<32),41);check(history.channels[1].count==1&&history.channels[1].at(0).value==41);
- check(history.channels[0].first_at_or_after(4299)==history.channels[0].count-1);check(history.channels[0].first_at_or_after(4300)==history.channels[0].count);check(history.channels[0].first_at_or_after(0)==0);check(predator::cooling::dismiss_on_blur(false,false)&&predator::cooling::dismiss_on_blur(false,true)&&!predator::cooling::dismiss_on_blur(true,false)&&predator::cooling::dismiss_on_blur(true,true));
+ temperature_history::History history;history.add(0,100,46);history.add(0,100,47);check(history.channels[0].size()==1&&history.channels[0].at(0).value==47);history.gap(200);check(history.channels[0].at(1).value==0);history.add(0,150,49);check(history.channels[0].size()==2);for(unsigned i=0;i<4000;++i)history.add(0,300+i,50);check(history.channels[0].size()==temperature_history::capacity);check(history.channels[0].at(history.channels[0].size()-1).tick==4299);check(history.channels[1].size()==0);check(sizeof(temperature_history::History)<64*1024);history.add(1,100,40);history.add(1,100+(1ULL<<32),41);check(history.channels[1].size()==1&&history.channels[1].at(0).value==41);
+ check(history.channels[0].first_at_or_after(4299)==history.channels[0].size()-1);check(history.channels[0].first_at_or_after(4300)==history.channels[0].size());check(history.channels[0].first_at_or_after(0)==0);check(predator::cooling::dismiss_on_blur(false,false)&&predator::cooling::dismiss_on_blur(false,true)&&!predator::cooling::dismiss_on_blur(true,false)&&predator::cooling::dismiss_on_blur(true,true));
  check(history.range==300&&!history.close_on_blur&&!history.menu_open);check(temperature_history::ranges==std::array<unsigned,8>{30,60,120,300,600,900,1800,3600});
  auto direct=layout::rgb_layout(false,false,true), dynamic=layout::rgb_layout(true,false,false), breathing=layout::rgb_layout(true,false,true), wave=layout::rgb_layout(true,true,false);
  check(direct.height==direct.color+25+layout::margin);
@@ -149,8 +150,8 @@ int main(){
  check(layout::system_extra(false,false,false)==layout::preferences_extra_height(false)+40);
  check(layout::system_extra(false,true,false)-layout::system_extra(false,false,false)==layout::credits_body_height);
  check(layout::system_extra(false,false,true)-layout::system_extra(false,false,false)==76);
- check(layout::system_height(false)==370);
- check(layout::system_height(true)==594);
+ check(layout::system_height(false)==343);
+ check(layout::system_height(true)==567);
  check(layout::viewport_height(805,600)==600);
  check(layout::viewport_height(400,600)==400);
  check(layout::scroll_limit(674,469)==205);

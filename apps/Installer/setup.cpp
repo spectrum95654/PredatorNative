@@ -1,6 +1,7 @@
 #include "../common/ipc_names.hpp"
 #include <windows.h>
-#include "../common/rounded_checkbox.hpp"
+#include <GDIRoundedCheckbox.hpp>
+namespace rounded_checkbox=gdi_engine::rounded_checkbox;
 #include "predator_version.hpp"
 #include "../common/task_scheduler.hpp"
 #pragma comment(linker, "\"/manifestdependency:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
