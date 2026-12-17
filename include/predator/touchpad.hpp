@@ -27,7 +27,7 @@ public:
 namespace predator {
 // Native Windows Precision Touchpad switch. The physical APGeEvent remains separate.
 std::optional<bool> windows_touchpad_enabled() noexcept;
-bool send_windows_touchpad_toggle() noexcept;
+
 // Asynchronous WMI subscription; sends confirmed ON/OFF as wParam, no polling.
 class TouchpadMonitor {
  struct Impl;std::unique_ptr<Impl> impl_;

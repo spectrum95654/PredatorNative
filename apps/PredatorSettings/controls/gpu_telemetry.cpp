@@ -22,24 +22,6 @@ std::optional<DXGI_ADAPTER_DESC1> adapter() {
   if(result)return {};result=d;
  }return result;
 }
-// Documented WDDM 2.4 ABI. Keep the minimal x64 structures local so the
-// regular SDK is sufficient (no WDK install). KMTQAITYPE_ADAPTERPERFDATA=62.
-struct OpenAdapter {LUID luid;UINT handle;};
-struct CloseAdapter {UINT handle;};
-struct AdapterQuery {UINT handle,type;void* data;UINT bytes;};
-struct PerfData {UINT physical;alignas(8) ULONGLONG memory_frequency,max_memory_frequency,max_memory_frequency_oc,memory_bandwidth,pcie_bandwidth;ULONG fan,power,temperature;UCHAR power_state;};
-static_assert(sizeof(PerfData)==64&&offsetof(PerfData,temperature)==56&&offsetof(PerfData,power_state)==60);
-static_assert(sizeof(AdapterQuery)==24&&sizeof(OpenAdapter)==12);
-Temperature temperature(const DXGI_ADAPTER_DESC1& d) noexcept {
- auto lib=GetModuleHandleW(L"gdi32.dll");if(!lib)return {};
- using Open=LONG(WINAPI*)(OpenAdapter*);using Close=LONG(WINAPI*)(const CloseAdapter*);using Query=LONG(WINAPI*)(const AdapterQuery*);
- auto open=reinterpret_cast<Open>(GetProcAddress(lib,"D3DKMTOpenAdapterFromLuid"));auto close=reinterpret_cast<Close>(GetProcAddress(lib,"D3DKMTCloseAdapter"));auto query=reinterpret_cast<Query>(GetProcAddress(lib,"D3DKMTQueryAdapterInfo"));
- if(!open||!close||!query)return {};
- OpenAdapter a{d.AdapterLuid,0};if(open(&a)!=0||!a.handle)return {};
- PerfData p{};AdapterQuery q{a.handle,62,&p,sizeof(p)};auto status=query(&q);CloseAdapter c{a.handle};close(&c);
- if(status!=0)return {};
- return {temperature_tenths(p.temperature,p.power_state==1),true};
-}
 bool valid(DWORD status){return status==PDH_CSTATUS_VALID_DATA||status==PDH_CSTATUS_NEW_DATA;}
 template<class Fn> void array(PDH_HCOUNTER h,DWORD format,Fn fn){
  if(!h)return;
@@ -50,7 +32,6 @@ template<class Fn> void array(PDH_HCOUNTER h,DWORD format,Fn fn){
  for(DWORD i=0;i<count;++i)if(items[i].szName&&valid(items[i].FmtValue.CStatus))fn(std::wstring(items[i].szName),items[i].FmtValue);
 }
 }
-Temperature read_temperature() noexcept {try{auto d=adapter();return d?temperature(*d):Temperature{std::nullopt,true};}catch(...){return {};}}
 struct Meter::Impl{
  PDH_HQUERY query=nullptr;PDH_HCOUNTER engine=nullptr,dedicated=nullptr,shared=nullptr;
  std::optional<DXGI_ADAPTER_DESC1> gpu;
@@ -66,7 +47,7 @@ Meter::Meter()=default;Meter::~Meter()=default;
 Sample Meter::Read(){
  Sample out;try{if(!impl_)impl_=std::make_unique<Impl>();auto& m=*impl_;if(!m.gpu){out.native_temperature_answered=true;return out;}
  const auto& d=*m.gpu;out.total=d.DedicatedVideoMemory;out.shared_total=d.SharedSystemMemory;
- auto t=temperature(d);out.temperature=t.value;out.native_temperature_answered=t.answered;
+
  if(!m.query||PdhCollectQueryData(m.query)!=ERROR_SUCCESS)return out;
  const uint32_t high=static_cast<uint32_t>(d.AdapterLuid.HighPart),low=static_cast<uint32_t>(d.AdapterLuid.LowPart);
  std::vector<std::pair<EngineKey,double>> rows;

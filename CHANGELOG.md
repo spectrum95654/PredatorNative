@@ -1,3 +1,21 @@
+# v0.5.98 — Integración de ajustes para depuración
+
+- GDIEngine desde main.
+- Frecuencia fija y DRR en un desplegable asíncrono.
+- Brillo WMI independiente, eventos y diagnóstico.
+- Radios con estados visuales y verificación.
+- Refrigeración, barra térmica y avisos contextuales.
+- Véase docs/INTEGRATION_0.5.98.md para alcance y validación pendiente.
+
+# v0.5.97 — Primera integración (validación Windows pendiente)
+
+- GDIEngine v0.8.43 fijado por etiqueta.
+- Touchpad indicador; retirada de inyección de teclas y rechazo IPC de escritura.
+- Temperatura CPU/GPU Acer WMI; retirada de consultas WDDM de temperatura.
+- Brillo: Timeout VT_I4 y habilitación tras lectura válida.
+- Frecuencias: consulta inicial diferida; lectura DRR sin SDC_VALIDATE. Selector único y trabajo asíncrono pendientes.
+- 14/14 pruebas portables; no compilado en MSVC.
+
 # v0.5.96 — Recuperar el fondo blanco
 
 - Recuperar el lienzo blanco original en el tema claro de PredatorNative utilizando la paleta de GDIEngine y su fondo de contenedor existente.

@@ -51,7 +51,7 @@ inline constexpr int rgb_height=devices_y+42+20+28+8+20+28+18+rgb_preview_height
 inline constexpr int thermal_mode_height=40, thermal_base_height=473, thermal_options_height=108,thermal_status_height=0;
 inline constexpr int cooling_height=thermal_mode_height+thermal_base_height+thermal_status_height;
 constexpr int thermal_graph_top(bool expanded) noexcept{return 36+(expanded?thermal_options_height:0);}
-constexpr int thermal_graph_height(bool expanded) noexcept{return thermal_base_height-thermal_graph_top(expanded)-24;}
+constexpr int thermal_graph_height(bool expanded) noexcept{return thermal_base_height-thermal_graph_top(expanded)-6;}
 constexpr RgbLayout rgb_layout(bool speed,bool direction,bool colors) noexcept {
  RgbLayout r{};r.effect_label=r.brightness_label=devices_y+42;r.effect=r.brightness=r.effect_label+20;int end=r.brightness+28;
  r.speed_label=r.direction_label=end+8;r.speed=r.direction=r.speed_label+20;if(speed||direction)end=r.speed+28;

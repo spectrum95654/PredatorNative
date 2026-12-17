@@ -30,7 +30,7 @@ constexpr auto& receiver_class=predator_ipc::hotkeys_window;
 
 constexpr UINT tray_message=WM_APP+205,reload_message=WM_APP+206,show_profile_message=WM_APP+207;
 constexpr UINT tray_id=1;
-constexpr UINT_PTR resume_rgb_timer=8, auto_profile_timer=9,touchpad_timer=10;
+constexpr UINT_PTR resume_rgb_timer=8, auto_profile_timer=9;
 // Match the logon task's 10-second hardware settling time.
 constexpr UINT resume_rgb_delay_ms=10000,unlock_rgb_delay_ms=3000;
 constexpr GUID acdc_source={0x5d3e9a59,0xe9D5,0x4b00,{0xa6,0xbd,0xff,0x34,0xff,0x51,0x65,0x48}};
@@ -47,33 +47,9 @@ struct Host {
  hotkeys_model::Preferences prefs{};HWND window{};HICON icon{};bool icon_added=false,version4=false;UINT taskbar_created=RegisterWindowMessageW(L"TaskbarCreated");std::thread direct;bool closing=false,menu_query=false,auto_query=false,auto_pending=false,suspended=false,resume_rgb_pending=false,resume_rgb_armed=false,resume_seen=false,session_locked=false;ULONGLONG resume_rgb_due=0;HPOWERNOTIFY source_notify{},percent_notify{};unsigned direct_result=255;std::optional<predator::ProfileStatus> menu_status;POINT menu_point{};
  thermal_runtime::Handle thermal_process,thermal_gate,thermal_clean,thermal_stop_event;
  bool thermal_warned=false;
- std::optional<bool> touch_requested;ULONGLONG touch_deadline=0;bool touch_osd_seen=false;
  std::optional<bool> physical_touch() const noexcept{return runtime?runtime->touchpad_state():std::nullopt;}
  std::optional<bool> effective_touch() const noexcept{return predator::effective_touchpad(predator::windows_touchpad_enabled(),physical_touch());}
  static unsigned touch_code(std::optional<bool> state) noexcept{return state?(*state?2:1):0;}
- void finish_touch(unsigned status,bool display_osd=false){
-  const auto request=touch_requested;const bool already_shown=touch_osd_seen;
-  KillTimer(window,touchpad_timer);touch_requested.reset();touch_deadline=0;touch_osd_seen=false;
-  const auto state=effective_touch();gui_notify(predator_ipc::touchpad_result_message,status,touch_code(state));
-  if(display_osd&&status==1&&request&&state&&*request==*state&&!already_shown)show(predator::touchpad_osd(*state));
- }
- bool request_touch(bool enabled){
-  if(closing||suspended||session_locked||touch_requested)return false;
-  auto windows=predator::windows_touchpad_enabled();auto physical=physical_touch();
-  touch_requested=enabled;touch_osd_seen=false;
-  if(!windows){finish_touch(0);return true;}
-  if(*windows==enabled){finish_touch(enabled&&physical&&!*physical?2:1);return true;}
-  touch_deadline=GetTickCount64()+1200;
-  if(!SetTimer(window,touchpad_timer,100,nullptr)||!predator::send_windows_touchpad_toggle()){finish_touch(0);return true;}
-  return true;
- }
- void verify_touch(){
-  if(!touch_requested){KillTimer(window,touchpad_timer);return;}
-  const bool desired=*touch_requested;auto windows=predator::windows_touchpad_enabled();auto state=effective_touch();
-  if(windows&&*windows==desired&&state&&*state==desired){finish_touch(1,true);return;}
-  if(GetTickCount64()>=touch_deadline)finish_touch(windows&&*windows==desired&&desired?2:0);
- }
- void cancel_touch(){if(touch_requested)finish_touch(0);}
 
  bool watch_thermal(DWORD pid,HWND worker){
   if(closing||thermal_process.h||thermal_gate.h||!pid||!worker)return false;
@@ -112,7 +88,7 @@ struct Host {
  // Resume without a locked session uses the existing settling delay. When locked,
  // the unlock event is authoritative; cancel stale timers and coalesce events.
  void power_event(WPARAM w,LPARAM l){
-  if(w==PBT_APMSUSPEND){suspended=true;cancel_touch();auto_pending=false;KillTimer(window,auto_profile_timer);cancel_resume_rgb();resume_seen=false;return;}
+  if(w==PBT_APMSUSPEND){suspended=true;auto_pending=false;KillTimer(window,auto_profile_timer);cancel_resume_rgb();resume_seen=false;return;}
   if((w==PBT_APMRESUMEAUTOMATIC||w==PBT_APMRESUMESUSPEND)&&!resume_seen){
    suspended=false;resume_seen=true;resume_rgb_pending=true;arm_resume_rgb();schedule_auto(3000);return;
   }
@@ -122,9 +98,9 @@ struct Host {
  }
  void session_changed(predator::SessionChange s){
   if(s==predator::SessionChange::Suspend||s==predator::SessionChange::Lock)hide();
-  if(s==predator::SessionChange::Lock){session_locked=true;cancel_touch();KillTimer(window,resume_rgb_timer);resume_rgb_armed=false;}
+  if(s==predator::SessionChange::Lock){session_locked=true;KillTimer(window,resume_rgb_timer);resume_rgb_armed=false;}
   if(s==predator::SessionChange::Unlock){session_locked=false;KillTimer(window,resume_rgb_timer);resume_rgb_armed=false;resume_rgb_pending=true;arm_resume_rgb(unlock_rgb_delay_ms);}
-  if(s==predator::SessionChange::Logoff){cancel_touch();cancel_resume_rgb();}
+  if(s==predator::SessionChange::Logoff){cancel_resume_rgb();}
  }
  void restore_after_resume(){if(!resume_rgb_armed||GetTickCount64()<resume_rgb_due)return;KillTimer(window,resume_rgb_timer);resume_rgb_armed=false;if(closing||session_locked||!resume_rgb_pending)return;
   try{if(launch(L"--restore-unlock"))resume_rgb_pending=false;}catch(...){}
@@ -143,7 +119,7 @@ struct Host {
 
  void hide() noexcept{indicator.close();}
  void show(predator::OsdState state){
-  if(touch_requested&&state==predator::touchpad_osd(*touch_requested))touch_osd_seen=true;
+
   DWORD light=1,size=sizeof(light);RegGetValueW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",L"AppsUseLightTheme",RRF_RT_REG_DWORD,nullptr,&light,&size);
   gdi_engine::set_window_theme(window,light==0);indicator.show_osd(window,static_cast<gdi_engine::OsdState>(state),0,predator::osd_reference_duration_ms);
  }
@@ -154,14 +130,14 @@ LRESULT CALLBACK receiver(HWND h,UINT m,WPARAM w,LPARAM l){if(m==WM_NCCREATE){au
  if(host->closing)return DefWindowProcW(h,m,w,l);
  static unsigned last_page=5; // host process lifetime, never persisted
  if(m==predator_ipc::touchpad_get_message)return Host::touch_code(host->effective_touch());
- if(m==predator_ipc::touchpad_set_message)return (w==1||w==2)&&host->request_touch(w==2)?1:0;
+ if(m==predator_ipc::touchpad_set_message)return 0; // Legacy write IPC deliberately rejected.
  if(m==predator_ipc::page_get_message)return last_page+1;
  if(m==predator_ipc::page_set_message){if(w<6)last_page=static_cast<unsigned>(w);return 1;}
  if(m==host->taskbar_created&&m!=0){host->icon_added=false;host->sync_icon();return 0;}
  if(m==tray_message){auto event=LOWORD(l);if(event==WM_CONTEXTMENU||(!host->version4&&event==WM_RBUTTONUP))host->request_menu();else if(event==NIN_SELECT||event==NIN_KEYSELECT||(!host->version4&&event==WM_LBUTTONUP))open_settings();return 0;}
  if(m==WM_TIMER&&w==auto_profile_timer){host->automatic();return 0;}
  if(m==WM_TIMER&&w==resume_rgb_timer){host->restore_after_resume();return 0;}
- if(m==WM_TIMER&&w==touchpad_timer){host->verify_touch();return 0;}
+
  if(m==reload_message){host->reload();return 0;}
  if(m==show_profile_message&&w<=4){host->show(predator::profile_osd(static_cast<predator::Profile>(w)));return 0;}
  if(m==WM_POWERBROADCAST)host->power_event(w,l);
@@ -186,7 +162,7 @@ int run(HINSTANCE instance){Handle stop_event{CreateEventW(nullptr,TRUE,FALSE,st
  HWND h=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,receiver_class,L"",WS_POPUP,0,0,0,0,nullptr,nullptr,instance,&host);if(!h)return 2;host.window=h;
  host.source_notify=RegisterPowerSettingNotification(h,&acdc_source,DEVICE_NOTIFY_WINDOW_HANDLE);host.percent_notify=RegisterPowerSettingNotification(h,&battery_percent,DEVICE_NOTIFY_WINDOW_HANDLE);
  int result=0;try{predator::RuntimeOptions options{};options.profile_button=true;options.profile_mask=host.prefs.profiles;predator::ControllerCallbacks cb;cb.activate=[&](){host.activate();};cb.show_osd=[&](predator::OsdState s){host.show(s);};cb.session=[&](predator::SessionChange s){host.session_changed(s);};host.runtime=std::make_unique<predator::Runtime>(h,WM_APP+100,std::move(cb),predator::Preferences{},options);host.reload();host.schedule_auto(3000);gui_notify(state_message);
- auto stop_host=[&]{if(host.closing)return;host.release_thermal();host.closing=true;host.cancel_touch();KillTimer(h,auto_profile_timer);host.cancel_resume_rgb();host.hide();host.remove_icon();host.runtime->begin_stop();};
+ auto stop_host=[&]{if(host.closing)return;host.release_thermal();host.closing=true;KillTimer(h,auto_profile_timer);host.cancel_resume_rgb();host.hide();host.remove_icon();host.runtime->begin_stop();};
  for(;;){HANDLE handles[4]{};int kinds[4]{};DWORD count=0;
   if(!host.closing){handles[count]=stop_event.h;kinds[count++]=0;}
   if(auto worker=host.runtime->worker_handle()){handles[count]=worker;kinds[count++]=1;}

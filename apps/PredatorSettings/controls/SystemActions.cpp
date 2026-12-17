@@ -82,7 +82,7 @@ LONG configure(DisplayState& s,const wchar_t* display,bool enabled,bool apply){
 }
 }
 DynamicRefresh ReadDynamicRefresh(const wchar_t* display) noexcept{
- try{auto s=active_internal(display);if(!s)return {};bool enabled=(s->paths[s->path].flags&boost)!=0;return {true,enabled,configure(*s,display,!enabled,false)==ERROR_SUCCESS};}catch(...){return {};}
+ try{auto s=active_internal(display);if(!s)return {};bool enabled=(s->paths[s->path].flags&boost)!=0;auto physical=physical_rate(*s);return {true,enabled,enabled || (physical && static_cast<double>(physical->Numerator)/physical->Denominator>=119.0 && (s->paths[s->path].flags&virtual_mode)!=0)};}catch(...){return {};}
 }
 LONG SetDynamicRefresh(const wchar_t* display,bool enabled) noexcept{
  try{auto s=active_internal(display);if(!s)return ERROR_NOT_SUPPORTED;

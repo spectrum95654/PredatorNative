@@ -22,14 +22,38 @@
 #include <atomic>
 #include <vector>
 #include <set>
+#include <powrprof.h>
+#include <GDILoading.hpp>
+#include <detail/GDITechnicalGeometry.hpp>
 namespace controls_panel {
-inline constexpr UINT audio_message=WM_APP+110,radio_message=WM_APP+111,sample_message=WM_APP+112;
+inline constexpr UINT audio_message=WM_APP+110,radio_message=WM_APP+111,sample_message=WM_APP+112,display_done=WM_APP+114,brightness_done=WM_APP+115,initialize_message=WM_APP+116,brightness_event_message=WM_APP+118;
+inline constexpr GUID brightness_event_guid={0x8ffee2c6,0x2d01,0x46be,{0xad,0xb9,0x39,0x8a,0xdd,0xc5,0xb4,0xff}};
 inline constexpr int wifi_id=1101,bt_id=1102,touch_id=1103,mic_id=1104,brightness_id=1105,step_id=1106,project_id=1107,hz_id=1108,volume_id=1109,mute_id=1110,output_id=1111,input_id=1112,performance_id=1113,drr_id=1114;
+// Event subscription is scoped to the visible Controls panel, like audio/radio.
+// The sink never touches HWND controls from a WMI callback thread.
+class BrightnessEventSink final:public IWbemObjectSink{
+ std::atomic<ULONG> refs{1};std::atomic<HWND> receiver;WPARAM serial;
+public:
+ BrightnessEventSink(HWND h,WPARAM g):receiver(h),serial(g){}
+ void detach()noexcept{receiver.store(nullptr);}
+ HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid,void** out)override{if(!out)return E_POINTER;*out=nullptr;if(iid==IID_IUnknown||iid==IID_IWbemObjectSink){*out=static_cast<IWbemObjectSink*>(this);AddRef();return S_OK;}return E_NOINTERFACE;}
+ ULONG STDMETHODCALLTYPE AddRef()override{return ++refs;}
+ ULONG STDMETHODCALLTYPE Release()override{auto n=--refs;if(!n)delete this;return n;}
+ HRESULT STDMETHODCALLTYPE Indicate(LONG n,IWbemClassObject**)override{if(n>0)if(auto h=receiver.load())PostMessageW(h,brightness_event_message,serial,0);return WBEM_S_NO_ERROR;}
+ HRESULT STDMETHODCALLTYPE SetStatus(LONG,HRESULT,BSTR,IWbemClassObject*)override{return WBEM_S_NO_ERROR;}
+};
+struct BrightnessEvents{
+ predator::Wmi w{L"ROOT\\WMI"};predator::ComPtr<BrightnessEventSink> sink;bool subscribed=false;
+ BrightnessEvents(HWND h,WPARAM g){sink.Attach(new BrightnessEventSink(h,g));struct B{BSTR v;explicit B(const wchar_t* t):v(SysAllocString(t)){if(!v)throw std::bad_alloc();}~B(){SysFreeString(v);}} lang(L"WQL"),query(L"SELECT * FROM WmiMonitorBrightnessEvent");predator::hr_check(w.services()->ExecNotificationQueryAsync(lang.v,query.v,0,nullptr,sink.Get()),"Brightness event");subscribed=true;}
+ ~BrightnessEvents(){if(sink)sink->detach();if(subscribed)w.services()->CancelAsyncCall(sink.Get());}
+};
 inline int brightness(std::optional<unsigned> requested={}){
- predator::Wmi w(L"ROOT\\WMI");auto items=w.query(L"SELECT CurrentBrightness, InstanceName FROM WmiMonitorBrightness WHERE Active=TRUE");
- if(items.empty())return -1;
+ predator::Wmi w(L"ROOT\\WMI");auto items=w.query(L"SELECT CurrentBrightness, InstanceName, Level FROM WmiMonitorBrightness WHERE Active=TRUE");
+ if(items.size()!=1)return -1;
  auto value=predator::wmi_number(items.front().Get(),L"CurrentBrightness");if(value>100)return -1;
  if(!requested||*requested==value)return static_cast<int>(value);
+ // WMI Level is optional; honor discrete brightness levels when reported.
+ VARIANT levels{};VariantInit(&levels);if(SUCCEEDED(items.front()->Get(L"Level",0,&levels,nullptr,nullptr))&&levels.vt==(VT_ARRAY|VT_UI1)&&levels.parray&&SafeArrayGetDim(levels.parray)==1){LONG lo=0,hi=-1;if(SUCCEEDED(SafeArrayGetLBound(levels.parray,1,&lo))&&SUCCEEDED(SafeArrayGetUBound(levels.parray,1,&hi))&&hi-lo<256){unsigned closest=*requested;int distance=101;for(LONG i=lo;i<=hi;++i){BYTE n=0;if(SUCCEEDED(SafeArrayGetElement(levels.parray,&i,&n))&&n<=100){int d=std::abs(int(n)-int(*requested));if(d<distance){closest=n;distance=d;}}}*requested=closest;}}VariantClear(&levels);if(*requested==value)return static_cast<int>(value);
  auto name=predator::wmi_text(items.front().Get(),L"InstanceName");
  auto methods=w.query(L"SELECT * FROM WmiMonitorBrightnessMethods WHERE Active=TRUE");
  for(auto& item:methods){if(predator::wmi_text(item.Get(),L"InstanceName")!=name)continue;auto path=predator::wmi_text(item.Get(),L"__PATH");if(path.empty())continue;
@@ -38,12 +62,12 @@ inline int brightness(std::optional<unsigned> requested={}){
   predator::hr_check(svc->GetObject(cn.v,0,nullptr,cls.GetAddressOf(),nullptr),"Brightness class");
   predator::hr_check(cls->GetMethod(method.v,0,signature.GetAddressOf(),nullptr),"Brightness method");
   predator::hr_check(signature->SpawnInstance(0,in.GetAddressOf()),"Brightness input");
-  VARIANT arg{};arg.vt=VT_UI4;arg.ulVal=0;predator::hr_check(in->Put(L"Timeout",0,&arg,0),"Brightness timeout");
+  VARIANT arg{};arg.vt=VT_I4;arg.lVal=0;predator::hr_check(in->Put(L"Timeout",0,&arg,0),"Brightness timeout");
   arg.vt=VT_UI1;arg.bVal=static_cast<BYTE>(*requested);predator::hr_check(in->Put(L"Brightness",0,&arg,0),"Brightness value");
   predator::hr_check(svc->ExecMethod(object.v,method.v,0,nullptr,in.Get(),out.GetAddressOf(),nullptr),"Brightness apply");
-  if(out&&predator::wmi_number(out.Get(),L"ReturnValue")!=0)return -1;
-  auto verified=w.query(L"SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active=TRUE");if(verified.empty())return -1;
-  auto actual=predator::wmi_number(verified.front().Get(),L"CurrentBrightness");return actual<=100?static_cast<int>(actual):-1;
+  if(!out)return -1;auto status=predator::wmi_number(out.Get(),L"ReturnValue");if(status!=0){auto message=L"WmiSetBrightness ReturnValue: "+std::to_wstring(status)+L"\n";OutputDebugStringW(message.c_str());return -1;}
+  auto verified=w.query(L"SELECT CurrentBrightness, InstanceName FROM WmiMonitorBrightness WHERE Active=TRUE");if(verified.empty())return -1;
+  for(auto& observed:verified)if(predator::wmi_text(observed.Get(),L"InstanceName")==name){auto actual=predator::wmi_number(observed.Get(),L"CurrentBrightness");return actual<=100?static_cast<int>(actual):-1;}return -1;
  }return -1;
 }
 inline std::wstring percent(int n){return n<0?L"—":std::to_wstring(n)+L" %";}
@@ -52,11 +76,13 @@ inline std::wstring temp(std::optional<uint16_t> n){return n?std::to_wstring(*n)
 inline void sound_icon(HDC dc,RECT r,COLORREF ink,COLORREF paper) noexcept{int n=r.right-r.left;gdi_engine::GlyphCanvas g(dc,(r.left+r.right)/2,(r.top+r.bottom)/2,n,ink,paper);g.path({{3,9},{7,9},{13,4},{13,20},{7,15},{3,15},{3,9}});g.curve(16,8,{{19,10},{19,14},{16,16}});g.curve(19,5,{{24,9},{24,15},{19,19}});}
 inline void mute_icon(HDC dc,RECT r,COLORREF ink,COLORREF paper) noexcept{int n=r.right-r.left;gdi_engine::GlyphCanvas g(dc,(r.left+r.right)/2,(r.top+r.bottom)/2,n,ink,paper);g.path({{3,9},{7,9},{13,4},{13,20},{7,15},{3,15},{3,9}});g.line(16,9,22,15);g.line(22,9,16,15);}
 struct Panel{
- HWND panel{},parent{};HFONT font{},values{};int dpi=96;bool shown=false,expanded=false,updating=false,touch_pending=false,display_busy=false;WPARAM generation=0;unsigned perf_serial=0;std::atomic<bool> sample_active{false},performance_active{false};std::thread worker;
+ HWND panel{},parent{};HFONT font{},values{};int dpi=96;bool shown=false,expanded=false,updating=false,touch_pending=false,display_busy=false,reopening_frequency=false;WPARAM generation=0;unsigned perf_serial=0;std::atomic<bool> sample_active{false},performance_active{false};std::thread worker;
  Audio::Session audio;Radios::Session radios;Performance::Meter meter;std::shared_ptr<gpu_telemetry::Meter> gpu_meter;
- HWND battery{},battery_flow{},battery_detail{},battery_rate{},battery_time{},bar{},wifi{},bt{},touchpad{},mic{},bright{},bright_value{},step{},projection{},frequency{},drr{},volume{},volume_value{},mute{},output{},input{},performance{};
+ HWND battery{},battery_flow{},battery_detail{},battery_rate{},battery_time{},bar{},wifi{},bt{},touchpad{},mic{},bright{},bright_value{},step{},projection{},frequency{},frequency_loading{},volume{},volume_value{},mute{},output{},input{},performance{};
  std::array<HWND,4> metric_values{},metric_bars{};std::array<HWND,3> temperatures{};
  std::vector<unsigned> rates;std::wstring display_name;std::optional<bool> touch_enabled;SystemActions::DynamicRefresh dynamic_refresh{};
+ struct DisplayResult{std::vector<unsigned> rates;std::wstring name;SystemActions::DynamicRefresh drr{};unsigned current=0;bool failed=false;};
+ DisplayResult display_result;std::thread display_worker,brightness_worker;bool reopen_after_read=false,display_dirty=false,brightness_read_pending=false;int brightness_result=-1;bool brightness_write=false;HPOWERNOTIFY brightness_notify{};std::unique_ptr<BrightnessEvents> brightness_events;bool brightness_event_attempted=false;
  int display_brightness=-1;unsigned brightness_step=2;std::optional<unsigned> pending_brightness;
  ULONGLONG battery_tick=0;
  struct Sample{SYSTEM_POWER_STATUS sys{};bool valid=false;std::optional<predator::PowerSource> source;predator::BatteryTelemetry battery;predator::Sensors sensors;gpu_telemetry::Sample gpu;int brightness=-1;bool brightness_read=false,write=false;bool performance=false;unsigned perf_tag=0;} sample;
@@ -105,8 +131,8 @@ struct Panel{
   volume=add(TRACKBAR_CLASSW,L"",TBS_NOTICKS|WS_TABSTOP,370,162,220,26,volume_id);
   projection=combo(project_id,53,201,240);for(auto x:{L"Solo pantalla del PC",L"Duplicar",L"Extender",L"Solo segunda pantalla"})append(projection,x);
   output=combo(output_id,349,201,241);
-  drr=button(L"Frecuencia dinámica",drr_id,24,246,26,gdi_engine::Glyph::Refresh,nullptr,30,true);
-  frequency=combo(hz_id,53,246,240);
+  frequency=combo(hz_id,53,246,240);append(frequency,L"Consultar frecuencias");select(frequency,0);
+  frequency_loading=button(L"Consultando…",drr_id,53,246,240);ShowWindow(frequency_loading,SW_HIDE);
   input=combo(input_id,349,246,241);
   performance=button(L"Rendimiento ▾",performance_id,22,306,574,gdi_engine::Glyph::Activity);
   const int mx[]={29,315,29,315},my[]={342,342,390,390};
@@ -123,21 +149,25 @@ struct Panel{
   auto v=audio.Read();if(GetCapture()!=volume)slider(volume,v.volume);set(volume_value,percent(v.volume));set(mute,v.muted?L"Activar sonido":L"Silenciar audio");state_button(mute,gdi_engine::Glyph::Count,v.volume<0?-1:v.muted?1:0,v.muted?mute_icon:sound_icon);
   set(mic,v.mic<0?L"Micrófono no disponible":v.mic?L"Micrófono activo":L"Micrófono silenciado");state_button(mic,gdi_engine::Glyph::Count,v.mic,v.mic==0?dark_ui::icon_painter<dark_ui::PG::OsdMicMuted>:dark_ui::icon_painter<dark_ui::PG::OsdMicActive>);updating=false;
  }
- void refresh_radios(){state_button(wifi,gdi_engine::Glyph::Wifi,radios.Read(false));state_button(bt,gdi_engine::Glyph::Bluetooth,radios.Read(true));if(radios.Busy()){EnableWindow(wifi,FALSE);EnableWindow(bt,FALSE);}}
- void refresh_display(){if(display_busy)return;updating=true;select(projection,SystemActions::Projection());rates.clear();display_name.clear();SendMessageW(frequency,CB_RESETCONTENT,0,0);
-  DISPLAY_DEVICEW dev{};dev.cb=sizeof(dev);for(DWORD i=0;EnumDisplayDevicesW(nullptr,i,&dev,0);++i){if(dev.StateFlags&DISPLAY_DEVICE_PRIMARY_DEVICE){display_name=dev.DeviceName;break;}dev.cb=sizeof(dev);}
-  if(!display_name.empty()){DEVMODEW current{};current.dmSize=sizeof(current);if(EnumDisplaySettingsW(display_name.c_str(),ENUM_CURRENT_SETTINGS,&current)){std::set<unsigned> unique;DEVMODEW mode{};mode.dmSize=sizeof(mode);for(DWORD i=0;EnumDisplaySettingsW(display_name.c_str(),i,&mode);++i){if(mode.dmPelsWidth==current.dmPelsWidth&&mode.dmPelsHeight==current.dmPelsHeight&&mode.dmBitsPerPel==current.dmBitsPerPel&&mode.dmDisplayFrequency>1)unique.insert(mode.dmDisplayFrequency);mode.dmSize=sizeof(mode);}for(auto n:unique){if(n==current.dmDisplayFrequency)select(frequency,static_cast<int>(rates.size()));rates.push_back(n);append(frequency,(L"Frecuencia · "+std::to_wstring(n)+L" Hz").c_str());}auto it=std::find(rates.begin(),rates.end(),current.dmDisplayFrequency);select(frequency,it==rates.end()?-1:static_cast<int>(it-rates.begin()));}}
-  EnableWindow(frequency,rates.size()>1);dynamic_refresh=SystemActions::ReadDynamicRefresh(display_name.c_str());set(drr,dynamic_refresh.enabled?L"Desactivar frecuencia dinámica":L"Activar frecuencia dinámica");state_button(drr,gdi_engine::Glyph::Refresh,dynamic_refresh.enabled?1:0);EnableWindow(drr,dynamic_refresh.can_change);updating=false;
- }
- void request(bool read_brightness=false){if(!shown||worker.joinable())return;sample_active=true;const bool perf=expanded;auto requested=pending_brightness;pending_brightness.reset();auto target=panel;auto serial=generation;auto gpu=gpu_meter;auto perf_tag=perf_serial;
-  worker=std::thread([this,perf,gpu,read_brightness,requested,target,serial,perf_tag]{Sample next;next.perf_tag=perf_tag;next.valid=GetSystemPowerStatus(&next.sys)!=FALSE;try{predator::ComSession com;
+ static void off_wifi(HDC dc,RECT r,COLORREF ink,COLORREF paper) noexcept {gdi_engine::GlyphCanvas c(dc,(r.left+r.right)/2,(r.top+r.bottom)/2,r.right-r.left,ink,paper,24,2,nullptr,nullptr,nullptr,true);c.curve(2,8,{{7,2},{17,2},{22,8}});c.curve(5,12,{{9,8},{15,8},{19,12}});c.curve(8,16,{{10,14},{14,14},{16,16}});c.filled_circle(12,20,1);c.line(3,3,21,21);}
+ static void off_bt(HDC dc,RECT r,COLORREF ink,COLORREF paper) noexcept {gdi_engine::GlyphCanvas c(dc,(r.left+r.right)/2,(r.top+r.bottom)/2,r.right-r.left,ink,paper,24,2,nullptr,nullptr,nullptr,true);gdi_engine::technical_geometry::bluetooth(c);c.line(3,3,21,21);}
+ void refresh_radios(){auto update=[&](HWND h,bool bluetooth){int state=radios.Read(bluetooth);std::wstring text=bluetooth?L"Bluetooth":L"Wi-Fi";text+=state==1?L" activado":state==0?L" desactivado":radios.Busy()?L" consultando":L" no disponible";set(h,text);gdi_engine::set_gdi_engine_tooltip(h,text.c_str());state_button(h,bluetooth?gdi_engine::Glyph::Bluetooth:gdi_engine::Glyph::Wifi,state,state==0?(bluetooth?off_bt:off_wifi):nullptr);if(radios.Busy())EnableWindow(h,FALSE);};update(wifi,false);update(bt,true);}
+ static DisplayResult read_display(){DisplayResult result;DISPLAY_DEVICEW dev{};dev.cb=sizeof(dev);for(DWORD i=0;EnumDisplayDevicesW(nullptr,i,&dev,0);++i){if(dev.StateFlags&DISPLAY_DEVICE_PRIMARY_DEVICE){result.name=dev.DeviceName;break;}dev.cb=sizeof(dev);}if(result.name.empty())return result;
+  DEVMODEW current{};current.dmSize=sizeof(current);if(!EnumDisplaySettingsW(result.name.c_str(),ENUM_CURRENT_SETTINGS,&current))return result;result.current=current.dmDisplayFrequency;std::set<unsigned> unique;DEVMODEW mode{};mode.dmSize=sizeof(mode);for(DWORD i=0;EnumDisplaySettingsW(result.name.c_str(),i,&mode);++i){if(mode.dmPelsWidth==current.dmPelsWidth&&mode.dmPelsHeight==current.dmPelsHeight&&mode.dmBitsPerPel==current.dmBitsPerPel&&mode.dmDisplayFrequency>1)unique.insert(mode.dmDisplayFrequency);mode.dmSize=sizeof(mode);}result.rates.assign(unique.begin(),unique.end());result.drr=SystemActions::ReadDynamicRefresh(result.name.c_str());return result;}
+ void display_loading(bool on){gdi_engine::ActionPresentation p;p.show_icon=false;p.loading=on;p.show_text=true;gdi_engine::set_action_presentation(frequency_loading,p);ShowWindow(frequency,on?SW_HIDE:SW_SHOW);ShowWindow(frequency_loading,on?SW_SHOW:SW_HIDE);}
+ void refresh_display(bool reopen=true,std::optional<unsigned> change={}){if(display_busy||display_worker.joinable()||!shown)return;display_busy=true;reopen_after_read=reopen;display_dirty=false;display_loading(true);auto target=panel;auto serial=generation;auto name=display_name;auto old_drr=dynamic_refresh;
+  try{display_worker=std::thread([this,target,serial,name,old_drr,change]{DisplayResult result;bool failed=false;try{if(change){if(*change==0){failed=SystemActions::SetDynamicRefresh(name.c_str(),true)!=ERROR_SUCCESS;}else{if(old_drr.enabled)failed=SystemActions::SetDynamicRefresh(name.c_str(),false)!=ERROR_SUCCESS;if(!failed){DEVMODEW mode{};mode.dmSize=sizeof(mode);if(!EnumDisplaySettingsW(name.c_str(),ENUM_CURRENT_SETTINGS,&mode))failed=true;else{mode.dmFields=DM_DISPLAYFREQUENCY;mode.dmDisplayFrequency=*change;failed=ChangeDisplaySettingsExW(name.c_str(),&mode,nullptr,CDS_TEST,nullptr)!=DISP_CHANGE_SUCCESSFUL||ChangeDisplaySettingsExW(name.c_str(),&mode,nullptr,CDS_UPDATEREGISTRY,nullptr)!=DISP_CHANGE_SUCCESSFUL;}}}}result=read_display();}catch(...){failed=true;}result.failed=failed;display_result=std::move(result);PostMessageW(target,display_done,serial,0);});}catch(...){display_busy=false;display_loading(false);throw;}}
+ void finish_display(WPARAM serial){if(display_worker.joinable())display_worker.join();display_busy=false;display_loading(false);if(!shown||serial!=generation)return;display_dirty=false;auto result=std::move(display_result);rates=std::move(result.rates);display_name=std::move(result.name);dynamic_refresh=result.drr;updating=true;SendMessageW(frequency,CB_RESETCONTENT,0,0);int selected_index=-1;for(unsigned n:rates){if(n==result.current)selected_index=static_cast<int>(SendMessageW(frequency,CB_GETCOUNT,0,0));append(frequency,(L"Frecuencia · "+std::to_wstring(n)+L" Hz").c_str());}if(dynamic_refresh.can_change||dynamic_refresh.enabled){if(dynamic_refresh.enabled)selected_index=static_cast<int>(rates.size());append(frequency,L"Frecuencia dinámica (DRR)");}if(rates.empty()&&!(dynamic_refresh.can_change||dynamic_refresh.enabled)){append(frequency,L"Frecuencias no disponibles");selected_index=0;}select(frequency,selected_index);updating=false;if(result.failed)ui_status::show(parent,L"No se pudo confirmar la frecuencia");if(reopen_after_read&&(!rates.empty()||dynamic_refresh.enabled||dynamic_refresh.can_change)){reopening_frequency=true;SendMessageW(frequency,CB_SHOWDROPDOWN,TRUE,0);reopening_frequency=false;}}
+ void request_brightness(bool read=false){if(read)brightness_read_pending=true;if((!shown&&!pending_brightness)||brightness_worker.joinable()||(!pending_brightness&&!brightness_read_pending))return;auto requested=pending_brightness;pending_brightness.reset();brightness_read_pending=false;auto target=panel;auto serial=generation;try{brightness_worker=std::thread([this,requested,target,serial]{int result=-1;try{predator::ComSession com;result=brightness(requested);}catch(const std::exception& e){OutputDebugStringA(e.what());}catch(...){}brightness_result=result;brightness_write=requested.has_value();PostMessageW(target,brightness_done,serial,0);});}catch(...){if(requested)pending_brightness=requested;brightness_read_pending=true;throw;}}
+ void finish_brightness(WPARAM serial){if(brightness_worker.joinable())brightness_worker.join();if(!shown){request_brightness();return;}if(serial==generation){if(brightness_result>=0){if(!brightness_event_attempted){brightness_event_attempted=true;try{brightness_events=std::make_unique<BrightnessEvents>(panel,generation);}catch(const std::exception& e){OutputDebugStringA(e.what());}catch(...){}}display_brightness=brightness_result;EnableWindow(bright,TRUE);if(!pending_brightness&&GetCapture()!=bright){slider(bright,display_brightness);set(bright_value,percent(display_brightness));}}else if(brightness_write){ui_status::show(parent,L"No se pudo aplicar el brillo");brightness_read_pending=true;}}else brightness_read_pending=true;request_brightness();}
+ void request(bool read_brightness=false){if(!shown||worker.joinable())return;sample_active=true;const bool perf=expanded;auto target=panel;auto serial=generation;auto gpu=gpu_meter;auto perf_tag=perf_serial;
+  worker=std::thread([this,perf,gpu,read_brightness,target,serial,perf_tag]{Sample next;next.perf_tag=perf_tag;next.valid=GetSystemPowerStatus(&next.sys)!=FALSE;try{predator::ComSession com;
    const auto now=GetTickCount64();const bool read_battery=read_brightness||!battery_tick||now-battery_tick>=15000||(next.valid&&sample.valid&&next.sys.ACLineStatus!=sample.sys.ACLineStatus);
    next.source=sample.source;next.battery=sample.battery;
    if(sample_active&&read_battery){next.source.reset();try{next.source=predator::profile_status().source;}catch(...){}try{next.battery=predator::read_battery_telemetry(false);}catch(...){next.battery={};}battery_tick=now;}
-   if(sample_active&&(read_brightness||requested)){next.brightness_read=true;next.write=requested.has_value();try{next.brightness=brightness(requested);}catch(...){}}
    if(perf&&sample_active&&performance_active&&gpu){
     try{next.gpu=gpu->Read();}catch(...){}
-    if(sample_active&&performance_active){try{next.sensors=predator::read_temperatures(!next.gpu.native_temperature_answered,&performance_active);}catch(...){}}
+    if(sample_active&&performance_active){try{next.sensors=predator::read_temperatures(true,&performance_active);}catch(...){}}
     next.performance=true;
    }
   }catch(...){}sample=std::move(next);PostMessageW(target,sample_message,serial,0);});
@@ -150,15 +180,14 @@ struct Panel{
   set(battery_detail,s.source?predator::power_source_name(*s.source):s.valid&&s.sys.ACLineStatus==1?L"Conectado":s.valid&&s.sys.ACLineStatus==0?L"Batería":L"Fuente —");
   if(s.battery.rate_mw){wchar_t text[32]{};swprintf_s(text,L"%.1f W",std::abs(static_cast<double>(*s.battery.rate_mw))/1000.0);set(battery_rate,text);}else set(battery_rate,L"—");
   if(s.valid&&s.sys.BatteryLifeTime!=DWORD(-1)){auto minutes=s.sys.BatteryLifeTime/60;set(battery_time,std::to_wstring(minutes/60)+L" h "+std::to_wstring(minutes%60)+L" min restantes");}else set(battery_time,L"—");
-  if(s.brightness_read){display_brightness=s.brightness;if(GetCapture()!=bright)slider(bright,display_brightness);set(bright_value,percent(display_brightness));if(s.write&&display_brightness<0)ui_status::show(parent,L"No se pudo aplicar el brillo");}
   if(expanded&&s.performance&&s.perf_tag==perf_serial){auto m=meter.Read();metric(0,m.cpu<0?std::nullopt:std::optional<unsigned>(m.cpu));metric(1,s.gpu.utilization);metric(2,m.ram<0?std::nullopt:std::optional<unsigned>(m.ram));metric(3,s.gpu.used&&s.gpu.total?gpu_telemetry::memory_percent(*s.gpu.used,*s.gpu.total):std::nullopt);
-   set(temperatures[0],L"CPU: "+temp(s.sensors.cpu_c));set(temperatures[1],L"GPU: "+temp(s.gpu.temperature?std::optional<uint16_t>(static_cast<uint16_t>(*s.gpu.temperature)):s.sensors.gpu_c));set(temperatures[2],L"Sistema: "+temp(s.sensors.auxiliary_c));}
-  if(pending_brightness)request();
+   set(temperatures[0],L"CPU: "+temp(s.sensors.cpu_c));set(temperatures[1],L"GPU: "+temp(s.sensors.gpu_c));set(temperatures[2],L"Sistema: "+temp(s.sensors.auxiliary_c));}
+
  }
- void touch_state(unsigned state){touch_enabled=state==0?std::nullopt:std::optional<bool>(state==2);set(touchpad,state==2?L"Touchpad activo":state==1?L"Touchpad bloqueado":L"Touchpad sin confirmar");state_button(touchpad,gdi_engine::Glyph::Count,state==0?-1:state==2?1:0,state==1?dark_ui::icon_painter<dark_ui::PG::OsdTouchpadDisabled>:dark_ui::icon_painter<dark_ui::PG::OsdTouchpadEnabled>);if(touch_pending)EnableWindow(touchpad,FALSE);}
- void show(bool b){if(!panel||shown==b)return;shown=b;if(b){++perf_serial;performance_active=expanded;if(expanded)gpu_meter=std::make_shared<gpu_telemetry::Meter>();++generation;ShowWindow(panel,SW_SHOW);updating=true;try{brightness_step=preferences_store::load().brightness_step;}catch(...){}SendMessageW(bright,TBM_SETTICFREQ,brightness_step,0);SendMessageW(bright,TBM_SETLINESIZE,0,brightness_step);SendMessageW(bright,TBM_SETPAGESIZE,0,brightness_step);EnableWindow(bright,FALSE);refresh_display();audio.Open(panel,audio_message,generation);refresh_audio(true);radios.Open(panel,radio_message,generation);refresh_radios();DWORD_PTR observed=0;touch_pending=false;if(auto host=FindWindowW(predator_ipc::hotkeys_window,nullptr))SendMessageTimeoutW(host,predator_ipc::touchpad_get_message,0,0,SMTO_ABORTIFHUNG|SMTO_BLOCK,150,&observed);touch_state(static_cast<unsigned>(observed));meter.Reset();updating=false;request(true);SetTimer(panel,1,expanded?2000:15000,nullptr);}
-  else{sample_active=false;performance_active=false;gpu_meter.reset();KillTimer(panel,1);pending_brightness.reset();audio.Close();radios.Close();ShowWindow(panel,SW_HIDE);}}
- ~Panel(){sample_active=false;performance_active=false;if(worker.joinable())worker.join();gpu_meter.reset();audio.Close();radios.Close();Radios::Shutdown();}
+ void touch_state(unsigned state){touch_enabled=state==0?std::nullopt:std::optional<bool>(state==2);set(touchpad,state==2?L"Touchpad activo":state==1?L"Touchpad bloqueado":L"Touchpad sin confirmar");state_button(touchpad,gdi_engine::Glyph::Count,state==0?-1:state==2?1:0,state==1?dark_ui::icon_painter<dark_ui::PG::OsdTouchpadDisabled>:dark_ui::icon_painter<dark_ui::PG::OsdTouchpadEnabled>);gdi_engine::set_gdi_engine_tooltip(touchpad,L"Indicador de touchpad · Fn+F10");}
+ void initialize(){if(!shown)return;UpdateWindow(parent);UpdateWindow(panel);updating=true;try{brightness_step=preferences_store::load().brightness_step;}catch(...){}SendMessageW(bright,TBM_SETTICFREQ,brightness_step,0);SendMessageW(bright,TBM_SETLINESIZE,0,brightness_step);SendMessageW(bright,TBM_SETPAGESIZE,0,brightness_step);EnableWindow(bright,display_brightness>=0);select(projection,SystemActions::Projection());audio.Open(panel,audio_message,generation);refresh_audio(true);radios.Open(panel,radio_message,generation);refresh_radios();DWORD_PTR observed=0;if(auto host=FindWindowW(predator_ipc::hotkeys_window,nullptr))SendMessageTimeoutW(host,predator_ipc::touchpad_get_message,0,0,SMTO_ABORTIFHUNG|SMTO_BLOCK,150,&observed);touch_state(static_cast<unsigned>(observed));meter.Reset();updating=false;brightness_notify=RegisterPowerSettingNotification(panel,&brightness_event_guid,DEVICE_NOTIFY_WINDOW_HANDLE);request_brightness(true);request(true);SetTimer(panel,1,expanded?2000:15000,nullptr);}
+ void show(bool b){if(!panel||shown==b)return;shown=b;if(b){++perf_serial;performance_active=expanded;if(expanded)gpu_meter=std::make_shared<gpu_telemetry::Meter>();++generation;ShowWindow(panel,SW_SHOW);PostMessageW(panel,initialize_message,generation,0);}else{sample_active=false;performance_active=false;gpu_meter.reset();KillTimer(panel,1);if(brightness_notify){UnregisterPowerSettingNotification(brightness_notify);brightness_notify=nullptr;}brightness_events.reset();brightness_event_attempted=false;SendMessageW(frequency,CB_SHOWDROPDOWN,FALSE,0);brightness_read_pending=false;request_brightness();audio.Close();radios.Close();ShowWindow(panel,SW_HIDE);}}
+ ~Panel(){sample_active=false;performance_active=false;if(worker.joinable())worker.join();if(display_worker.joinable())display_worker.join();if(brightness_worker.joinable())brightness_worker.join();if(pending_brightness){try{auto last=pending_brightness;std::thread drain([last]{try{predator::ComSession com;brightness(last);}catch(...){}});drain.join();}catch(...){}}if(brightness_notify)UnregisterPowerSettingNotification(brightness_notify);brightness_events.reset();gpu_meter.reset();audio.Close();radios.Close();Radios::Shutdown();}
  void change_step(){
   std::array<std::wstring,20> labels;std::array<gdi_engine::PopupItem,20> items{};
   for(unsigned i=0;i<20;++i){labels[i]=std::to_wstring(i+1)+L" %";items[i]={i+1,labels[i].c_str(),true,brightness_step==i+1};}
@@ -166,20 +195,20 @@ struct Panel{
   if(n>=1&&n<=20){brightness_step=n;preferences_store::save_brightness_step(n);SendMessageW(bright,TBM_SETLINESIZE,0,n);SendMessageW(bright,TBM_SETPAGESIZE,0,n);}
  }
  void command(int id,int code){if(updating||!shown)return;
+  if(id==hz_id&&code==CBN_DROPDOWN){if(!reopening_frequency){SendMessageW(frequency,CB_SHOWDROPDOWN,FALSE,0);PostMessageW(panel,WM_APP+113,0,0);}return;}
   if(code==BN_CLICKED){if(id==wifi_id||id==bt_id){radios.Toggle(id==bt_id);refresh_radios();}else if(id==mic_id){auto v=audio.Read();if(v.mic>=0&&FAILED(audio.Mic(v.mic==0)))ui_status::show(parent,L"No se pudo cambiar el micrófono");refresh_audio(false);}
-   else if(id==touch_id){if(!touch_enabled||touch_pending)return;DWORD_PTR accepted=0;auto host=FindWindowW(predator_ipc::hotkeys_window,nullptr);if(host&&SendMessageTimeoutW(host,predator_ipc::touchpad_set_message,*touch_enabled?1:2,0,SMTO_ABORTIFHUNG|SMTO_BLOCK,200,&accepted)&&accepted){touch_pending=true;EnableWindow(touchpad,FALSE);}else ui_status::show(parent,L"No se pudo solicitar el touchpad al residente");}
+   else if(id==touch_id){return;} // Indicator only; Fn+F10 owns the hardware state.
    else if(id==step_id)change_step();
-   else if(id==drr_id){if(dynamic_refresh.can_change){updating=true;display_busy=true;auto rc=SystemActions::SetDynamicRefresh(display_name.c_str(),!dynamic_refresh.enabled);display_busy=false;refresh_display();if(rc!=ERROR_SUCCESS)ui_status::show(parent,L"Frecuencia dinámica no disponible");}}
    else if(id==mute_id){if(FAILED(audio.Mute(!audio.Read().muted)))ui_status::show(parent,L"No se pudo cambiar el audio");refresh_audio(false);}
    else if(id==performance_id){expanded=!expanded;++perf_serial;performance_active=expanded;if(expanded){gpu_meter=std::make_shared<gpu_telemetry::Meter>();for(unsigned i=0;i<4;++i)metric(i,{});for(auto t:temperatures)set(t,L"—");}else gpu_meter.reset();meter.Reset();layout();KillTimer(panel,1);SetTimer(panel,1,expanded?2000:15000,nullptr);if(expanded)request();}
   }
   if(code==CBN_SELCHANGE){int index=-1;
-   if(id==project_id){display_busy=true;if(SystemActions::SetProjection(selected(projection))!=ERROR_SUCCESS)ui_status::show(parent,L"Proyección no disponible");display_busy=false;refresh_display();}
-   else if(id==hz_id){index=selected(frequency);if(index>=0&&static_cast<size_t>(index)<rates.size()){DEVMODEW mode{};mode.dmSize=sizeof(mode);if(EnumDisplaySettingsW(display_name.c_str(),ENUM_CURRENT_SETTINGS,&mode)){mode.dmFields=DM_DISPLAYFREQUENCY;mode.dmDisplayFrequency=rates[index];display_busy=true;if(ChangeDisplaySettingsExW(display_name.c_str(),&mode,nullptr,CDS_TEST,nullptr)!=DISP_CHANGE_SUCCESSFUL||ChangeDisplaySettingsExW(display_name.c_str(),&mode,nullptr,CDS_UPDATEREGISTRY,nullptr)!=DISP_CHANGE_SUCCESSFUL)ui_status::show(parent,L"Frecuencia no disponible");display_busy=false;}refresh_display();}}
+   if(id==project_id){if(SystemActions::SetProjection(selected(projection))!=ERROR_SUCCESS)ui_status::show(parent,L"Proyección no disponible");display_dirty=true;}
+   else if(id==hz_id){index=selected(frequency);if(display_dirty){refresh_display();return;}if(index>=0&&static_cast<size_t>(index)<rates.size())refresh_display(false,rates[index]);else if(index>=0&&static_cast<size_t>(index)==rates.size()&&(dynamic_refresh.can_change||dynamic_refresh.enabled))refresh_display(false,0u);}
    else if(id==output_id||id==input_id){auto hr=id==output_id?audio.Select(selected(output)):audio.SelectInput(selected(input));if(FAILED(hr))ui_status::show(parent,L"No se pudo seleccionar el dispositivo");refresh_audio(true);}
   }
  }
- void scroll(HWND h,int code){if(!shown||updating)return;int value=static_cast<int>(SendMessageW(h,TBM_GETPOS,0,0));if(h==volume){set(volume_value,percent(value));if(FAILED(audio.Volume(value)))refresh_audio(false);}else if(h==bright){set(bright_value,percent(value));if(code!=TB_THUMBTRACK){pending_brightness=static_cast<unsigned>(value);request();}}}
+ void scroll(HWND h,int code){if(!shown||updating)return;int value=static_cast<int>(SendMessageW(h,TBM_GETPOS,0,0));if(h==volume){set(volume_value,percent(value));if(FAILED(audio.Volume(value)))refresh_audio(false);}else if(h==bright){set(bright_value,percent(value));if(code!=TB_THUMBTRACK){pending_brightness=static_cast<unsigned>(value);request_brightness();}}}
  static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){if(m==WM_NCCREATE){auto c=reinterpret_cast<CREATESTRUCTW*>(l);SetWindowLongPtrW(h,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(c->lpCreateParams));}auto self=reinterpret_cast<Panel*>(GetWindowLongPtrW(h,GWLP_USERDATA));if(!self)return DefWindowProcW(h,m,w,l);try{switch(m){
  case WM_ERASEBKGND:return dark_ui::erase(h,w);
  case WM_PAINT:{PAINTSTRUCT ps{};auto dc=BeginPaint(h,&ps);auto p=[&](int n){return self->px(n);};auto theme=gdi_engine::theme_for_window(h);
@@ -205,7 +234,13 @@ struct Panel{
  case WM_CTLCOLORBTN:case WM_CTLCOLOREDIT:case WM_CTLCOLORLISTBOX:return dark_ui::colors(m,w,l);
  case WM_COMMAND:self->command(LOWORD(w),HIWORD(w));return 0;
  case WM_HSCROLL:self->scroll(reinterpret_cast<HWND>(l),LOWORD(w));return 0;
- case WM_TIMER:if(w==1){self->request();if(!FindWindowW(predator_ipc::hotkeys_window,nullptr)){self->refresh_audio(false);self->touch_pending=false;self->touch_state(0);}}return 0;
+ case WM_TIMER:if(w==1){self->request();if(self->display_brightness<0)self->request_brightness(true);if(!FindWindowW(predator_ipc::hotkeys_window,nullptr)){self->refresh_audio(false);self->touch_pending=false;self->touch_state(0);}}return 0;
+ case WM_APP+113:if(self->shown)self->refresh_display();return 0;
+ case display_done:self->finish_display(w);return 0;
+ case brightness_done:self->finish_brightness(w);return 0;
+ case brightness_event_message:if(self->shown&&w==self->generation)self->request_brightness(true);return 0;
+ case initialize_message:if(self->shown&&w==self->generation)self->initialize();return 0;
+ case WM_POWERBROADCAST:if(w==PBT_POWERSETTINGCHANGE&&l){auto setting=reinterpret_cast<const POWERBROADCAST_SETTING*>(l);if(IsEqualGUID(setting->PowerSetting,brightness_event_guid))self->request_brightness(true);}return TRUE;
  case audio_message:if(self->shown&&w==self->generation){if(l)self->audio.RefreshDevices();self->refresh_audio(l!=0);}return 0;
  case radio_message:if(self->shown&&w==self->generation){self->refresh_radios();if(FAILED(self->radios.Error()))ui_status::show(self->parent,L"Radio no disponible");}return 0;
  

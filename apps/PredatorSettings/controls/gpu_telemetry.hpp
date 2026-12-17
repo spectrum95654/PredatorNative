@@ -12,6 +12,5 @@ public:
  Meter(const Meter&)=delete;Meter& operator=(const Meter&)=delete;
  Sample Read();
 };
-struct Temperature {std::optional<unsigned> value;bool answered=false;};
-Temperature read_temperature() noexcept;
+
 }

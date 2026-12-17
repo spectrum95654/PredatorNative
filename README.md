@@ -79,3 +79,9 @@ PredatorNative v0.5.96 continúa v0.5.95 (base funcional v0.5.85) y enlaza está
 - El instalador usa cabecera, botones, barra de progreso y log de GDIEngine. Conserva tareas, propietario, restauración RGB y desinstalador protegido.
 
 - Tema claro: fondo blanco original de PredatorNative, incluido el encabezado mediante el fondo de contenedor GDIEngine. Se conserva el tema oscuro, tarjetas, botones e instalador.
+
+### v0.5.97 — primera integración
+GDIEngine fijado a v0.8.43 (la etiqueta remota debe existir); se admite copia local con FETCHCONTENT_SOURCE_DIR_GDIENGINE. Touchpad de solo lectura, temperaturas Acer WMI, corrección de habilitación y tipo WMI del brillo. Consulta inicial de frecuencias diferida. Pendientes: ComboBox único DRR asíncrono, eventos de brillo y restantes ajustes específicos de interfaz.
+
+### v0.5.98 — integración para depuración
+GDIEngine desde `main`, selector de frecuencia/DRR asíncrono, brillo por eventos, estados de radio y ajustes de Refrigeración y encabezado. Véase [informe de integración](docs/INTEGRATION_0.5.98.md).

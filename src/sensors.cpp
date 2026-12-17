@@ -12,7 +12,7 @@ std::optional<uint16_t> read_sensor(SensorChannel channel,const std::atomic<bool
  return sensor_value(w.acer_call(L"AcerGamingFunction",L"GetGamingSysInfo",selector),temperature);
 }
 // Shared temperature-only batch for visible Performance; one WMI connection,
- // no fan reads and no GPU WMI if WDDM provided an answer.
+ // no fan reads; GPU temperature comes from Acer WMI.
 Sensors read_temperatures(bool gpu,const std::atomic<bool>* active){
  Sensors out;if(!sensor_read_allowed(active))return out;OperationLock lock;if(!sensor_read_allowed(active))return out;
  Wmi w(L"ROOT\\WMI");auto get=[&](uint32_t selector)->std::optional<uint16_t>{if(!sensor_read_allowed(active))return {};try{return sensor_value(w.acer_call(L"AcerGamingFunction",L"GetGamingSysInfo",selector),true);}catch(...){return {};}};
