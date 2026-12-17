@@ -5,6 +5,12 @@
 namespace predator {
 // Historical registry value did not follow actual touchpad toggles. Reference only.
 std::optional<bool> touchpad_registry_reference();
+// Combine independently observed software and firmware states, never infer a successful
+// physical unlock from a software-only write.
+inline std::optional<bool> effective_touchpad(std::optional<bool> windows,std::optional<bool> physical) noexcept {
+ if(windows&&!*windows)return false;
+ return physical?physical:windows;
+}
 // Accepts only an independently confirmed physical state, never toggles on a guess.
 class TouchpadState {
  std::optional<bool> state_;
@@ -19,6 +25,9 @@ public:
 #include <windows.h>
 #include <memory>
 namespace predator {
+// Native Windows Precision Touchpad switch. The physical APGeEvent remains separate.
+std::optional<bool> windows_touchpad_enabled() noexcept;
+bool send_windows_touchpad_toggle() noexcept;
 // Asynchronous WMI subscription; sends confirmed ON/OFF as wParam, no polling.
 class TouchpadMonitor {
  struct Impl;std::unique_ptr<Impl> impl_;

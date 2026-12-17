@@ -1,4 +1,5 @@
 #include "Audio.h"
+#include "predator/audio.hpp"
 #include <mmdeviceapi.h>
 #include <endpointvolume.h>
 #include <propsys.h>
@@ -46,7 +47,7 @@ struct Session::Impl {
     std::vector<Device> devices,inputs;int selected=-1,selectedInput=-1;
     void Unbind(){if(output&&outputNotify)output->UnregisterControlChangeNotify(callback);if(input&&inputNotify)input->UnregisterControlChangeNotify(callback);outputNotify=inputNotify=false;output.Reset();input.Reset();}
     ~Impl(){Unbind();if(enumerator&&deviceNotify)enumerator->UnregisterEndpointNotificationCallback(callback);enumerator.Reset();if(callback)callback->Release();if(com)CoUninitialize();}
-    bool Bind(EDataFlow flow,ComPtr<IAudioEndpointVolume>& target,bool& notify,std::wstring* id=nullptr){ComPtr<IMMDevice> dev;if(FAILED(enumerator->GetDefaultAudioEndpoint(flow,eMultimedia,dev.GetAddressOf())))return false;if(id)*id=Id(dev.Get());if(FAILED(dev->Activate(__uuidof(IAudioEndpointVolume),CLSCTX_INPROC_SERVER,nullptr,reinterpret_cast<void**>(target.GetAddressOf()))))return false;// The resident PredatorNative Runtime owns the microphone mute subscription.
+    bool Bind(EDataFlow flow,ComPtr<IAudioEndpointVolume>& target,bool& notify,std::wstring* id=nullptr){ComPtr<IMMDevice> dev;if(FAILED(enumerator->GetDefaultAudioEndpoint(flow,flow==eCapture?eConsole:eMultimedia,dev.GetAddressOf())))return false;if(id)*id=Id(dev.Get());if(FAILED(dev->Activate(__uuidof(IAudioEndpointVolume),CLSCTX_INPROC_SERVER,nullptr,reinterpret_cast<void**>(target.GetAddressOf()))))return false;// The resident PredatorNative Runtime owns the microphone mute subscription.
         notify=flow==eRender&&SUCCEEDED(target->RegisterControlChangeNotify(callback));return true;}
 };
 Session::Session()=default;Session::~Session()=default;
@@ -65,7 +66,7 @@ const std::vector<Device>& Session::Devices()const{static const std::vector<Devi
 int Session::Selected()const{return p?p->selected:-1;}
 HRESULT Session::Volume(int n){if(!p||!p->output||n<0||n>100)return E_INVALIDARG;auto hr=p->output->SetMasterVolumeLevelScalar(static_cast<float>(n)/100,nullptr);if(SUCCEEDED(hr))hr=p->output->SetMute(FALSE,nullptr);return hr;}
 HRESULT Session::Mute(bool n){return p&&p->output?p->output->SetMute(n,nullptr):E_FAIL;}
-HRESULT Session::Mic(bool n){return p&&p->input?p->input->SetMute(!n,nullptr):E_FAIL;}
+HRESULT Session::Mic(bool n){if(!p||!p->input)return E_FAIL;try{return predator::set_default_microphone_muted(!n)?S_OK:E_FAIL;}catch(...){return E_FAIL;}}
 HRESULT Session::Select(int i){if(!p||i<0||static_cast<size_t>(i)>=p->devices.size())return E_INVALIDARG;ComPtr<PolicyConfig> policy;auto hr=CoCreateInstance(policyClass,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(policy.GetAddressOf()));if(FAILED(hr))return hr;auto id=p->devices[static_cast<size_t>(i)].id;hr=policy->SetDefaultEndpoint(id.c_str(),eMultimedia);if(SUCCEEDED(hr))hr=policy->SetDefaultEndpoint(id.c_str(),eConsole);return hr;}
 const std::vector<Device>& Session::Inputs() const{static const std::vector<Device> empty;return p?p->inputs:empty;}
 int Session::SelectedInput()const{return p?p->selectedInput:-1;}

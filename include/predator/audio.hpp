@@ -3,6 +3,8 @@
 #include <memory>
 namespace predator {
 bool default_microphone_muted();
+// Write through the same default eCapture/eConsole endpoint monitored by Runtime.
+bool set_default_microphone_muted(bool muted);
 // Current default capture endpoint, eConsole. Posts only actual mute changes.
 // Caller rebinds after device change and destroys monitor before receiver HWND.
 class MicMuteMonitor {

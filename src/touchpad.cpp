@@ -1,6 +1,28 @@
 #include "predator/touchpad.hpp"
 #include <windows.h>
 namespace predator {
+std::optional<bool> windows_touchpad_enabled() noexcept {
+ // Win11 24H2 SPI_GETTOUCHPADPARAMETERS, documented V1 layout (11 DWORDs).
+ // Using the explicit fixed-width ABI keeps older SDKs compatible.
+ struct Parameters {DWORD version,contacts,legacy,system_flags,settings_flags,sensitivity,speed,feedback,force,right_width,right_height;};
+ static_assert(sizeof(Parameters)==44);
+ Parameters p{};p.version=1;
+ if(!SystemParametersInfoW(0x00AE,sizeof(p),&p,0)||!(p.system_flags&1u))return {};
+ return (p.system_flags&8u)!=0;
+}
+bool send_windows_touchpad_toggle() noexcept {
+ // Microsoft documents CTRL+WIN+F24 as the Precision Touchpad toggle.
+ // Do not inject over physical modifiers, and never write its read-only registry key.
+ for(int key:{VK_CONTROL,VK_SHIFT,VK_MENU,VK_LWIN,VK_RWIN,VK_F24})if(GetAsyncKeyState(key)&0x8000)return false;
+ INPUT keys[6]{};
+ const WORD vk[]={VK_LCONTROL,VK_LWIN,VK_F24,VK_F24,VK_LWIN,VK_LCONTROL};
+ for(unsigned i=0;i<6;++i){keys[i].type=INPUT_KEYBOARD;keys[i].ki.wVk=vk[i];keys[i].ki.dwFlags=(i>=3?KEYEVENTF_KEYUP:0)|(vk[i]==VK_LWIN?KEYEVENTF_EXTENDEDKEY:0);}
+ const UINT n=SendInput(6,keys,sizeof(INPUT));
+ if(n==6)return true;
+ // If a partial injection occurred, release only keys whose down was sent.
+ for(unsigned i=0;i<3&&i<n;++i){const unsigned up=5-i;if(n<=up)SendInput(1,&keys[up],sizeof(INPUT));}
+ return false;
+}
 std::optional<bool> touchpad_registry_reference(){DWORD value=0,n=sizeof(value);auto e=RegGetValueW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad\\Status",L"Enabled",RRF_RT_REG_DWORD,nullptr,&value,&n);if(e!=ERROR_SUCCESS||value>1)return {};return value==1;}
 }
 #include "predator/wmi.hpp"

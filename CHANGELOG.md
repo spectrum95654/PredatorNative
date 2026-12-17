@@ -1,3 +1,13 @@
+# v0.5.94 — Cuatro pendientes aprobados
+
+- Controles: distribución aprobada de batería, cuatro botones, pantalla/audio y rendimiento plegable. Se preservan iconos existentes y controles de GDIEngine; audio usa los pintores originales de EliteHotKeys con GlyphCanvas de GDIEngine.
+- Micrófono: centralizar escritura Core Audio eCapture/eConsole en el módulo existente, con relectura; conservar monitor y OSD del residente.
+- Touchpad: conservar detección física APGe/Fn. Petición IPC explícita al residente, conmutación Windows Precision Touchpad y verificación temporal. Sin escritura de registro ni monitor adicional; un bloqueo físico independiente se informa en lugar de simular desbloqueo.
+- GPU: recuperar identificación DXGI/LUID y agrupación histórica por motor de v0.4.2, usando PDH directamente; temperatura WDDM con respaldo WMI solo si falla la consulta. CPU y RAM mantienen métodos Win32 existentes; temperatura Acer CPU/sistema agrupada.
+- Sin NVML ni estimaciones de vatios CPU/GPU. Mantener potencia real de batería; vRAM dedicada sobre capacidad DXGI. Telemetría de rendimiento solo cuando el panel visible está expandido.
+- Frecuencia dinámica: icono junto a la frecuencia, validación de Windows antes de aplicar y relectura; no cambiar resolución/topología ni mostrar soporte inexistente.
+- GDIEngine FetchContent main conservado. 14/14 suites portables ejecutadas; compilación Windows y pruebas físicas (touchpad, DRR, WDDM, apariencia) pendientes. Sin archivos suprimidos.
+
 # v0.5.93 — Controles y consolidación GDIEngine
 
 - Navegación Controles, Perfiles, Refrigeración, Iluminación, Energía CPU, Sistema; Térmico queda dentro de Refrigeración. Última pestaña únicamente en RAM del residente.

@@ -20,6 +20,7 @@ public:
 };
 }
 bool default_microphone_muted(){BOOL muted=FALSE;checked(endpoint()->GetMute(&muted));return muted!=FALSE;}
+bool set_default_microphone_muted(bool muted){auto v=endpoint();BOOL observed=FALSE;checked(v->GetMute(&observed));if((observed!=FALSE)!=muted){checked(v->SetMute(muted?TRUE:FALSE,nullptr));checked(v->GetMute(&observed));}return (observed!=FALSE)==muted;}
 struct MicMuteMonitor::Impl {ComPtr<IAudioEndpointVolume> volume;ComPtr<Callback> callback;bool registered=false;~Impl(){if(callback)callback->disable();if(registered)volume->UnregisterControlChangeNotify(callback.Get());}};
 MicMuteMonitor::MicMuteMonitor(HWND receiver,UINT message):impl_(std::make_unique<Impl>()){if(!IsWindow(receiver)||message<WM_APP||message>0xbfff)throw std::invalid_argument("Invalid receiver or private message");impl_->volume=endpoint();BOOL initial=FALSE;checked(impl_->volume->GetMute(&initial));impl_->callback.Attach(new Callback(receiver,message,initial!=FALSE));checked(impl_->volume->RegisterControlChangeNotify(impl_->callback.Get()));impl_->registered=true;}
 MicMuteMonitor::~MicMuteMonitor()=default;

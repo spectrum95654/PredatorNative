@@ -50,7 +50,7 @@ inline std::optional<double> battery_charge_percent(const BatteryTelemetry& b) n
  if(!b.remaining_mwh||!b.full_mwh||!*b.full_mwh||*b.remaining_mwh>*b.full_mwh)return std::nullopt;
  return 100.0*static_cast<double>(*b.remaining_mwh)/static_cast<double>(*b.full_mwh);
 }
-BatteryTelemetry read_battery_telemetry();
+BatteryTelemetry read_battery_telemetry(bool include_temperature=true);
 inline std::optional<uint32_t> battery_cycle_count(uint32_t raw) noexcept {
  if(raw==0||raw==0xffffffffu)return std::nullopt;
  return raw;

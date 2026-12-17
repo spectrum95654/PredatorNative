@@ -10,4 +10,5 @@ inline void update_sensor(Sensors& out,SensorChannel s,std::optional<uint16_t> v
  switch(s){case SensorChannel::CpuTemperature:out.cpu_c=value;break;case SensorChannel::CpuRpm:out.cpu_rpm=value;break;case SensorChannel::GpuTemperature:out.gpu_c=value;break;case SensorChannel::GpuRpm:out.gpu_rpm=value;break;case SensorChannel::SystemTemperature:out.auxiliary_c=value;break;}
 }
 std::optional<uint16_t> read_sensor(SensorChannel channel,const std::atomic<bool>* active=nullptr);
+Sensors read_temperatures(bool include_gpu,const std::atomic<bool>* active=nullptr);
 Sensors read_sensors(bool include_gpu_temperature=false,bool include_auxiliary=false,const std::atomic<bool>* active=nullptr);}
