@@ -2,8 +2,9 @@
 #include <windows.h>
 #include <filesystem>
 #include "hotkeys_model.hpp"
+#include "../common/ipc_names.hpp"
 namespace hotkeys_host {
-inline constexpr UINT state_message=WM_APP+211, profile_message=WM_APP+212, profile_error_message=WM_APP+213;
+inline constexpr UINT state_message=predator_ipc::hotkeys_state_message, profile_message=predator_ipc::hotkeys_profile_message, profile_error_message=predator_ipc::hotkeys_profile_error_message;
 int run(HINSTANCE instance);
 bool running() noexcept;
 void open_settings() noexcept;

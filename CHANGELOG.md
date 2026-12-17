@@ -1,3 +1,11 @@
+# v0.5.95 — Corrección de compilación MSVC
+
+- Corregir C2196 en thermal_panel: conservar una sola rama WM_ERASEBKGND.
+- Centralizar los mensajes IPC de Hotkeys y Controles, conservar los IDs históricos de Hotkeys y asignar IDs exclusivos a los nuevos mensajes de touchpad/micrófono. Añadir verificación constexpr y prueba portable de unicidad.
+- Corregir C4459 en settings_model: renombrar parámetros locales sin cambiar el cálculo.
+- Sin cambios de funcionalidad ni modificación de GDIEngine main. Actualizar residente y GUI juntos (mismo ejecutable).
+- 14/14 pruebas portables; compilación MSVC y validación del dispositivo pendientes.
+
 # v0.5.94 — Cuatro pendientes aprobados
 
 - Controles: distribución aprobada de batería, cuatro botones, pantalla/audio y rendimiento plegable. Se preservan iconos existentes y controles de GDIEngine; audio usa los pintores originales de EliteHotKeys con GlyphCanvas de GDIEngine.

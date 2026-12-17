@@ -64,8 +64,8 @@ constexpr RgbLayout rgb_layout(bool speed,bool direction,bool colors) noexcept {
 constexpr int system_height(bool expanded,int extra=0) noexcept {return panel_top+panel_height(expanded)+extra;}
 // A large System page must fit the work area; the unused content is scrollable.
 constexpr int viewport_height(int desired,int available) noexcept {return desired<available?desired:available;}
-constexpr int scroll_limit(int content,int viewport) noexcept {return content>viewport?content-viewport:0;}
-constexpr int clamp_scroll(int pos,int content,int viewport) noexcept {return pos<0?0:pos>scroll_limit(content,viewport)?scroll_limit(content,viewport):pos;}
+constexpr int scroll_limit(int content_height,int viewport) noexcept {return content_height>viewport?content_height-viewport:0;}
+constexpr int clamp_scroll(int pos,int content_height,int viewport) noexcept {return pos<0?0:pos>scroll_limit(content_height,viewport)?scroll_limit(content_height,viewport):pos;}
 }
 
 constexpr bool valid(Field f,int i) noexcept {

@@ -68,9 +68,9 @@ Consulta [Auditoría](docs/AUDIT.md) para los 24 puntos, cambios de protocolo y 
 **Autor:** Abel Elias Ledo Amachi. Este paquete no contiene una licencia explícita; no presupone derechos adicionales de redistribución.
 
 ## Motor gráfico
-PredatorNative v0.5.94 continúa v0.5.93 (base funcional v0.5.85) y enlaza estáticamente GDIEngine desde la rama main de https://github.com/spectrum95654/GDIEngine. Studio y pruebas del motor desactivados en el build de la aplicación. Se puede usar una copia local con -DFETCHCONTENT_SOURCE_DIR_GDIENGINE=... para desarrollo sin red. No se importa la antigua carpeta de settings.
+PredatorNative v0.5.95 continúa v0.5.94 (base funcional v0.5.85) y enlaza estáticamente GDIEngine desde la rama main de https://github.com/spectrum95654/GDIEngine. Studio y pruebas del motor desactivados en el build de la aplicación. Se puede usar una copia local con -DFETCHCONTENT_SOURCE_DIR_GDIENGINE=... para desarrollo sin red. No se importa la antigua carpeta de settings.
 
-### Controles y mantenimiento (v0.5.94)
+### Controles y mantenimiento (v0.5.95)
 
 - GDIEngine requiere la revisión v0.8.40 o posterior compatible en `main`. No se copia el motor en el repositorio.
 - Controles es la primera pestaña; Térmico se conserva exclusivamente dentro de Refrigeración. El residente conserva la última pestaña en RAM.
