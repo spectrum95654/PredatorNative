@@ -17,12 +17,15 @@
 #include <string>
 namespace dark_ui {
 using namespace gdi_engine;
-inline constexpr auto theme=light_theme();
-inline constexpr COLORREF bg=theme.background,field=theme.background,tab=theme.surface,line=theme.border,fg=theme.text,muted=theme.muted,disabled=RGB(170,170,170),blue=theme.accent,outline=theme.accent,white=RGB(255,255,255);
+inline auto theme=window_theme(false);
+inline COLORREF bg=theme.background,field=theme.background,tab=theme.surface,line=theme.border,fg=theme.text,muted=theme.muted,disabled=RGB(170,170,170),blue=theme.accent,outline=theme.accent,white=RGB(255,255,255);
 inline constexpr int text_px=12,help_px=12,value_px=22,battery_px=20;
 inline HFONT make_font(int dpi,int size,int=FW_NORMAL){return create_font(dpi,size);}
 inline int scale(HWND h,int n){return gdi_engine::scale(n,window_dpi(h));}
-inline HBRUSH brush(){static HBRUSH b=CreateSolidBrush(bg);return b;}
+inline bool dark_mode=false;
+inline void set_theme(bool dark){dark_mode=dark;theme=window_theme(dark);bg=theme.background;field=theme.surface;tab=theme.surface;line=theme.border;fg=theme.text;muted=theme.muted;disabled=theme.muted;blue=theme.accent;outline=theme.accent;white=theme.surface;}
+inline HBRUSH brush(){static HBRUSH light=CreateSolidBrush(window_theme(false).background),dark=CreateSolidBrush(window_theme(true).background);return dark_mode?dark:light;}
+inline LRESULT erase(HWND h,WPARAM w){RECT r{};GetClientRect(h,&r);gdi_engine::fill(reinterpret_cast<HDC>(w),r,bg);return 1;}
 inline HBRUSH field_brush(){return brush();}
 inline void fill(HDC dc,RECT r,COLORREF c){gdi_engine::fill(dc,r,c);}
 inline void rounded(HDC dc,RECT r,int diameter,COLORREF color,COLORREF border){paint_rounded_frame(dc,r,(std::max)(1,diameter/2),bg,color,border);}

@@ -34,6 +34,10 @@
 #include "thermal_panel.hpp"
 #include "hotkeys_host.hpp"
 #include "hotkeys_panel.hpp"
+#include "controls_panel.hpp"
+#include <GDIToast.hpp>
+#include <GDIList.hpp>
+#include <GDIWidgets.hpp>
 #include "predator/activation.hpp"
 #include "predator/lighting.hpp"
 #include "predator/keyboard.hpp"
@@ -56,7 +60,8 @@ struct Ui {
  Row keyboard{}; std::array<Row,2> aux{};
  std::array<HWND,4> zone_color{},zone_picker{};int rgb_zone=0;
  std::array<LedColor,6> committed_colors{};
- HWND rgb_power{},status{},picker_edit{};
+ HWND rgb_power{},picker_edit{};
+ controls_panel::Panel controls;bool controls_page=false;gdi_engine::FloatingNotice credits;bool dark=false;
  std::optional<unsigned> ec_brightness; bool brightness_pending=false;
  
  HWND rgb_divider{},effect_label{},timer{},direction_label{},devices{},rgb_preview{},brightness_label{},speed_label{};
@@ -83,13 +88,6 @@ void apply_lights(const rgb::Preferences& p,LedAvailability policy=LedAvailabili
  auto adjusted=p;std::optional<unsigned> keyboard;
  if(p.devices[0].active){auto e=*p.devices[0].active;auto m=rgb::remembered(p,LedTarget::Keyboard,e);keyboard=p.muted?0u:rgb::keyboard_brightness(m.brightness);if(!p.muted){m.brightness=*keyboard?*keyboard:100u;rgb::remember(adjusted,LedTarget::Keyboard,m,true);}}
  auto batch=rgb::active_reports(adjusted);if(p.muted)batch.erase(std::remove_if(batch.begin(),batch.end(),[](const auto& l){return l.target==LedTarget::Keyboard;}),batch.end());if(batch.empty()&&!keyboard)return;if(!batch.empty())set_lights(batch,policy);if(keyboard)set_keyboard_brightness(*keyboard,nullptr,true);
-}
-// Display-only model: local registry, never a hardware gate.
-std::wstring machine_label(){
- std::wstring result=L"V" PREDATOR_VERSION_W;wchar_t model[128]{};DWORD bytes=sizeof(model);
- if(RegGetValueW(HKEY_LOCAL_MACHINE,L"HARDWARE\\DESCRIPTION\\System\\BIOS",L"SystemProductName",RRF_RT_REG_SZ,nullptr,model,&bytes)==ERROR_SUCCESS&&model[0]){result+=L" · ";result+=model;}
- result+=L" by Abel Elias Ledo Amachi";
- return result;
 }
 // Both logon and resume invoke this same full RGB restore path.
 int restore(){
@@ -171,7 +169,7 @@ void scroll_system(HWND h,int pos){
 void fit_window(HWND h){
  if(ui.fitting||IsIconic(h))return;
  struct Guard{bool& b;Guard(bool& v):b(v){b=true;}~Guard(){b=false;}} guard(ui.fitting);
- const int desired=px(ui.cpu_page?settings::layout::panel_top+cpu_energy::Panel::height:ui.hotkeys_page?settings::layout::panel_top+ui.hotkeys.height()+7:ui.cooling_page?settings::layout::panel_top+ui.cooling.height():ui.hardware_page?settings::layout::system_height(settings_panel::battery_expanded(),settings_panel::sections_extra_height()):settings::layout::rgb_height);
+ const int desired=px(ui.controls_page?settings::layout::panel_top+ui.controls.height():ui.cpu_page?settings::layout::panel_top+cpu_energy::Panel::height:ui.hotkeys_page?settings::layout::panel_top+ui.hotkeys.height()+7:ui.cooling_page?settings::layout::panel_top+ui.cooling.height():ui.hardware_page?settings::layout::system_height(settings_panel::battery_expanded(),settings_panel::sections_extra_height()):settings::layout::rgb_height);
  RECT client{},window{};if(!GetClientRect(h,&client)||!GetWindowRect(h,&window))return;
  const int nonclient=window.bottom-window.top-(client.bottom-client.top);
  int height=desired,top=window.top,left=window.left;MONITORINFO monitor{sizeof(MONITORINFO)};
@@ -288,7 +286,7 @@ void transfer_preferences(HWND h,bool importing){
  wchar_t file[32768]=L"PredatorNative-settings.ini";if(importing)file[0]=0;
  OPENFILENAMEW d{};d.lStructSize=sizeof(d);d.hwndOwner=h;d.lpstrFilter=L"Configuración INI\0*.ini\0Todos los archivos\0*.*\0\0";d.lpstrFile=file;d.nMaxFile=32768;d.lpstrDefExt=L"ini";d.Flags=OFN_NOCHANGEDIR|OFN_PATHMUSTEXIST|(importing?OFN_FILEMUSTEXIST:OFN_OVERWRITEPROMPT);
  {ModalDialog modal;if(!(importing?GetOpenFileNameW(&d):GetSaveFileNameW(&d)))return;}
- try{if(importing){preferences_store::import_settings(file);auto s=preferences_store::load();ui.cooling.history.close_on_blur=s.cooling_close_on_blur;ui.saved=s.lighting;ui.rgb_unsaved=false;ui.failed_rgb=0;populate(ui.saved);hotkeys_host::reload_preferences();if(ui.thermal&&!thermal_panel::active())ui.thermal->reload();ui_status::show(h,L"Preferencias importadas; ajustes de hardware no aplicados");}else{if(ui.rgb_unsaved){preferences_store::save_lighting(ui.saved);ui.rgb_unsaved=false;}preferences_store::export_settings(file);ui_status::show(h,L"Configuración exportada");}}catch(...){ui_status::show(h,L"No se pudo transferir la configuración");}
+ try{if(importing){preferences_store::import_settings(file);auto s=preferences_store::load();ui.dark=s.dark;dark_ui::set_theme(ui.dark);gdi_engine::set_container_background(h,dark_ui::bg);gdi_engine::set_window_theme(h,ui.dark);ui.header.set_dark(ui.dark);gdi_engine::apply_window_frame(h,ui.dark);ui.cooling.history.close_on_blur=s.cooling_close_on_blur;ui.saved=s.lighting;ui.rgb_unsaved=false;ui.failed_rgb=0;populate(ui.saved);hotkeys_host::reload_preferences();if(ui.thermal&&!thermal_panel::active())ui.thermal->reload();ui_status::show(h,L"Preferencias importadas; ajustes de hardware no aplicados");}else{if(ui.rgb_unsaved){preferences_store::save_lighting(ui.saved);ui.rgb_unsaved=false;}preferences_store::export_settings(file);ui_status::show(h,L"Configuración exportada");}}catch(...){ui_status::show(h,L"No se pudo transferir la configuración");}
 }
 void general_preferences(HWND h){
  if(!rgb_action_ready(h)||ui.hotkeys.worker_handle())return;
@@ -325,8 +323,14 @@ void close_picker(HWND h,bool accept=false,bool resize=true){
 void choose_color(HWND parent,HWND edit){
  const int index=color_index(edit);if(index<0||!ui.ready||ui.updating||ui.close_pending||!IsWindowEnabled(edit))return;
  if(index<4&&ui.rgb_zone!=index){auto prev=ui.rgb_zone;ui.rgb_zone=index;InvalidateRect(ui.zone_picker[prev],nullptr,FALSE);InvalidateRect(ui.zone_picker[index],nullptr,FALSE);InvalidateRect(ui.rgb_preview,nullptr,FALSE);}
- if(ui.picker.hwnd()&&ui.picker_edit==edit)return;close_picker(parent);
- const auto c=ui.committed_colors[index];ui.picker_edit=edit;
+ const auto c=ui.committed_colors[index];
+ if(ui.picker.hwnd()){
+  if(ui.picker_edit==edit)return;
+  auto old=ui.picker_edit;
+  if(ui.picker.update_color({c.r,c.g,c.b})){ui.picker_edit=edit;invalidate_swatch(old);invalidate_swatch(edit);return;}
+  close_picker(parent);
+ }
+ ui.picker_edit=edit;
  if(!ui.picker.open(parent,{c.r,c.g,c.b},[](void* ctx,gdi_engine::color_model::LedColor c){auto h=static_cast<HWND>(ctx);auto edit=ui.picker_edit;try{if(IsWindow(edit)&&!ui.close_pending){set_color(edit,{c.r,c.g,c.b});commit_color(h,edit,true);}}catch(...){ui_status::show(h,L"No se pudo aplicar el color");}ui.picker_edit=nullptr;invalidate_swatch(edit);},parent,gdi_engine::ColorPickerDock::Left,false)){ui.picker_edit=nullptr;ui_status::show(parent,L"No se pudo abrir el selector");return;}
  invalidate_swatch(edit);
 }
@@ -358,7 +362,7 @@ void draw_color(const DRAWITEMSTRUCT& d,HWND edit){
  int index=color_index(edit);if(index<0)return;const auto c=ui.committed_colors[index];bool selected=index<4&&ui.page==0?ui.rgb_zone==index:true;
  auto label=index<4?L"Zona "+std::to_wstring(index+1):std::wstring(L"Color");gdi_engine::draw_color_swatch(d,RGB(c.r,c.g,c.b),selected,label.c_str());
 }
-bool rgb_visible() noexcept {return !ui.hardware_page&&!ui.cooling_page&&!ui.hotkeys_page&&!ui.cpu_page;}
+bool rgb_visible() noexcept {return !ui.hardware_page&&!ui.cooling_page&&!ui.hotkeys_page&&!ui.cpu_page&&!ui.controls_page;}
 void timer_display(){
  if(!ui.timer)return;
  const auto value=rgb::timer_switch_value(ui.timer_state,false);
@@ -407,7 +411,7 @@ void start_cooling(HWND h,std::optional<cooling::Request> request,bool full){
    if(!request&&!sensor_read_allowed(&ui.cooling_sample)){result.fans_read=false;ui.result=std::move(result);return;}
    if(request){try{if(verify&&read_fans().behavior!=0x41)throw std::runtime_error("Thermal AUTO not confirmed");if(!cooling::valid(*request))throw std::invalid_argument("Invalid fan request");result.fans=configure_fans(static_cast<uint16_t>(request->expected),request->mode==cooling::Mode::Manual?request->mask:0,request->mode==cooling::Mode::Maximum,request->cpu,request->gpu,request->channel);result.cooling_accepted=*request;}catch(const std::exception& e){result.cooling_error=e.what();}catch(...){result.cooling_error="Unknown fan error";}}
    if(!request&&result.fans_read){try{result.fans=read_fans();}catch(...){/* Unknown initial fan state: keep controls fail-safe. */}}
-   if(!request&&!full&&sensor_read_allowed(&ui.cooling_sample)){result.channel=channel;try{result.sensor=read_sensor(channel,&ui.cooling_sample);}catch(...){}result.sensor_tick=GetTickCount64();}
+   if(!request&&!full&&sensor_read_allowed(&ui.cooling_sample)){result.channel=channel;try{result.sensor=read_sensor(channel,&ui.cooling_sample);}catch(...){}if(channel==SensorChannel::GpuTemperature&&!result.sensor&&sensor_read_allowed(&ui.cooling_sample)){auto g=gpu_telemetry::read(true);if(g.temperature)result.sensor=static_cast<uint16_t>(*g.temperature);}result.sensor_tick=GetTickCount64();}
   }catch(const std::exception& e){if(request)result.cooling_error=e.what();}catch(...){if(request)result.cooling_error="Unknown fan error";}if(result.cooling_accepted&&result.cooling_accepted->mode==cooling::Mode::Manual){try{preferences_store::save_cooling(*result.cooling_accepted);}catch(...){result.cooling_save_failed=true;}}ui.result=std::move(result);
  });}catch(...){ui.work=Ui::Work::Idle;cooling_enable(false);sync_settings();timer_display();arm_rgb(h);arm_cooling(h);throw;}
 }
@@ -418,7 +422,8 @@ void pump_cooling(HWND h){
  if(cooling_visible(h)){const bool full=ui.cooling_initial;ui.cooling_initial=false;if(full){ui.cooling.clear_rpms();}start_cooling(h,{},full);}
 }
 void queue_cooling(HWND h,std::optional<cooling::Request> r){if(!r||!cooling::valid(*r)||!cooling_visible(h)||ui.cooling_pending)return;ui.cooling_pending=r;cooling_enable(true);if(!ui.busy())pump_cooling(h);}
-void draw_module(const DRAWITEMSTRUCT& d){int i=static_cast<int>(d.CtlID)-MODULE;bool active=i==(ui.cpu_page?4:ui.hotkeys_page?3:ui.hardware_page?2:ui.cooling_page?(ui.thermal_page?5:1):0);gdi_engine::draw_module_tile(d,i,active);}
+void draw_module(const DRAWITEMSTRUCT& d){int i=static_cast<int>(d.CtlID)-MODULE;bool active=i==(ui.cpu_page?4:ui.hotkeys_page?3:ui.hardware_page?2:ui.controls_page?5:ui.cooling_page?1:0);if(i!=5){gdi_engine::draw_module_tile(d,i,active);return;}
+ gdi_engine::CardData card;card.title=L"Controles";card.original_tile=true;card.icon_size=40;card.state.selected=active;card.state.focused=gdi_engine::keyboard_focus_visible(d);card.contextual_icon=[](HDC dc,RECT r,COLORREF ink,COLORREF paper,const void*) noexcept {gdi_engine::draw(dc,(r.left+r.right)/2,(r.top+r.bottom)/2,(std::min)(r.right-r.left,r.bottom-r.top),gdi_engine::Glyph::Activity,ink,paper);};gdi_engine::paint_card(d.hDC,d.rcItem,ui.dpi,gdi_engine::theme_for_window(d.hwndItem),ui.font,nullptr,card);}
 // Normal close drains pending edits and retries a failed persistence operation.
 void finish_close(HWND h){
  if(ui.cooling_pending&&!ui.busy()){pump_cooling(h);if(ui.busy())return;}
@@ -472,19 +477,19 @@ bool close_on_focus_loss(){return ui.activation_armed&&ui.ready&&!ui.close_pendi
 void queue_visible_refresh(HWND h){if(!ui.visible_refresh_pending)ui.visible_refresh_pending=PostMessageW(h,refresh_visible_message,0,0)!=FALSE;}
 void queue_focus_close(HWND h){if(close_on_focus_loss()&&!ui.focus_close_pending)ui.focus_close_pending=PostMessageW(h,focus_close_message,0,0)!=FALSE;}
 void make_ui(HWND h){
- gdi_engine::set_window_theme(h,false);gdi_engine::set_container_background(h,dark_ui::bg);
+ auto stored=preferences_store::load();ui.dark=stored.dark;dark_ui::set_theme(ui.dark);gdi_engine::set_window_theme(h,ui.dark);gdi_engine::set_container_background(h,dark_ui::bg);
  ui.font=dark_ui::make_font(ui.dpi,dark_ui::text_px);
  ui.heading=dark_ui::make_font(ui.dpi,dark_ui::text_px);ui.help=dark_ui::make_font(ui.dpi,dark_ui::help_px);ui.value_font=dark_ui::make_font(ui.dpi,dark_ui::value_px);ui.battery_font=dark_ui::make_font(ui.dpi,dark_ui::battery_px);
  
  if(!ui.font||!ui.heading||!ui.help||!ui.value_font||!ui.battery_font)throw std::runtime_error("Cannot create font");
  ui.header_icon=static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(101),IMAGE_ICON,px(22),px(22),0));
- ui.header_title=L"PredatorNative · "+machine_label();
- const gdi_engine::HeaderButton buttons[]={{0,L"Cerrar",gdi_engine::HeaderCommand::Close}};
- gdi_engine::HeaderConfig cfg;cfg.title=ui.header_title.c_str();cfg.icon=ui.header_icon;cfg.buttons=buttons;cfg.count=1;
+ ui.header_title=L"PredatorNative";
+ const gdi_engine::HeaderButton buttons[]={{900,L"Tema",gdi_engine::HeaderCommand::Action,[](HDC dc,RECT r,COLORREF ink,COLORREF paper,void*){gdi_engine::draw_list_glyph(dc,ui.dark?gdi_engine::ListGlyph::Sun:gdi_engine::ListGlyph::Moon,r,ink,paper);}},{901,L"Créditos",gdi_engine::HeaderCommand::Action,[](HDC dc,RECT r,COLORREF ink,COLORREF paper,void*){dark_ui::icon_painter<dark_ui::PG::ActionInfo>(dc,r,ink,paper);}},{0,L"Cerrar",gdi_engine::HeaderCommand::Close}};
+ gdi_engine::HeaderConfig cfg;cfg.title=ui.header_title.c_str();cfg.icon=ui.header_icon;cfg.buttons=buttons;cfg.count=3;cfg.dark=ui.dark;
  if(!ui.header.create(h,cfg))throw std::runtime_error("Cannot create GDIEngine header");ui.header.place(px(settings::layout::width),ui.dpi);
- ui.status=control(h,L"STATIC",L"",SS_RIGHT|SS_NOPREFIX|SS_ENDELLIPSIS,16,100,586,18);
- const wchar_t* modules[]={L"Iluminación",L"Refrigeración",L"Sistema",L"Perfiles",L"Energía CPU",L"Térmico"};
- int pos=0;for(int i:{3,1,5,0,4,2}){ui.modules[i]=control(h,L"BUTTON",modules[i],BS_OWNERDRAW|WS_TABSTOP,16+98*pos++,settings::layout::navigation_top,96,settings::layout::navigation_height,MODULE+i);}
+
+ const wchar_t* modules[]={L"Iluminación",L"Refrigeración",L"Sistema",L"Perfiles",L"Energía CPU",L"Controles"};
+ int pos=0;for(int i:{5,3,1,0,4,2}){ui.modules[i]=control(h,L"BUTTON",modules[i],BS_OWNERDRAW|WS_TABSTOP,16+98*pos++,settings::layout::navigation_top,96,settings::layout::navigation_height,MODULE+i);}
  ui.collect_rgb_controls=true;
  ui.devices=control(h,WC_TABCONTROLW,L"",WS_TABSTOP|WS_CLIPSIBLINGS|TCS_FIXEDWIDTH,16,settings::layout::devices_y,586,34,DEVICES);
  for(auto n:{L"Teclado",L"Botón de perfiles",L"Logotipo de la tapa"}){TCITEMW item{};item.mask=TCIF_TEXT;item.pszText=const_cast<wchar_t*>(n);if(TabCtrl_InsertItem(ui.devices,TabCtrl_GetItemCount(ui.devices),&item)==-1)throw std::runtime_error("Cannot create device tab");}
@@ -506,13 +511,13 @@ void make_ui(HWND h){
  }
  // General RGB switch belongs above the device selector.
  auto general=control(h,L"STATIC",L"Iluminación general",0,16,settings::layout::rgb_actions_y+5,405,23);SendMessageW(general,WM_SETFONT,reinterpret_cast<WPARAM>(ui.heading),TRUE);SetWindowSubclass(general,dark_ui::paint,dark_ui::Text,3);
- ui.rgb_power=control(h,L"BUTTON",L"Iluminación general",BS_OWNERDRAW|WS_TABSTOP,558,settings::layout::rgb_actions_y,44,30,RGB_POWER);
+ ui.rgb_power=control(h,L"BUTTON",L"Iluminación general",BS_OWNERDRAW|WS_TABSTOP,562,settings::layout::rgb_actions_y+3,40,24,RGB_POWER);
  ui.collect_rgb_controls=false;
 
- auto stored=preferences_store::load();ui.cooling.history.close_on_blur=stored.cooling_close_on_blur;ui.saved=stored.lighting;ui.rgb_unsaved=false;populate(ui.saved);
+ ui.cooling.history.close_on_blur=stored.cooling_close_on_blur;ui.saved=stored.lighting;ui.rgb_unsaved=false;populate(ui.saved);
  ui.ready=true;
  DWORD_PTR last=0;if(auto host=FindWindowW(predator_ipc::hotkeys_window,nullptr))SendMessageTimeoutW(host,predator_ipc::page_get_message,0,0,SMTO_ABORTIFHUNG|SMTO_BLOCK,150,&last);
- show_page(h,last>=1&&last<=5?static_cast<int>(last-1):3,0,true);
+ show_page(h,last>=1&&last<=6?static_cast<int>(last-1):5,0,true);
 }
 bool battery_visible() noexcept {return ui.ready&&!ui.close_pending&&ui.hardware_page&&!IsIconic(GetParent(ui.modules[0]))&&settings_panel::battery_expanded();}
 void stop_battery_events(HWND h){
@@ -545,16 +550,17 @@ void select_cooling_mode(HWND h){
  exit_thermal_mode(h,m,false);
 }
 void show_page(HWND h,int module,int page,bool initial){
- if(!initial&&((module==0&&rgb_visible()&&ui.page==page)||(module==1&&ui.cooling_page)||(module==2&&ui.hardware_page)||(module==3&&ui.hotkeys_page)||(module==4&&ui.cpu_page)))return;
+ if(!initial&&((module==0&&rgb_visible()&&ui.page==page)||(module==1&&ui.cooling_page)||(module==2&&ui.hardware_page)||(module==3&&ui.hotkeys_page)||(module==4&&ui.cpu_page)||(module==5&&ui.controls_page)))return;
  close_picker(h,false,false);ui_status::show(h,L"");
- const int previous_module=ui.cpu_page?4:ui.hotkeys_page?3:ui.hardware_page?2:ui.cooling_page?1:0;
+ const int previous_module=ui.controls_page?5:ui.cpu_page?4:ui.hotkeys_page?3:ui.hardware_page?2:ui.cooling_page?1:0;
+ if(module==5&&!ui.controls.panel)ui.controls.create(h,ui.font,ui.value_font,ui.dpi,settings::layout::panel_top);
  if(module==4&&!ui.cpu_energy_panel.panel)ui.cpu_energy_panel.create(h,ui.font,ui.dpi,settings::layout::panel_top);
  if(module==1&&!ui.cooling.panel)ui.cooling.create(h,ui.font,ui.value_font,ui.help,ui.dpi,settings::layout::panel_top);
  if(module==3&&!ui.profiles_created){ui.hotkeys.create(h,ui.font,ui.heading,ui.value_font,ui.battery_font,ui.dpi,settings::layout::panel_top);ui.profiles_created=true;}
  if(module==2&&!settings_panel::window()){
   auto panel=settings_panel::create(h,ui.font,ui.heading,ui.help,ui.dpi);
   control(panel,L"STATIC",L"Temporizador del teclado",0,16,settings::layout::timer_y,234,24);
-  ui.timer=control(panel,L"BUTTON",L"",BS_OWNERDRAW|WS_TABSTOP,255,settings::layout::timer_y-5,48,30,TIMER_SWITCH);visible(ui.timer,false);EnableWindow(ui.timer,FALSE);
+  ui.timer=control(panel,L"BUTTON",L"",BS_OWNERDRAW|WS_TABSTOP,263,settings::layout::timer_y-2,40,24,TIMER_SWITCH);visible(ui.timer,false);EnableWindow(ui.timer,FALSE);
  }
  commit_number(h,GetFocus());commit_color(h,GetFocus(),true);queue_cooling(h,ui.cooling.request_speed(GetFocus(),true,true));
  const bool entering_cooling=module==1&&!ui.cooling_page;
@@ -562,7 +568,7 @@ void show_page(HWND h,int module,int page,bool initial){
  if(entering_keyboard){ui.ec_brightness.reset();ui.brightness_pending=true;}else if(module!=0||page!=0)ui.brightness_pending=false;
  if(module!=2&&ui.hardware_page){scroll_system(h,0);ui.system_scroll=0;}
  if(module!=1){if(ui.cooling_page)ui.cooling.history.gap(GetTickCount64());stop_cooling(h);ui.thermal_exit.reset();}
- {UiUpdate update;ui.hardware_page=module==2;ui.cooling_page=module==1;ui.hotkeys_page=module==3;ui.thermal_page=module==1&&(ui.thermal_page||thermal_panel::active()||(ui.thermal&&ui.thermal->starting));if(ui.thermal_page)ensure_thermal(h);ui.cpu_page=module==4;ui.cpu_energy_panel.show(ui.cpu_page);if(ui.thermal)ui.thermal->show(ui.thermal_page);
+ {UiUpdate update;ui.hardware_page=module==2;ui.cooling_page=module==1;ui.hotkeys_page=module==3;ui.thermal_page=module==1&&(ui.thermal_page||thermal_panel::active()||(ui.thermal&&ui.thermal->starting));if(ui.thermal_page)ensure_thermal(h);ui.controls_page=module==5;ui.controls.show(ui.controls_page);ui.cpu_page=module==4;ui.cpu_energy_panel.show(ui.cpu_page);if(ui.thermal)ui.thermal->show(ui.thermal_page);
   if(ui.profiles_created)ui.hotkeys.show(ui.hotkeys_page);
   settings_panel::show(ui.hardware_page&&!IsIconic(h));if(ui.cooling_page)ui.cooling.set_thermal(ui.thermal_page);ui.cooling.show(ui.cooling_page);
   for(auto child:ui.rgb_controls)visible(child,module==0);
@@ -578,7 +584,8 @@ void show_page(HWND h,int module,int page,bool initial){
 LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{LRESULT frame_result{};if(gdi_engine::window_frame_message(h,msg,w,l,frame_result))return frame_result;switch(msg){
  case WM_CTLCOLORSTATIC:case WM_CTLCOLOREDIT:case WM_CTLCOLORLISTBOX:case WM_CTLCOLORBTN:return dark_ui::colors(msg,w,l);
  case WM_CREATE:make_ui(h);return 0;
- case ui_status::message:if(ui.status)SetWindowTextW(ui.status,reinterpret_cast<const wchar_t*>(l));return 0;
+ case ui_status::message:{auto text=reinterpret_cast<const wchar_t*>(l);auto kind=gdi_engine::NoticeKind::Info;if(text){std::wstring_view v(text);if(v.find(L"No se")!=v.npos||v.find(L"Error")!=v.npos||v.find(L"sin confirmar")!=v.npos||v.find(L"no confirmado")!=v.npos||v.find(L"no aplicad")!=v.npos)kind=gdi_engine::NoticeKind::Warning;else if(v.find(L"aplicad")!=v.npos||v.find(L"guardad")!=v.npos)kind=gdi_engine::NoticeKind::Success;}ui.header.set_status(kind,text);return 0;}
+ case WM_ERASEBKGND:{RECT r{};GetClientRect(h,&r);dark_ui::fill(reinterpret_cast<HDC>(w),r,dark_ui::bg);return 1;}
 
  case WM_ACTIVATE:if(LOWORD(w)!=WA_INACTIVE)ui.activation_armed=true;else queue_focus_close(h);break;
  case focus_close_message:ui.focus_close_pending=false;if(close_on_focus_loss()&&GetAncestor(GetForegroundWindow(),GA_ROOTOWNER)!=h)SendMessageW(h,WM_CLOSE,0,0);return 0;
@@ -589,18 +596,21 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{LRESULT frame_resul
  case WM_PAINT:if(ui.hotkeys_page){PAINTSTRUCT ps{};auto dc=BeginPaint(h,&ps);ui.hotkeys.paint(dc);EndPaint(h,&ps);return 0;}break;
  case predator_ipc::thermal_state_message:{const bool running=thermal_panel::active();if(running){ui.cooling_pending.reset();stop_cooling(h);if(ui.cooling_page&&!ui.thermal_page)show_thermal_mode(h,true);}if(ui.thermal){ui.thermal->state_changed(w);if(running&&ui.thermal_exit)EnableWindow(ui.thermal->toggle,FALSE);}if(!running&&ui.thermal_exit){auto target=*ui.thermal_exit;ui.thermal_exit.reset();if(cooling::thermal_exit_confirmed(running,static_cast<unsigned>(w))&&ui.cooling_page&&ui.thermal_page&&!ui.close_pending){ui_status::show(h,L"");exit_thermal_mode(h,target,true);}else ui_status::show(h,L"Control térmico detenido sin confirmación de AUTO");}return 0;}
  case hotkeys_host::profile_error_message:ui_status::show(h,L"Perfil no confirmado");return 0;
+ case predator_ipc::mic_state_message:if(ui.controls_page&&ui.controls.panel)ui.controls.refresh_audio(false);return 0;
+ case predator_ipc::touchpad_state_message:if(ui.controls_page&&ui.controls.panel)ui.controls.touch_state(static_cast<unsigned>(w));return 0;
  case hotkeys_host::state_message:ui.hotkeys.state_changed();return 0;
  case hotkeys_host::profile_message:if(!ui.close_pending)ui.hotkeys.refresh();return 0;
  case WM_VSCROLL:if(!l&&ui.hardware_page){SCROLLINFO si{sizeof(si),SIF_TRACKPOS};GetScrollInfo(h,SB_VERT,&si);int pos=ui.system_scroll;switch(LOWORD(w)){case SB_LINEUP:pos-=px(24);break;case SB_LINEDOWN:pos+=px(24);break;case SB_PAGEUP:pos-=ui.system_viewport;break;case SB_PAGEDOWN:pos+=ui.system_viewport;break;case SB_THUMBTRACK:case SB_THUMBPOSITION:pos=si.nTrackPos;break;case SB_TOP:pos=0;break;case SB_BOTTOM:pos=ui.system_content;break;default:return 0;}scroll_system(h,pos);return 0;}break;
  case WM_MOUSEWHEEL:if(ui.hardware_page&&ui.system_content>ui.system_viewport){scroll_system(h,ui.system_scroll-MulDiv(GET_WHEEL_DELTA_WPARAM(w),px(72),WHEEL_DELTA));return 0;}break;
- case WM_EXITSIZEMOVE:case WM_DISPLAYCHANGE:if(ui.ready)fit_window(h);break;
- case WM_SIZE:if(ui.header.hwnd()){RECT rc{};GetClientRect(h,&rc);ui.header.place(rc.right,ui.dpi);}if(ui.ready&&!ui.fitting){if(w==SIZE_MINIMIZED){if(ui.thermal)ui.thermal->show(false);KillTimer(h,BRIGHTNESS_TICK);ui.hotkeys.visible(false);stop_cooling(h);if(ui.hardware_page)settings_panel::show(false);stop_battery_events(h);}else{if(ui.thermal&&ui.thermal_page)ui.thermal->show(true);if(ui.hotkeys_page)ui.hotkeys.visible(true);if(ui.hardware_page){settings_panel::show(true);sync_battery_events(h);sync_settings();}if(ui.cooling_page&&IsIconic(h)==FALSE&&ui.cooling_initial)queue_visible_refresh(h);if(rgb_visible()&&ui.page==0)SetTimer(h,BRIGHTNESS_TICK,1000,nullptr);}}break;
- case WM_SHOWWINDOW:if(ui.ready){if(!w&&ui.thermal&&ui.thermal_page)ui.thermal->show(false);ui.hotkeys.visible(w!=0);if(!w){KillTimer(h,BRIGHTNESS_TICK);stop_cooling(h);}else queue_visible_refresh(h);if(w&&rgb_visible()&&ui.page==0)SetTimer(h,BRIGHTNESS_TICK,1000,nullptr);}break;
+ case WM_DISPLAYCHANGE:if(ui.controls_page)ui.controls.refresh_display();[[fallthrough]];case WM_EXITSIZEMOVE:if(ui.ready)fit_window(h);break;
+ case WM_SIZE:if(ui.header.hwnd()){RECT rc{};GetClientRect(h,&rc);ui.header.place(rc.right,ui.dpi);}if(ui.ready&&!ui.fitting){if(w==SIZE_MINIMIZED){ui.controls.show(false);if(ui.thermal)ui.thermal->show(false);KillTimer(h,BRIGHTNESS_TICK);ui.hotkeys.visible(false);stop_cooling(h);if(ui.hardware_page)settings_panel::show(false);stop_battery_events(h);}else{if(ui.controls_page)ui.controls.show(true);if(ui.thermal&&ui.thermal_page)ui.thermal->show(true);if(ui.hotkeys_page)ui.hotkeys.visible(true);if(ui.hardware_page){settings_panel::show(true);sync_battery_events(h);sync_settings();}if(ui.cooling_page&&IsIconic(h)==FALSE&&ui.cooling_initial)queue_visible_refresh(h);if(rgb_visible()&&ui.page==0)SetTimer(h,BRIGHTNESS_TICK,1000,nullptr);}}break;
+ case WM_SHOWWINDOW:if(ui.ready){if(ui.controls_page)ui.controls.show(w!=0);if(!w&&ui.thermal&&ui.thermal_page)ui.thermal->show(false);ui.hotkeys.visible(w!=0);if(!w){KillTimer(h,BRIGHTNESS_TICK);stop_cooling(h);}else queue_visible_refresh(h);if(w&&rgb_visible()&&ui.page==0)SetTimer(h,BRIGHTNESS_TICK,1000,nullptr);}break;
  case WM_POWERBROADCAST:{
   if(w==PBT_APMSUSPEND){PostMessageW(h,WM_CLOSE,0,0);return TRUE;}
   bool refresh=w==PBT_APMPOWERSTATUSCHANGE||w==PBT_APMRESUMEAUTOMATIC||w==PBT_APMRESUMESUSPEND;
   if(w==PBT_POWERSETTINGCHANGE&&l){const auto* data=reinterpret_cast<const POWERBROADCAST_SETTING*>(l);
    refresh=IsEqualGUID(data->PowerSetting,acdc_source)||IsEqualGUID(data->PowerSetting,battery_percent);}
+  if(refresh&&ui.controls_page)ui.controls.request();
   if(refresh&&ui.hotkeys_page&&!ui.close_pending)ui.hotkeys.refresh();
   if(refresh&&battery_visible()){
    // One shot: give the battery driver time to publish the changed state.
@@ -608,7 +618,7 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{LRESULT frame_resul
   }
   return TRUE;
  }
- case settings_panel::layout_changed_message:if(ui.hardware_page||ui.hotkeys_page||ui.thermal_page){ui.system_scroll=0;fit_window(h);}sync_battery_events(h);return 0;
+ case settings_panel::layout_changed_message:if(ui.controls_page||ui.hardware_page||ui.hotkeys_page||ui.thermal_page){ui.system_scroll=0;fit_window(h);}sync_battery_events(h);return 0;
  case settings_panel::work_started_message:KillTimer(h,RGB_DEBOUNCE);timer_display();return 0;
  case WM_TIMER:if(w==BRIGHTNESS_TICK){if(ui.ready&&rgb_visible()&&ui.page==0&&!ui.close_pending&&IsWindowVisible(h)&&!IsIconic(h)&&!ui.busy()&&!ui.edits.pending()&&!GetCapture()&&GetFocus()!=ui.keyboard.brightness_value){ui.brightness_pending=true;sync_settings();}return 0;}if(w==COOLING_TICK){if(!ui.cooling_due)return 0;const auto now=GetTickCount64();if(now<ui.cooling_due)return 0;KillTimer(h,COOLING_TICK);ui.cooling_due=0;if(cooling_visible(h)){if(ui.busy()||ui.edits.pending())arm_cooling(h);else pump_cooling(h);}return 0;}if(w==RGB_DEBOUNCE){flush_rgb(h);return 0;}
   if(w==BATTERY_DEBOUNCE){KillTimer(h,BATTERY_DEBOUNCE);if(battery_visible())settings_panel::refresh_battery();return 0;}break;
@@ -616,13 +626,15 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{LRESULT frame_resul
  case WM_HSCROLL:{auto slider=reinterpret_cast<HWND>(l);if(slider==ui.cooling.sliders[0]||slider==ui.cooling.sliders[1]){const auto code=LOWORD(w);queue_cooling(h,ui.cooling.request_speed(slider,false,code==TB_ENDTRACK||code==TB_THUMBPOSITION||code==TB_LINEUP||code==TB_LINEDOWN||code==TB_PAGEUP||code==TB_PAGEDOWN||code==TB_TOP||code==TB_BOTTOM));return 0;}int page=slider_page(slider);if(ui.ready&&!ui.updating&&!ui.close_pending&&page>=0&&IsWindowEnabled(slider)){auto& r=page==0?ui.keyboard:ui.aux[page-1];bool speed=slider==r.speed;auto& last=speed?r.last_speed:r.last_brightness;int next=slider_pos(slider);if(next!=last){last=next;set_num(speed?r.speed_value:r.brightness_value,static_cast<unsigned>(next));queue_rgb(h,page,!speed);if(ui.rgb_preview)InvalidateRect(ui.rgb_preview,nullptr,FALSE);}}return 0;}
  case WM_DRAWITEM:{auto& d=*reinterpret_cast<DRAWITEMSTRUCT*>(l);int id=static_cast<int>(d.CtlID);if(id>=MODULE&&id<MODULE+6){draw_module(d);return TRUE;}if(ui.hotkeys.draw(d))return TRUE;if(id==TIMER_SWITCH){draw_timer(d);return TRUE;}if(id==RGB_POWER){dark_ui::toggle(d,!ui.saved.muted);return TRUE;}if(id==RGB_PREVIEW){draw_rgb_preview(d);return TRUE;}if(id>=PICK_ZONE&&id<PICK_ZONE+4){draw_color(d,ui.zone_color[id-PICK_ZONE]);return TRUE;}if(id>=PICK_AUX&&id<PICK_AUX+2){draw_color(d,ui.aux[id-PICK_AUX].color);return TRUE;}break;}
  
- case WM_CLOSE:if(ui.close_pending)return 0;{auto focused=GetFocus();try{commit_number(h,focused);commit_color(h,focused,true);queue_cooling(h,ui.cooling.request_speed(focused,true,true));}catch(...){/* Invalid or unscheduled input must not prevent dismissal. */}close_picker(h,false,false);}KillTimer(h,BRIGHTNESS_TICK);ui.close_pending=true;ui.hotkeys.close();stop_cooling(h);settings_panel::begin_close();stop_battery_events(h);KillTimer(h,RGB_DEBOUNCE);EnableWindow(h,FALSE);ShowWindow(h,SW_HIDE);finish_close(h);return 0;
+ case WM_CLOSE:if(ui.close_pending)return 0;{auto focused=GetFocus();try{commit_number(h,focused);commit_color(h,focused,true);queue_cooling(h,ui.cooling.request_speed(focused,true,true));}catch(...){/* Invalid or unscheduled input must not prevent dismissal. */}close_picker(h,false,false);}KillTimer(h,BRIGHTNESS_TICK);ui.close_pending=true;ui.controls.show(false);ui.credits.close();ui.hotkeys.close();stop_cooling(h);settings_panel::begin_close();stop_battery_events(h);KillTimer(h,RGB_DEBOUNCE);EnableWindow(h,FALSE);ShowWindow(h,SW_HIDE);finish_close(h);return 0;
  case WM_COMMAND:{int id=LOWORD(w);auto code=HIWORD(w);auto source=reinterpret_cast<HWND>(l);
   if(!ui.ready||ui.updating||ui.close_pending)return 0;
   
   
   
   
+  if(id==900&&code==BN_CLICKED){ui.dark=!ui.dark;preferences_store::save_dark(ui.dark);dark_ui::set_theme(ui.dark);gdi_engine::set_container_background(h,dark_ui::bg);gdi_engine::set_window_theme(h,ui.dark);ui.header.set_dark(ui.dark);gdi_engine::apply_window_frame(h,ui.dark);RedrawWindow(h,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN);return 0;}
+  if(id==901&&code==BN_CLICKED){if(ui.credits.visible()){ui.credits.close();return 0;}gdi_engine::FloatingNoticeConfig c;c.title=L"PredatorNative v" PREDATOR_VERSION_W;c.message=L"Abel Elias Ledo Amachi · Autor y desarrollador\nC++ / Win32 · x64 · GDIEngine\nProyecto independiente de Acer";c.position=gdi_engine::NoticePosition::Anchored;c.anchor=ui.header.button(1);c.duration_ms=0;c.auto_width=true;c.auto_height=true;ui.credits.show(h,c);return 0;}
   if(id==RGB_POWER&&code==BN_CLICKED){toggle_rgb_power(h);return 0;}
   if((id==settings_panel::prefs_export_id||id==settings_panel::prefs_import_id)&&code==BN_CLICKED){transfer_preferences(h,id==settings_panel::prefs_import_id);return 0;}
   if(id==settings_panel::prefs_first_id&&code==BN_CLICKED){general_preferences(h);return 0;}
@@ -631,12 +643,12 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{LRESULT frame_resul
   if(code==EN_CHANGE){commit_color(h,source,false);return 0;}
   if(id>=200&&id<=202&&code==CBN_SELCHANGE){close_picker(h);switch_mode(id-200);page_display();queue_rgb(h,id-200);return 0;}
   if(code==CBN_SELCHANGE&&source==ui.keyboard.direction){queue_rgb(h,0);return 0;}
-  if(code==BN_CLICKED){if(id>=cooling_panel::auto_id&&id<cooling_panel::auto_id+2&&source==ui.cooling.autos[id-cooling_panel::auto_id]){queue_cooling(h,ui.cooling.request_auto(id-cooling_panel::auto_id));return 0;}if(id>=MODULE&&id<MODULE+6){int module=id-MODULE;if(module==5){show_page(h,1,ui.page);TabCtrl_SetCurSel(ui.cooling.modes,3);select_cooling_mode(h);}else if(module==1&&ui.cooling_page&&ui.thermal_page&&!thermal_panel::active()&&!(ui.thermal&&ui.thermal->starting)){show_thermal_mode(h,false);ui.cooling.select_mode();}else show_page(h,module,ui.page);return 0;}if(id>=PICK_ZONE&&id<PICK_ZONE+4){choose_color(h,ui.zone_color[id-PICK_ZONE]);return 0;}if(id>=PICK_AUX&&id<PICK_AUX+2){choose_color(h,ui.aux[id-PICK_AUX].color);return 0;}}
+  if(code==BN_CLICKED){if(id>=cooling_panel::auto_id&&id<cooling_panel::auto_id+2&&source==ui.cooling.autos[id-cooling_panel::auto_id]){queue_cooling(h,ui.cooling.request_auto(id-cooling_panel::auto_id));return 0;}if(id>=MODULE&&id<MODULE+6){int module=id-MODULE;show_page(h,module,ui.page);return 0;}if(id>=PICK_ZONE&&id<PICK_ZONE+4){choose_color(h,ui.zone_color[id-PICK_ZONE]);return 0;}if(id>=PICK_AUX&&id<PICK_AUX+2){choose_color(h,ui.aux[id-PICK_AUX].color);return 0;}}
   if(id==TIMER_SWITCH&&code==BN_CLICKED&&source==ui.timer&&ui.hardware_page&&!ui.busy()){if(auto requested=rgb::timer_switch_request(ui.timer_state,false))start_timer(h,requested);return 0;}break;}
- case WM_DESTROY:KillTimer(h,BRIGHTNESS_TICK);ui.hotkeys.close();stop_cooling(h);ui.ready=false;ui.close_pending=true;stop_battery_events(h);KillTimer(h,RGB_DEBOUNCE);PostQuitMessage(0);return 0;
+ case WM_DESTROY:KillTimer(h,BRIGHTNESS_TICK);ui.controls.show(false);ui.credits.close();ui.hotkeys.close();stop_cooling(h);ui.ready=false;ui.close_pending=true;stop_battery_events(h);KillTimer(h,RGB_DEBOUNCE);PostQuitMessage(0);return 0;
  }}catch(const std::exception&){if(msg==WM_CREATE)return -1;if(ui.close_pending){DestroyWindow(h);return 0;}ui_status::show(h,L"No se pudo completar la operación");return 0;}return DefWindowProcW(h,msg,w,l);}
 int gui(HINSTANCE inst){Handle gate{CreateMutexW(nullptr,FALSE,predator_ipc::gui_gate)};if(!gate.h)throw std::runtime_error("Cannot create instance gate");if(GetLastError()==ERROR_ALREADY_EXISTS){if(auto h=FindWindowW(predator_ipc::gui_window,nullptr))PostMessageW(h,WM_CLOSE,0,0);return 0;}ui.dpi=static_cast<int>(GetDpiForSystem());WNDCLASSW wc{};wc.lpfnWndProc=proc;wc.hInstance=inst;wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.hIcon=LoadIconW(inst,MAKEINTRESOURCEW(101));wc.hbrBackground=dark_ui::brush();wc.lpszClassName=predator_ipc::gui_window;if(!RegisterClassW(&wc))throw std::runtime_error("RegisterClass failed");RECT rect{0,0,px(settings::layout::width),px(settings::layout::rgb_height)};DWORD style=WS_POPUP|WS_BORDER|WS_CLIPCHILDREN;AdjustWindowRectEx(&rect,style,FALSE,WS_EX_TOOLWINDOW|WS_EX_TOPMOST);HWND h=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_TOPMOST,wc.lpszClassName,L"PredatorNative",style,CW_USEDEFAULT,CW_USEDEFAULT,rect.right-rect.left,rect.bottom-rect.top,nullptr,nullptr,inst,nullptr);if(!h){if(ui.worker.joinable())ui.worker.join();settings_panel::join();ui.hotkeys.join_for_shutdown();if(ui.font)DeleteObject(ui.font);if(ui.heading)DeleteObject(ui.heading);if(ui.help)DeleteObject(ui.help);if(ui.value_font)DeleteObject(ui.value_font);if(ui.battery_font)DeleteObject(ui.battery_font);if(ui.header_icon)DestroyIcon(ui.header_icon);return 2;}
- gdi_engine::apply_window_frame(h,false);
+ gdi_engine::apply_window_frame(h,ui.dark);
  fit_window(h);ShowWindow(h,SW_SHOW);queue_visible_refresh(h);const bool activated=predator::restore_window(h);if(activated){SetActiveWindow(h);ui.activation_armed=true;}MSG m{};int exit_code=0;
  // Wait for either a native thread to finish or a window message. No polling
  // and no posted completion; results are read only after join.

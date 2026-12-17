@@ -53,7 +53,7 @@ public:
   for(unsigned i=0;i<=100;++i){auto label=i?std::to_wstring(i)+L" %":std::wstring(L"Desactivado");SendMessageW(eco_threshold,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(label.c_str()));}
 
  }
- int height()const{return 278+card_extra;}
+ int height()const{return 274+card_extra;}
  void show(bool on){bool entering=on&&!shown;shown=on;for(auto h:controls)ShowWindow(h,on?SW_SHOW:SW_HIDE);notifications(on&&window_visible&&!IsIconic(parent));if(!on){pending=false;InvalidateRect(parent,nullptr,TRUE);return;}if(entering){try{prefs=hotkeys_host::load();loaded=true;}catch(...){loaded=false;}observed.reset();sync();start_work();}else sync();InvalidateRect(parent,nullptr,TRUE);}
  void visible(bool on){bool restored=on&&!window_visible;window_visible=on;notifications(shown&&on);if(shown&&restored)refresh();}
  void paint(HDC dc){if(shown)gdi_engine::draw_predator(dc,px(25),px(top+195+card_extra),px(16),gdi_engine::PredatorGlyph::ActionRepeat,dark_ui::fg,dark_ui::bg);}
@@ -66,7 +66,7 @@ public:
     if(power.gpu_min&&power.gpu_max){const auto lo=*power.gpu_min,hi=*power.gpu_max;if(lo==hi)vals[2]=std::to_wstring(static_cast<unsigned>(lo))+L" W";else{wchar_t range[48]{};std::swprintf(range,48,L"%.1f–%.1f W",lo,hi);vals[2]=range;}}
    }
    data.pl1=vals[0].c_str();data.pl2=vals[1].c_str();data.gpu_reference=vals[2].c_str();
-   gdi_engine::paint_predator_active_card(dc,r,dpi,gdi_engine::predator_active_card_light_theme(),font,value_font,battery_font,data);return true;
+   gdi_engine::paint_predator_active_card(dc,r,dpi,dark_ui::dark_mode?gdi_engine::theme_for_window(d.hwndItem):gdi_engine::predator_active_card_light_theme(),font,value_font,battery_font,data);return true;
   }
   if(id>=tile&&id<tile+5){unsigned i=static_cast<unsigned>(id-tile);gdi_engine::draw_profile_tile(d,static_cast<int>(i),observed&&observed->current==hotkeys_model::from_tile(i));return true;}
   return false;

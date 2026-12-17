@@ -20,7 +20,7 @@ struct BatteryRefresh {
 };
 // Logical client geometry at 96 DPI. Combo dropdown lists are not part of the closed page height.
 namespace layout {
-inline constexpr int width=618, inset=16, content=width-2*inset, half=(content-8)/2, header_extra=-11, panel_top=131+header_extra, margin=14, rgb_actions_y=130+header_extra,rgb_actions_height=30, devices_y=169+header_extra;
+inline constexpr int width=618, inset=16, content=width-2*inset, half=(content-8)/2, header_extra=-23, panel_top=131+header_extra, margin=14, rgb_actions_y=130+header_extra,rgb_actions_height=30, devices_y=169+header_extra;
 inline constexpr int navigation_top=32,navigation_height=66;
 inline constexpr int mux_y=4, usb_y=4, combo_offset=21, combo_closed_height=32;
 inline constexpr int battery_limit_y=72,overdrive_y=72,timer_y=107,post_y=107,
@@ -37,18 +37,18 @@ constexpr int prefs_top(bool expanded) noexcept {return panel_height(expanded)-m
 constexpr int prefs_body_end(bool open) noexcept {return open?99:prefs_header_height;}
 constexpr int system_panel_height(bool expanded,bool prefs=false) noexcept {return prefs_top(expanded)+prefs_body_end(prefs)+margin;}
 constexpr int preferences_extra_height(bool prefs=false) noexcept {return system_panel_height(false,prefs)-panel_height(false);}
-inline constexpr int credits_height=section_gap+30,credits_body_height=68,calibration_confirm_height=76;
+inline constexpr int calibration_confirm_height=76;
 inline constexpr int edge_margin=12;
 constexpr int anchored_edge(int start,int end,int extent,int gap=edge_margin) noexcept {
  return extent+2*gap<=end-start?end-extent-gap:(extent<=end-start?end-extent:start);
 }
-constexpr int system_extra(bool prefs,bool credits,bool calibration_confirm) noexcept {return preferences_extra_height(prefs)+credits_height+(credits?credits_body_height:0)+(calibration_confirm?calibration_confirm_height:0);}
+constexpr int system_extra(bool prefs,bool calibration_confirm) noexcept {return preferences_extra_height(prefs)+(calibration_confirm?calibration_confirm_height:0);}
 // All RGB coordinates below are absolute logical client coordinates. The same
 // model drives placement and window height; the preview absorbs space from hidden rows.
 struct RgbLayout {int effect_label,effect,speed_label,speed,brightness_label,brightness,direction_label,direction,divider,preview,preview_height,picker,color,height;};
 inline constexpr int rgb_preview_height=116;
 inline constexpr int rgb_height=devices_y+42+20+28+8+20+28+18+rgb_preview_height+6+30+25+margin;
-inline constexpr int thermal_mode_height=40, thermal_base_height=446, thermal_options_height=108,thermal_status_height=27;
+inline constexpr int thermal_mode_height=40, thermal_base_height=473, thermal_options_height=108,thermal_status_height=0;
 inline constexpr int cooling_height=thermal_mode_height+thermal_base_height+thermal_status_height;
 constexpr int thermal_graph_top(bool expanded) noexcept{return 36+(expanded?thermal_options_height:0);}
 constexpr int thermal_graph_height(bool expanded) noexcept{return thermal_base_height-thermal_graph_top(expanded)-24;}

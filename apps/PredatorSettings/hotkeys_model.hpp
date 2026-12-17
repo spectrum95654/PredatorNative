@@ -9,12 +9,12 @@
 #include <stdexcept>
 namespace hotkeys_model {
 namespace layout { inline constexpr int card_height=96,card_extra=card_height-63; }
-// Experimental reference values only; never extrapolate AC GPU to battery or PD.
+// Experimental references only. USB-C PD shares battery references as requested; unknown GPU stays absent.
 struct PowerCard {std::optional<unsigned> pl1,pl2;std::optional<double> gpu_min,gpu_max;};
 inline constexpr PowerCard power_card(predator::Profile p,predator::PowerSource source) noexcept {
  using predator::PowerSource;using predator::Profile;
  if(source==PowerSource::AC){if(auto r=predator::profile_reference(p))return {r->pl1_dynamic_w,r->pl2_dynamic_w,r->gpu_min_w(),r->gpu_max_w()};}
- else if(source==PowerSource::Battery){if(p==Profile::Eco)return {55u,50u,{},{}};if(p==Profile::Balanced)return {80u,160u,{},{}};}
+ else if(source==PowerSource::Battery||source==PowerSource::UsbPd){if(p==Profile::Eco)return {55u,50u,{},{}};if(p==Profile::Balanced)return {80u,160u,{},{}};}
  return {};
 }
 struct Preferences { unsigned profiles=predator::all_profiles_mask; unsigned eco_threshold=predator::default_eco_threshold; };

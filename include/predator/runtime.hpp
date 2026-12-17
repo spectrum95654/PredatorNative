@@ -2,6 +2,7 @@
 #include "predator/controller.hpp"
 #include <windows.h>
 #include <memory>
+#include <optional>
 namespace predator {
 struct RuntimeOptions {
  bool profile_button=false; // opt-in: physical press writes an allowed profile for recognized power source
@@ -16,6 +17,7 @@ public:
  Runtime(HWND receiver,UINT message_base,ControllerCallbacks callbacks,Preferences preferences={},RuntimeOptions options={},std::function<void(const char*)> error={});
  ~Runtime();Runtime(const Runtime&)=delete;Runtime& operator=(const Runtime&)=delete;
  bool process(UINT message,WPARAM w,LPARAM l);
+ std::optional<bool> touchpad_state() const noexcept;
  // Owner waits on this handle alongside its messages; reap only after it signals.
  HANDLE worker_handle() noexcept;
  void worker_finished();

@@ -122,9 +122,10 @@ LRESULT CALLBACK receiver(HWND h,UINT m,WPARAM w,LPARAM l){if(m==WM_NCCREATE){au
  if(m==predator_ipc::thermal_alert_message){host->thermal_alert(w);return 0;}
  if(m==predator_ipc::thermal_watch_message)return host->watch_thermal(static_cast<DWORD>(w),reinterpret_cast<HWND>(l))?1:0;
  if(host->closing)return DefWindowProcW(h,m,w,l);
- static unsigned last_page=3; // host process lifetime, never persisted
+ static unsigned last_page=5; // host process lifetime, never persisted
+ if(m==predator_ipc::touchpad_get_message){auto state=host->runtime?host->runtime->touchpad_state():std::nullopt;return state?(*state?2:1):0;}
  if(m==predator_ipc::page_get_message)return last_page+1;
- if(m==predator_ipc::page_set_message){if(w<5)last_page=static_cast<unsigned>(w);return 1;}
+ if(m==predator_ipc::page_set_message){if(w<6)last_page=static_cast<unsigned>(w);return 1;}
  if(m==host->taskbar_created&&m!=0){host->icon_added=false;host->sync_icon();return 0;}
  if(m==tray_message){auto event=LOWORD(l);if(event==WM_CONTEXTMENU||(!host->version4&&event==WM_RBUTTONUP))host->request_menu();else if(event==NIN_SELECT||event==NIN_KEYSELECT||(!host->version4&&event==WM_LBUTTONUP))open_settings();return 0;}
  if(m==WM_TIMER&&w==auto_profile_timer){host->automatic();return 0;}
@@ -133,7 +134,7 @@ LRESULT CALLBACK receiver(HWND h,UINT m,WPARAM w,LPARAM l){if(m==WM_NCCREATE){au
  if(m==show_profile_message&&w<=4){host->show(predator::profile_osd(static_cast<predator::Profile>(w)));return 0;}
  if(m==WM_POWERBROADCAST)host->power_event(w,l);
  if(m==WM_APP+103&&w<=4)gui_notify(profile_message);
- if(host->runtime&&host->runtime->process(m,w,l))return m==WM_POWERBROADCAST?TRUE:0;
+ if(host->runtime&&host->runtime->process(m,w,l)){if(m==WM_APP+100||m==WM_APP+101)gui_notify(predator_ipc::mic_state_message);if(m==WM_APP+102||m==WM_POWERBROADCAST){auto state=host->runtime->touchpad_state();gui_notify(predator_ipc::touchpad_state_message,state?(*state?2:1):0);}return m==WM_POWERBROADCAST?TRUE:0;}
  }catch(...){}}
  return DefWindowProcW(h,m,w,l);}
 void register_class(HINSTANCE instance,const wchar_t* name,WNDPROC proc){WNDCLASSW wc{};wc.lpfnWndProc=proc;wc.hInstance=instance;wc.lpszClassName=name;if(!RegisterClassW(&wc)&&GetLastError()!=ERROR_CLASS_ALREADY_EXISTS)throw std::runtime_error("Hotkeys window class");}

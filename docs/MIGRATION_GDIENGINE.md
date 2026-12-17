@@ -16,3 +16,13 @@ No contiene binarios. Compilar con el flujo Windows x64.
 Código de hardware sin cambios. Matriz CPU conserva los editores permanentes usando los controles comunes; no se reemplaza por DataGrid de edición temporal.
 
 Validación: 13/13 tests portables; Windows pendiente.
+
+## v0.5.93 — Auditoría y puntos de validación
+
+**Motor:** continuar con FetchContent desde `https://github.com/spectrum95654/GDIEngine.git`, `GIT_TAG main`. Se reutilizan `WindowHeader`, `set_status`, `ColorPickerPanel::update_color`, dropdowns, sliders, tarjetas, iconos originales, widgets, cuadrícula y log. Las API nuevas requieren tener GDIEngine v0.8.40 en main.
+
+**Ya existente y conservado:** cuatro modos de refrigeración, transición segura AUTO, calibración, restauración RGB A0/A4, validación de perfiles por fuente, monitor residente de micrófono/touchpad, settings en GDIEngineApps, tareas, widgets/OSD, redimensionamiento del motor. No se modifica el algoritmo de control térmico ni el protocolo EC.
+
+**Verificar en Windows:** los seis apartados, recordar última pestaña solo en RAM, cambio claro/oscuro (incluido color picker), menús de 20 px y tamaño 40 × 20 de switches, selección RGB entre cuatro zonas sin recreación, telemetría GPU cuando NVML esté disponible, reproducción/captura de audio y control de radios. Los eventos de micrófono y el estado confirmado de touchpad llegan del residente, sin suscripciones adicionales. El estado touchpad llega del residente; la escritura directa todavía no está verificada y se abre la configuración de Windows para evitar escrituras no confirmadas. Los valores PL1/PL2 de PD reutilizan referencias de batería por solicitud; GPU y potencia CPU sin fuente confirmada quedan como —. Comprobar proyección, varios refrescos y equipo sin GPU activa. Probar ambas opciones del instalador, instalación/actualización y desinstalación protegida, registro y Ctrl+C.
+
+**Pruebas:** 13 ejecutables portables compilados y ejecutados con g++ contra fuentes actuales y cabeceras GDIEngine v0.8.40; MSVC/Win32 y dispositivo PHN16-73 no disponibles en este entorno. No se ha publicado ni ejecutado el workflow remoto.

@@ -1,3 +1,14 @@
+# v0.5.93 — Controles y consolidación GDIEngine
+
+- Navegación Controles, Perfiles, Refrigeración, Iluminación, Energía CPU, Sistema; Térmico queda dentro de Refrigeración. Última pestaña únicamente en RAM del residente.
+- Cabecera unificada con tema y créditos, avisos con iconos semánticos, texto general 12 px regular; eliminación de créditos duplicados de Sistema.
+- RGB: actualizar color inicial del panel izquierdo sin destruir el HWND al cambiar de zona.
+- Switches de 40 × 20 y paneles compactos; mayor altura útil de gráficos.
+- Perfiles: referencias PD iguales a las conocidas en batería; no se estiman datos GPU faltantes.
+- Controles: batería, radios, touchpad (estado existente + acceso a configuración), micrófono (monitor residente), brillo, proyección, frecuencia y entradas/salidas de audio; rendimiento bajo demanda, GPU opcional NVML.
+- Instalador: operación de instalar/actualizar y desinstalar, registro seleccionable, barra y cabecera GDIEngine; preservación de preferencias y flujo protegido.
+- Pruebas portables: 13/13; MSVC y validación de hardware pendientes.
+
 # v0.5.92 — Migración a GDIEngine (base funcional v0.5.85)
 
 - Enlace estático mediante FetchContent desde `https://github.com/spectrum95654/GDIEngine.git`, rama `main`; referencia de API v0.8.38. Solo módulos necesarios, Studio y tests del motor deshabilitados.

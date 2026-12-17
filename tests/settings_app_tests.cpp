@@ -76,14 +76,14 @@ int main(){
  // Exhaustive source decoding; only corroborated AC grants unrestricted profiles.
  for(unsigned h=0;h<=255;++h)for(unsigned w=0;w<=255;++w){auto source=confirmed_power_source(static_cast<uint8_t>(h),static_cast<uint8_t>(w));std::optional<PowerSource> expected;
  if(w==0&&(h==0||h==1||h==4))expected=PowerSource::Battery;else if(w==1&&h==1)expected=PowerSource::AC;else if(w==1&&(h==0||h==4))expected=PowerSource::UsbPd;
- check(source==expected);if(!source)continue;auto card=hotkeys_model::power_card(Profile::Balanced,*source);check(card.gpu_min.has_value()==(*source==PowerSource::AC));check(card.pl1.has_value()==(*source!=PowerSource::UsbPd));}
+ check(source==expected);if(!source)continue;auto card=hotkeys_model::power_card(Profile::Balanced,*source);check(card.gpu_min.has_value()==(*source==PowerSource::AC));check(card.pl1.has_value());}
  check(hotkeys_model::decode("profiles=31\n").eco_threshold==60);check(hotkeys_model::decode(hotkeys_model::encode({31,73})).eco_threshold==73);reject([&]{hotkeys_model::decode("profiles=31\neco_threshold=101\n");});
  // Hotkeys backups reuse the exact parser of the resident configuration.
  {hotkeys_model::Preferences hp{7};auto data=hotkeys_model::encode(hp);auto parsed=hotkeys_model::decode(data);check(parsed.profiles==hp.profiles);check(hotkeys_model::encode(parsed)==data);reject([&]{hotkeys_model::decode(data+"tray=1\n");});reject([&]{hotkeys_model::decode("profiles=0\n");});reject([&]{hotkeys_model::decode("profiles=32\n");});reject([&]{hotkeys_model::decode("version=1\n");});reject([&]{hotkeys_model::decode(std::string(513,'x'));});}
  check(hotkeys_model::layout::card_height==96&&hotkeys_model::layout::card_extra==33);
  auto battery_eco=hotkeys_model::power_card(Profile::Eco,PowerSource::Battery);check(battery_eco.pl1==55&&battery_eco.pl2==50&&!battery_eco.gpu_min);
  for(auto p:{Profile::Turbo,Profile::Performance,Profile::Quiet}){auto card=hotkeys_model::power_card(p,PowerSource::Battery);check(!card.pl1&&!card.gpu_min);}
- for(unsigned i=0;i<5;++i){auto card=hotkeys_model::power_card(static_cast<Profile>(i),PowerSource::UsbPd);check(!card.pl1&&!card.gpu_min);}
+ for(unsigned i=0;i<5;++i){auto p=static_cast<Profile>(i);auto card=hotkeys_model::power_card(p,PowerSource::UsbPd),bat=hotkeys_model::power_card(p,PowerSource::Battery);check(card.pl1==bat.pl1&&card.pl2==bat.pl2&&!card.gpu_min);}
  for(unsigned i=0;i<=100;++i)check(cpu_power_model::percent_text(std::to_wstring(i))==i);
  for(auto s:{L"",L"-1",L"101",L"999",L" 1",L"1a",L"1.5",L"1234"})check(!cpu_power_model::percent_text(s));
  check(cpu_power_model::percent_text(L"025")==25);
@@ -147,11 +147,10 @@ int main(){
  check(direct.divider>direct.brightness+28&&direct.color>direct.picker+26);
  check(wave.direction>wave.brightness+28);
  check(layout::navigation_top+layout::navigation_height<layout::panel_top);
- check(layout::system_extra(false,false,false)==layout::preferences_extra_height(false)+40);
- check(layout::system_extra(false,true,false)-layout::system_extra(false,false,false)==layout::credits_body_height);
- check(layout::system_extra(false,false,true)-layout::system_extra(false,false,false)==76);
- check(layout::system_height(false)==343);
- check(layout::system_height(true)==567);
+ check(layout::system_extra(false,false)==layout::preferences_extra_height(false));
+ check(layout::system_extra(false,true)-layout::system_extra(false,false)==76);
+ check(layout::system_height(false)==331);
+ check(layout::system_height(true)==555);
  check(layout::viewport_height(805,600)==600);
  check(layout::viewport_height(400,600)==400);
  check(layout::scroll_limit(674,469)==205);

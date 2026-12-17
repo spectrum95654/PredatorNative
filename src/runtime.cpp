@@ -68,6 +68,7 @@ struct Runtime::Impl {
 Runtime::Runtime(HWND h,UINT b,ControllerCallbacks cb,Preferences p,RuntimeOptions o,std::function<void(const char*)> err){if(!IsWindow(h)||b<WM_APP||b>0xbffa)throw std::invalid_argument("Invalid runtime window or message range");impl_=std::make_unique<Impl>(h,b,std::move(cb),p,std::move(err));impl_->start(o);}
 Runtime::~Runtime()=default;
 bool Runtime::process(UINT m,WPARAM w,LPARAM l){return impl_->process(m,w,l);}
+std::optional<bool> Runtime::touchpad_state() const noexcept{return impl_->touch.state();}
 HANDLE Runtime::worker_handle() noexcept {return impl_->worker.joinable()?impl_->worker.native_handle():nullptr;}
 void Runtime::worker_finished(){if(impl_->worker.joinable()&&WaitForSingleObject(impl_->worker.native_handle(),0)==WAIT_OBJECT_0)impl_->listener_finished();}
 void Runtime::begin_stop(){impl_->begin_stop();}
