@@ -5,6 +5,8 @@
 #include "settings_model.hpp"
 #include "ui_status.hpp"
 #include "controls/Audio.h"
+#include "devices_panel.hpp"
+#include "advanced_audio.hpp"
 #include "controls/Radio.h"
 #include "controls/Performance.h"
 #include "controls/SystemActions.h"
@@ -24,12 +26,13 @@
 #include <vector>
 #include <set>
 #include <powrprof.h>
+#include <reason.h>
 #include <GDILoading.hpp>
 #include <detail/GDITechnicalGeometry.hpp>
 namespace controls_panel {
 inline constexpr UINT audio_message=WM_APP+110,radio_message=WM_APP+111,sample_message=WM_APP+112,display_done=WM_APP+114,brightness_done=WM_APP+115,initialize_message=WM_APP+116,brightness_event_message=WM_APP+118;
 inline constexpr GUID brightness_event_guid={0x8ffee2c6,0x2d01,0x46be,{0xad,0xb9,0x39,0x8a,0xdd,0xc5,0xb4,0xff}};
-inline constexpr int wifi_id=1101,bt_id=1102,touch_id=1103,mic_id=1104,brightness_id=1105,step_id=1106,project_id=1107,hz_id=1108,volume_id=1109,mute_id=1110,output_id=1111,input_id=1112,performance_id=1113,drr_id=1114;
+inline constexpr int wifi_id=1101,bt_id=1102,touch_id=1103,mic_id=1104,brightness_id=1105,power_id=1106,project_id=1107,hz_id=1108,volume_id=1109,mute_id=1110,output_id=1111,input_id=1112,performance_id=1113,drr_id=1114,devices_id=1115,audio_advanced_id=1116;
 // Event subscription is scoped to the visible Controls panel, like audio/radio.
 // The sink never touches HWND controls from a WMI callback thread.
 class BrightnessEventSink final:public IWbemObjectSink{
@@ -67,8 +70,7 @@ inline int brightness(std::optional<unsigned> requested={}){
   arg.vt=VT_UI1;arg.bVal=static_cast<BYTE>(*requested);predator::hr_check(in->Put(L"Brightness",0,&arg,0),"Brightness value");
   predator::hr_check(svc->ExecMethod(object.v,method.v,0,nullptr,in.Get(),out.GetAddressOf(),nullptr),"Brightness apply");
   if(!out)return -1;auto status=predator::wmi_number(out.Get(),L"ReturnValue");if(status!=0){auto message=L"WmiSetBrightness ReturnValue: "+std::to_wstring(status)+L"\n";OutputDebugStringW(message.c_str());return -1;}
-  auto verified=w.query(L"SELECT CurrentBrightness, InstanceName FROM WmiMonitorBrightness WHERE Active=TRUE");if(verified.empty())return -1;
-  for(auto& observed:verified)if(predator::wmi_text(observed.Get(),L"InstanceName")==name){auto actual=predator::wmi_number(observed.Get(),L"CurrentBrightness");return actual<=100?static_cast<int>(actual):-1;}return -1;
+  return static_cast<int>(*requested);
  }return -1;
 }
 inline std::wstring percent(int n){return n<0?L"—":std::to_wstring(n)+L" %";}
@@ -79,17 +81,17 @@ inline void mute_icon(HDC dc,RECT r,COLORREF ink,COLORREF paper) noexcept{int n=
 struct Panel{
  HWND panel{},parent{};HFONT font{},values{};int dpi=96;bool shown=false,expanded=false,updating=false,touch_pending=false,display_busy=false,reopening_frequency=false;WPARAM generation=0;unsigned perf_serial=0;std::atomic<bool> sample_active{false},performance_active{false};std::thread worker;
  Audio::Session audio;Radios::Session radios;Performance::Meter meter;std::shared_ptr<gpu_telemetry::Meter> gpu_meter;
- HWND battery{},battery_flow{},battery_detail{},battery_rate{},battery_time{},bar{},wifi{},bt{},touchpad{},mic{},bright{},bright_value{},step{},projection{},frequency{},frequency_loading{},volume{},volume_value{},mute{},output{},input{},performance{};
+ HWND battery{},battery_flow{},battery_detail{},battery_rate{},battery_time{},bar{},wifi{},bt{},touchpad{},mic{},bright{},bright_value{},power{},projection{},frequency{},frequency_loading{},volume{},volume_value{},mute{},output{},input{},performance{},devices{},audio_advanced{};
  std::array<HWND,4> metric_values{},metric_bars{};std::array<HWND,3> temperatures{};
  std::vector<unsigned> rates;std::wstring display_name;std::optional<bool> touch_enabled;SystemActions::DynamicRefresh dynamic_refresh{};
  struct DisplayResult{std::vector<unsigned> rates;std::wstring name;SystemActions::DynamicRefresh drr{};unsigned current=0;bool failed=false;};
  DisplayResult display_result;std::thread display_worker,brightness_worker;bool reopen_after_read=false,display_dirty=false,brightness_read_pending=false;int brightness_result=-1;bool brightness_write=false;HPOWERNOTIFY brightness_notify{};std::unique_ptr<BrightnessEvents> brightness_events;bool brightness_event_attempted=false;
- int display_brightness=-1;unsigned brightness_step=2;std::optional<unsigned> pending_brightness;ULONGLONG next_brightness_write=0;
+ int display_brightness=-1;std::optional<unsigned> pending_brightness;ULONGLONG next_brightness_write=0;
  ULONGLONG battery_tick=0;
  struct Sample{SYSTEM_POWER_STATUS sys{};bool valid=false;std::optional<predator::PowerSource> source;predator::BatteryTelemetry battery;predator::Sensors sensors;gpu_telemetry::Sample gpu;int brightness=-1;bool brightness_read=false,write=false;bool performance=false;unsigned perf_tag=0;} sample;
  int px(int v)const{return MulDiv(v,dpi,96);}
  static constexpr int gap=predator::settings::layout::vertical_gap;
- static constexpr int card_top=100+gap, slider_y=card_top+10+32+gap+3, combo_y=slider_y+29+gap, combo2_y=combo_y+30+gap, card_bottom=combo2_y+30+gap, perf_top=card_bottom+gap, perf_y=perf_top+gap, metrics_y=perf_y+30+gap, metrics2_y=metrics_y+42+gap, temps_y=metrics2_y+52+gap;
+ static constexpr int card_top=100+gap, slider_y=card_top+10+32+gap+3, combo_y=slider_y+29+gap, combo2_y=combo_y+30+gap, card_bottom=combo2_y+30+gap, perf_top=card_bottom+gap, perf_y=perf_top, metrics_y=perf_y+30+gap, metrics2_y=metrics_y+42+gap, temps_y=metrics2_y+52+gap;
  int height()const{return expanded?temps_y+24+2*gap:perf_y+30+2*gap;}
  HWND add(const wchar_t* cls,const wchar_t* t,DWORD style,int x,int y,int width,int ht,int id=0){auto h=dark_ui::create_control(0,cls,t,WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS|style,px(x),px(y),px(width),px(ht),panel,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);if(!h)throw std::runtime_error("Controls window");SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(font),TRUE);dark_ui::attach(h,cls,style);return h;}
  HWND label(const wchar_t* t,int x,int y,int w,int h=20,DWORD style=0){return add(L"STATIC",t,style,x,y,w,h);}
@@ -122,14 +124,15 @@ struct Panel{
   battery_detail=label(L"—",44,72,290,20);
   battery_rate=label(L"—",347,72,85,20,SS_RIGHT);
   battery_time=label(L"—",440,72,150,20,SS_RIGHT);
-  wifi=button(L"Wi-Fi",wifi_id,402,10,42,gdi_engine::Glyph::Wifi,nullptr,42,true);
-  bt=button(L"Bluetooth",bt_id,450,10,42,gdi_engine::Glyph::Bluetooth,nullptr,42,true);
-  touchpad=button(L"Touchpad",touch_id,498,10,42,gdi_engine::Glyph::Count,dark_ui::icon_painter<dark_ui::PG::OsdTouchpadEnabled>,42,true);
-  mic=button(L"Micrófono",mic_id,546,10,42,gdi_engine::Glyph::Count,dark_ui::icon_painter<dark_ui::PG::OsdMicActive>,42,true);
-  label(L"Pantalla",53,card_top+8,155);bright_value=label(L"—",214,card_top+8,40,20,SS_RIGHT);
-  step=button(L"Incremento de brillo",step_id,264,card_top+10,32,gdi_engine::Glyph::Count,dark_ui::icon_painter<dark_ui::PG::ActionGear>,32,true);
-  bright=add(TRACKBAR_CLASSW,L"",TBS_NOTICKS|WS_TABSTOP,57,slider_y,207,26,brightness_id);
-  label(L"Audio",349,card_top+8,155);volume_value=label(L"—",532,card_top+8,58,20,SS_RIGHT);
+  wifi=button(L"Wi-Fi",wifi_id,354,10,42,gdi_engine::Glyph::Wifi,nullptr,42,true);
+  bt=button(L"Bluetooth",bt_id,402,10,42,gdi_engine::Glyph::Bluetooth,nullptr,42,true);
+  touchpad=button(L"Touchpad",touch_id,450,10,42,gdi_engine::Glyph::Count,dark_ui::icon_painter<dark_ui::PG::OsdTouchpadEnabled>,42,true);
+  mic=button(L"Micrófono",mic_id,498,10,42,gdi_engine::Glyph::Count,dark_ui::icon_painter<dark_ui::PG::OsdMicActive>,42,true);
+  power=button(L"Alimentación",power_id,546,10,42,gdi_engine::Glyph::Count,power_icon,42,true);
+  label(L"Pantalla",53,card_top+8,155);bright_value=label(L"—",244,card_top+8,49,20,SS_RIGHT);
+  bright=add(TRACKBAR_CLASSW,L"",TBS_NOTICKS|WS_TABSTOP,57,slider_y,220,26,brightness_id);
+  label(L"Audio",349,card_top+8,155);volume_value=label(L"—",506,card_top+8,49,20,SS_RIGHT);
+  audio_advanced=button(L"Audio avanzado",audio_advanced_id,558,card_top+10,32,gdi_engine::Glyph::Count,dark_ui::icon_painter<dark_ui::PG::ActionGear>,32,true);
   mute=button(L"Silenciar audio",mute_id,326,slider_y-3,32,gdi_engine::Glyph::Count,sound_icon,32,true);
   volume=add(TRACKBAR_CLASSW,L"",TBS_NOTICKS|WS_TABSTOP,370,slider_y,220,26,volume_id);
   projection=combo(project_id,53,combo_y,240);for(auto x:{L"Solo pantalla del PC",L"Duplicar",L"Extender",L"Solo segunda pantalla"})append(projection,x);
@@ -137,7 +140,8 @@ struct Panel{
   frequency=combo(hz_id,53,combo2_y,240);append(frequency,L"Consultar frecuencias");select(frequency,0);
   frequency_loading=button(L"Consultando…",drr_id,53,combo2_y,240);ShowWindow(frequency_loading,SW_HIDE);
   input=combo(input_id,349,combo2_y,241);
-  performance=button(L"Rendimiento",performance_id,22,perf_y,574,gdi_engine::Glyph::Activity);
+  performance=button(L"Rendimiento",performance_id,16,perf_y,290,gdi_engine::Glyph::Activity);
+  devices=button(L"Dispositivos conectados",devices_id,312,perf_y,290,gdi_engine::Glyph::Usb);
   const int mx[]={29,315,29,315},my[]={metrics_y,metrics_y,metrics2_y,metrics2_y};
   for(int i=0;i<4;++i){metric_values[i]=label(L"—",mx[i]+123,my[i],150,22,SS_RIGHT);metric_bars[i]=progress(1130+i,mx[i],my[i]+25,273,6);ShowWindow(metric_values[i],SW_HIDE);ShowWindow(metric_bars[i],SW_HIDE);}
   for(int i=0;i<3;++i){temperatures[i]=label(L"—",i==0?50:i==1?241:430,temps_y,155,24);ShowWindow(temperatures[i],SW_HIDE);}
@@ -188,21 +192,29 @@ struct Panel{
 
  }
  void touch_state(unsigned state){touch_enabled=state==0?std::nullopt:std::optional<bool>(state==2);set(touchpad,state==2?L"Touchpad activo":state==1?L"Touchpad bloqueado":L"Touchpad sin confirmar");state_button(touchpad,gdi_engine::Glyph::Count,state==0?-1:state==2?1:0,state==1?dark_ui::icon_painter<dark_ui::PG::OsdTouchpadDisabled>:dark_ui::icon_painter<dark_ui::PG::OsdTouchpadEnabled>);gdi_engine::set_gdi_engine_tooltip(touchpad,L"Indicador de touchpad · Fn+F10");}
- void initialize(){if(!shown)return;UpdateWindow(parent);UpdateWindow(panel);updating=true;try{brightness_step=preferences_store::load().brightness_step;}catch(...){}SendMessageW(bright,TBM_SETTICFREQ,brightness_step,0);SendMessageW(bright,TBM_SETLINESIZE,0,brightness_step);SendMessageW(bright,TBM_SETPAGESIZE,0,brightness_step);EnableWindow(bright,display_brightness>=0);select(projection,SystemActions::Projection());audio.Open(panel,audio_message,generation);refresh_audio(true);radios.Open(panel,radio_message,generation);refresh_radios();DWORD_PTR observed=0;if(auto host=FindWindowW(predator_ipc::hotkeys_window,nullptr))SendMessageTimeoutW(host,predator_ipc::touchpad_get_message,0,0,SMTO_ABORTIFHUNG|SMTO_BLOCK,150,&observed);touch_state(static_cast<unsigned>(observed));meter.Reset();updating=false;brightness_notify=RegisterPowerSettingNotification(panel,&brightness_event_guid,DEVICE_NOTIFY_WINDOW_HANDLE);request_brightness(true);request(true);SetTimer(panel,1,expanded?2000:15000,nullptr);}
+ void initialize(){if(!shown)return;UpdateWindow(parent);UpdateWindow(panel);updating=true;SendMessageW(bright,TBM_SETLINESIZE,0,1);SendMessageW(bright,TBM_SETPAGESIZE,0,1);EnableWindow(bright,display_brightness>=0);select(projection,SystemActions::Projection());audio.Open(panel,audio_message,generation);refresh_audio(true);radios.Open(panel,radio_message,generation);refresh_radios();DWORD_PTR observed=0;if(auto host=FindWindowW(predator_ipc::hotkeys_window,nullptr))SendMessageTimeoutW(host,predator_ipc::touchpad_get_message,0,0,SMTO_ABORTIFHUNG|SMTO_BLOCK,150,&observed);touch_state(static_cast<unsigned>(observed));meter.Reset();updating=false;brightness_notify=RegisterPowerSettingNotification(panel,&brightness_event_guid,DEVICE_NOTIFY_WINDOW_HANDLE);request_brightness(true);request(true);SetTimer(panel,1,expanded?2000:15000,nullptr);}
  void show(bool b){if(!panel||shown==b)return;shown=b;if(b){++perf_serial;performance_active=expanded;if(expanded)gpu_meter=std::make_shared<gpu_telemetry::Meter>();++generation;ShowWindow(panel,SW_SHOW);PostMessageW(panel,initialize_message,generation,0);}else{sample_active=false;performance_active=false;gpu_meter.reset();KillTimer(panel,1);if(brightness_notify){UnregisterPowerSettingNotification(brightness_notify);brightness_notify=nullptr;}brightness_events.reset();brightness_event_attempted=false;SendMessageW(frequency,CB_SHOWDROPDOWN,FALSE,0);brightness_read_pending=false;request_brightness();audio.Close();radios.Close();ShowWindow(panel,SW_HIDE);}}
  ~Panel(){sample_active=false;performance_active=false;if(worker.joinable())worker.join();if(display_worker.joinable())display_worker.join();if(brightness_worker.joinable())brightness_worker.join();if(pending_brightness){try{auto last=pending_brightness;std::thread drain([last]{try{predator::ComSession com;brightness(last);}catch(...){}});drain.join();}catch(...){}}if(brightness_notify)UnregisterPowerSettingNotification(brightness_notify);brightness_events.reset();gpu_meter.reset();audio.Close();radios.Close();Radios::Shutdown();}
- void change_step(){
-  std::array<std::wstring,20> labels;std::array<gdi_engine::PopupItem,20> items{};
-  for(unsigned i=0;i<20;++i){labels[i]=std::to_wstring(i+1)+L" %";items[i]={i+1,labels[i].c_str(),true,brightness_step==i+1};}
-  auto n=gdi_engine::popup_menu(step,items.data(),static_cast<int>(items.size()),true);
-  if(n>=1&&n<=20){brightness_step=n;preferences_store::save_brightness_step(n);SendMessageW(bright,TBM_SETLINESIZE,0,n);SendMessageW(bright,TBM_SETPAGESIZE,0,n);}
+ static void power_icon(HDC dc,RECT r,COLORREF ink,COLORREF paper) noexcept{gdi_engine::GlyphCanvas g(dc,(r.left+r.right)/2,(r.top+r.bottom)/2,r.right-r.left,ink,paper);g.curve(8,5,{{0,10},{2,22},{12,22},{22,22},{24,10},{16,5}});g.line(12,2,12,12);}
+ void power_menu(){
+  const gdi_engine::PopupItem items[]={{1,L"Suspender"},{2,L"Apagar"},{3,L"Reiniciar"}};
+  auto n=gdi_engine::popup_menu(power,items,3,true);if(!n)return;
+  if(n==1){if(!SetSuspendState(FALSE,FALSE,FALSE))ui_status::show(parent,L"No se pudo suspender.");return;}
+  HANDLE token=nullptr;if(!OpenProcessToken(GetCurrentProcess(),TOKEN_ADJUST_PRIVILEGES|TOKEN_QUERY,&token)){ui_status::show(parent,L"No se pudo obtener permiso de apagado.");return;}
+  TOKEN_PRIVILEGES tp{},previous{};DWORD size=sizeof(previous);tp.PrivilegeCount=1;tp.Privileges[0].Attributes=SE_PRIVILEGE_ENABLED;
+  bool allowed=LookupPrivilegeValueW(nullptr,SE_SHUTDOWN_NAME,&tp.Privileges[0].Luid)!=FALSE;
+  if(allowed){SetLastError(ERROR_SUCCESS);allowed=AdjustTokenPrivileges(token,FALSE,&tp,sizeof(previous),&previous,&size)&&GetLastError()==ERROR_SUCCESS;}
+  BOOL ok=FALSE;if(allowed){ok=ExitWindowsEx(n==2?EWX_POWEROFF:EWX_REBOOT,SHTDN_REASON_MAJOR_APPLICATION|SHTDN_REASON_FLAG_PLANNED);AdjustTokenPrivileges(token,FALSE,&previous,0,nullptr,nullptr);}CloseHandle(token);
+  if(!ok)ui_status::show(parent,L"No se pudo iniciar la operación de energía.");
  }
  void command(int id,int code){if(updating||!shown)return;
   if(id==hz_id&&code==CBN_DROPDOWN){if(!reopening_frequency){SendMessageW(frequency,CB_SHOWDROPDOWN,FALSE,0);PostMessageW(panel,WM_APP+113,0,0);}return;}
   if(code==BN_CLICKED){if(id==wifi_id||id==bt_id){radios.Toggle(id==bt_id);refresh_radios();}else if(id==mic_id){auto v=audio.Read();if(v.mic>=0&&FAILED(audio.Mic(v.mic==0)))ui_status::show(parent,L"No se pudo cambiar el micrófono");refresh_audio(false);}
    else if(id==touch_id){return;} // Indicator only; Fn+F10 owns the hardware state.
-   else if(id==step_id)change_step();
+   else if(id==power_id)power_menu();
    else if(id==mute_id){if(FAILED(audio.Mute(!audio.Read().muted)))ui_status::show(parent,L"No se pudo cambiar el audio");refresh_audio(false);}
+   else if(id==audio_advanced_id){advanced_audio::show(audio_advanced,font);refresh_audio(true);}
+   else if(id==devices_id){devices_panel::show(devices,audio,font);refresh_audio(true);}
    else if(id==performance_id){expanded=!expanded;++perf_serial;performance_active=expanded;if(expanded){gpu_meter=std::make_shared<gpu_telemetry::Meter>();for(unsigned i=0;i<4;++i)metric(i,{});for(auto t:temperatures)set(t,L"—");}else gpu_meter.reset();meter.Reset();layout();KillTimer(panel,1);SetTimer(panel,1,expanded?2000:15000,nullptr);if(expanded)request();}
   }
   if(code==CBN_SELCHANGE){int index=-1;
@@ -216,7 +228,7 @@ struct Panel{
  case WM_ERASEBKGND:return dark_ui::erase(h,w);
  case WM_PAINT:{PAINTSTRUCT ps{};auto dc=BeginPaint(h,&ps);auto p=[&](int n){return self->px(n);};auto theme=gdi_engine::theme_for_window(h);
   auto rect=[&](int a,int b,int c,int d){return RECT{p(a),p(b),p(c),p(d)};};
-  for(RECT r:{rect(16,0,602,100),rect(16,card_top,305,card_bottom),rect(313,card_top,602,card_bottom),rect(16,perf_top,602,self->height()-gap)})dark_ui::rounded(dc,r,p(8),theme.surface,theme.border);
+  for(RECT r:{rect(16,0,602,100),rect(16,card_top,305,card_bottom),rect(313,card_top,602,card_bottom)})dark_ui::rounded(dc,r,p(8),theme.surface,theme.border);
   auto glyph=[&](int x,int y,gdi_engine::Glyph g,COLORREF color=CLR_INVALID){gdi_engine::draw(dc,p(x),p(y),p(16),g,color==CLR_INVALID?theme.text:color,theme.surface);};
   auto pred=[&](int x,int y,dark_ui::PG g,COLORREF color=CLR_INVALID){gdi_engine::draw_predator(dc,p(x),p(y),p(16),g,color==CLR_INVALID?theme.text:color,theme.surface);};
   const auto green=dark_ui::dark_mode?RGB(101,199,124):RGB(42,144,76);
@@ -224,6 +236,7 @@ struct Panel{
   pred(37,card_top+18,dark_ui::PG::ModuleLighting);pred(37,slider_y+13,dark_ui::PG::ModuleLighting,theme.muted);pred(282,slider_y+13,dark_ui::PG::ModuleLighting);
   sound_icon(dc,rect(327,card_top+10,343,card_top+26),theme.text,theme.surface);glyph(37,combo_y+15,gdi_engine::Glyph::System);glyph(335,combo_y+15,gdi_engine::Glyph::System);pred(335,combo2_y+15,dark_ui::PG::OsdMicActive);
   if(self->expanded){
+   dark_ui::rounded(dc,rect(16,metrics_y-gap,602,self->height()-gap),p(8),theme.surface,theme.border);
    pred(38,metrics_y+10,dark_ui::PG::PowerCpu);pred(324,metrics_y+10,dark_ui::PG::PowerGpu);glyph(38,metrics2_y+10,gdi_engine::Glyph::Memory);glyph(324,metrics2_y+10,gdi_engine::Glyph::Memory);
    auto text=[&](const wchar_t* str,RECT r){gdi_engine::DrawContext(dc,self->dpi,theme).text(r,str,self->font,theme.text,DT_LEFT|DT_SINGLELINE|DT_VCENTER|DT_NOPREFIX);};
    text(L"CPU",rect(53,metrics_y,150,metrics_y+22));text(L"GPU",rect(339,metrics_y,438,metrics_y+22));text(L"RAM",rect(53,metrics2_y,150,metrics2_y+22));text(L"VRAM",rect(339,metrics2_y,438,metrics2_y+22));

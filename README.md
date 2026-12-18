@@ -95,3 +95,6 @@ cmake --build build --config Release --parallel
 ```
 
 La ruta es un ejemplo; debe apuntar al directorio que contiene el `CMakeLists.txt` de GDIEngine. Para CI remoto, publicar primero v0.8.44 en `main`. Los ZIP de PredatorNative no contienen el motor ni binarios. Véase [informe de integración](docs/INTEGRATION_0.5.99.md).
+
+### v0.6.0 — Candidata de integración
+La compilación actual obtiene GDIEngine de la rama `main` de https://github.com/spectrum95654/GDIEngine mediante FetchContent y lo enlaza estáticamente. La versión validada es v0.8.45; `main` puede cambiar. Para compilar con la copia local exacta validada o sin red, añadir `-DFETCHCONTENT_SOURCE_DIR_GDIENGINE=C:/ruta/GDIEngine` (carpeta extraída, no ZIP). No se incluyen las fuentes del motor dentro de PredatorNative. Configurar con `cmake -S . -B build -G "Visual Studio 17 2022" -A x64` y compilar con `cmake --build build --config Release --parallel`. Véase [informe de integración](docs/INTEGRATION_0.6.0.md) para cambios, limitaciones y pruebas pendientes.

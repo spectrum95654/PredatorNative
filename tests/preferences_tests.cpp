@@ -28,12 +28,12 @@ int main(){
  check(encode(decode(encoded+"[Window]\nx=-1200\ny=42\n"))==encoded);check(encode(decode(encoded+"[Window]\nx=99999999999\ny=2\n"))==encoded);
  auto incomplete=s;incomplete.lighting={};check(rgb::complete(decode(encode(incomplete)).lighting));
  for(auto v:cpu_presets::presets)check(cpu_presets::valid(v)&&cpu_presets::parse(cpu_presets::serialize(v))==v);
- auto cp=s;cp.cpu.selected=8;cp.cpu.custom[0][8]=77;cp.cpu.custom[1][8]=88;auto cp_read=decode(encode(cp));check(cp_read.cpu.selected==8&&cp_read.cpu.custom[0][8]==77&&cp_read.cpu.custom[1][8]==88);
- auto invalid=encode(cp);auto x=invalid.find("Custom1=");auto y=invalid.find('\n',x);invalid.replace(x,y-x,"Custom1=invalid");auto recovered=decode(invalid);check(recovered.cpu.custom[0]==cpu_presets::reference&&recovered.cpu.custom[1][8]==88&&recovered.cpu.selected==8);
+ auto cp=s;cp.cpu.selected=8;cp.cpu.custom[0][4]=77;cp.cpu.custom[1][4]=88;auto cp_read=decode(encode(cp));check(cp_read.cpu.selected==8&&cp_read.cpu.custom[0][4]==77&&cp_read.cpu.custom[1][4]==88);
+ auto invalid=encode(cp);auto x=invalid.find("Custom1=");auto y=invalid.find('\n',x);invalid.replace(x,y-x,"Custom1=invalid");auto recovered=decode(invalid);check(recovered.cpu.custom[0]==cpu_presets::reference&&recovered.cpu.custom[1][4]==88&&recovered.cpu.selected==8);
  using predator::cooling::Mode;using predator::cooling::Request;
  auto cooling=s;cooling.cooling={45,40,2};auto cool=decode(encode(cooling));check(cool.cooling==cooling.cooling);check(predator::cooling::remember(cool.cooling,Request{Mode::Auto,100,100,-1,0,0xc1})==cool.cooling);check(predator::cooling::remember(cool.cooling,Request{Mode::Maximum,100,100,-1,0,0xc1})==cool.cooling);auto next=predator::cooling::remember(cool.cooling,Request{Mode::Manual,55,60,1,2,0xc1});check(next.cpu==45&&next.gpu==60&&next.mask==2);auto legacy_cooling=encode(cooling);legacy_cooling.resize(legacy_cooling.find("[Cooling]"));check(decode(legacy_cooling).cooling==predator::cooling::Preferences{});auto broken=encode(cooling);broken.replace(broken.find("CpuSpeed=45"),11,"CpuSpeed=999");auto fixed=decode(broken);check(fixed.cooling.cpu==100&&fixed.cooling.gpu==40&&fixed.cooling.mask==2);
  check(!decode(encoded).cooling_close_on_blur);auto focus=empty;focus.cooling_close_on_blur=true;check(decode(encode(focus)).cooling_close_on_blur);check(!decode(encoded+"CloseOnBlur=9\n").cooling_close_on_blur);
  check(encode(cp).find("rgb_version")==std::string::npos);
- auto appearance=s;appearance.dark=true;appearance.brightness_step=5;auto restored=decode(encode(appearance));check(restored.dark&&restored.brightness_step==5);check(!decode(encoded).dark&&decode(encoded).brightness_step==2);
+ auto appearance=s;appearance.dark=true;auto restored=decode(encode(appearance));check(restored.dark);check(!decode(encoded).dark);check(encode(appearance).find("BrightnessStep=")==std::string::npos);
  std::cout<<"Unified settings: defaults, round trip, section preservation, non-destructive recovery, presets\n";
 }

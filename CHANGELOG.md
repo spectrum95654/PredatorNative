@@ -1,3 +1,11 @@
+# v0.6.0 — Candidata de integración
+- Motor GDIEngine v0.8.45 validado; enlace estático mediante FetchContent desde la rama main del repositorio independiente, con opción de copia local.
+- Compactación de Refrigeración, Energía CPU y Sistema; reloj común.
+- Brillo fijo 1 %, menú de energía, paneles avanzados de audio y dispositivos.
+- Seis valores de energía de solo lectura y calibración con diez confirmaciones.
+- 14/14 pruebas portátiles PredatorNative y 28/28 GDIEngine. Compilación y aceptación Win32 pendientes.
+- Límites y pruebas pendientes: [informe de integración](docs/INTEGRATION_0.6.0.md).
+
 # v0.5.99 — Ajustes de depuración visual y brillo
 - Térmico: misma área de cuadrícula al alternar curvas e historial, manteniendo renderizadores y escalas propios.
 - Refrigeración: reutiliza `RgbLabelSpeed` para Máximo, 20 px; no modifica el catálogo del motor.

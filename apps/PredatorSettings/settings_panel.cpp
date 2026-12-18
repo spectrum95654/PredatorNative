@@ -21,6 +21,9 @@
 #include "predator/usb.hpp"
 #include "predator/display.hpp"
 #include "predator/platform.hpp"
+#include "predator/profiles.hpp"
+#include <GDIPopup.hpp>
+#include "calibration_dialog.hpp"
 #include "predator/wmi.hpp"
 using namespace predator;
 using settings::Field;
@@ -97,7 +100,7 @@ void run_work(int index,int requested,Result previous){
  }else if(index==DISPLAY_READ){if(ui.read_initial.load(std::memory_order_acquire))read_display(r);
  }else if(index==static_cast<int>(Field::WindowsLock)){try{decode_display(r,set_windows_lock(requested!=0));}catch(...){read_display(r);}
  }else if(index==CAL_WRITE){
-  r.cal_failed=false;try{set_battery_calibration(requested!=0);r.calibration=requested?CalibrationStatus::Active:CalibrationStatus::Inactive;}catch(...){r.cal_failed=true;r.calibration=CalibrationStatus::Unknown;}r.telemetry[settings::layout::calibration_index]=calibration_text(r.calibration);
+  r.cal_failed=false;try{if(requested&&(profile_status().source!=PowerSource::AC||battery_calibration_status(read_battery_limit())!=CalibrationStatus::Inactive))throw std::runtime_error("Calibration requires original AC and inactive state");set_battery_calibration(requested!=0);r.calibration=requested?CalibrationStatus::Active:CalibrationStatus::Inactive;}catch(...){r.cal_failed=true;r.calibration=CalibrationStatus::Unknown;}r.telemetry[settings::layout::calibration_index]=calibration_text(r.calibration);
  }else if(index==BATTERY_READ){
   read_telemetry(r);
  }else{
@@ -106,7 +109,7 @@ void run_work(int index,int requested,Result previous){
  }}catch(...){if(index==INITIAL_READ){for(auto& s:r.state)s=State{};r.telemetry.fill(L"—");r.initial_complete=true;}else if(index==DISPLAY_READ||index==static_cast<int>(Field::WindowsLock)){display_unknown(r);}else if(index==BATTERY_READ||index==CAL_WRITE){r.cal_failed=index==CAL_WRITE;r.telemetry.fill(L"—");r.calibration=CalibrationStatus::Unknown;r.telemetry[settings::layout::calibration_index]=calibration_text(r.calibration);}else r.state[static_cast<unsigned>(index)]=State{};}
  ui.result=std::move(r);
 }
-HWND control(HWND h,const wchar_t* cls,const wchar_t* text,DWORD style,int x,int y,int w,int height,int id=0,DWORD ex=0){auto c=dark_ui::create_control(ex,cls,text,WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS|dark_ui::style_for(cls,style),px(x),px(y),px(w),px(height),h,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);if(!c)throw std::runtime_error("CreateWindowExW failed");SendMessageW(c,WM_SETFONT,reinterpret_cast<WPARAM>(ui.font),TRUE);dark_ui::attach(c,cls,style);return c;}
+HWND control(HWND h,const wchar_t* cls,const wchar_t* text,DWORD style,int x,int y,int w,int height,int id=0,DWORD ex=0){if(lstrcmpiW(cls,L"STATIC")==0&&height<=30)style|=SS_CENTERIMAGE;auto c=dark_ui::create_control(ex,cls,text,WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS|dark_ui::style_for(cls,style),px(x),px(y),px(w),px(height),h,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);if(!c)throw std::runtime_error("CreateWindowExW failed");SendMessageW(c,WM_SETFONT,reinterpret_cast<WPARAM>(ui.font),TRUE);dark_ui::attach(c,cls,style);return c;}
 int selected(unsigned i){return static_cast<int>(SendMessageW(ui.rows[i].selection,CB_GETCURSEL,0,0));}
 bool is_switch(unsigned i){return i==1||i==3||i==4||i==5;}
 void maybe_read();
@@ -138,9 +141,9 @@ void start(int index,int requested=0){if(ui.busy()||ui.closing||!ui.available||(
 void finish_impl(){ui.worker.join();const int index=ui.task;ui.task=-1;
  ui.shown=std::move(ui.result);if(index==INITIAL_READ&&!ui.shown.initial_complete)ui.initial_started=false;if(!ui.closing){populate(index==static_cast<int>(Field::WindowsLock)?DISPLAY_READ:index);if(ui.shown.write_failed)ui_status::show(ui.panel,L"No se pudo confirmar el ajuste solicitado.");if(index==CAL_WRITE&&ui.shown.cal_failed)ui_status::show(ui.panel,L"No se pudo confirmar la operación de calibración.");}if(!ui.closing)enable_controls();}
 int extra_height(){return settings::layout::system_extra(ui.prefs_open,ui.expanded&&ui.cal_confirm);}
-void layout_sections(HWND h){const int pref=settings::layout::prefs_top(ui.expanded)+(ui.expanded&&ui.cal_confirm?settings::layout::calibration_confirm_height:0);
+void layout_sections(HWND h){const int pref=settings::layout::prefs_top(ui.expanded);
  auto place=[&](HWND c,int x,int y){SetWindowPos(c,nullptr,px(x),px(y),0,0,SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE);};
- place(ui.prefs_header,16,pref);SetWindowTextW(ui.prefs_header,ui.prefs_open?L"Preferencias ▴":L"Preferencias ▾");
+ place(ui.prefs_header,312,pref);SetWindowTextW(ui.prefs_header,ui.prefs_open?L"Preferencias ▴":L"Preferencias ▾");
  for(unsigned i=0;i<3;++i){place(ui.prefs_buttons[i],i==1?315:16,pref+(i==2?2*(30+settings::layout::vertical_gap):30+settings::layout::vertical_gap));ShowWindow(ui.prefs_buttons[i],ui.prefs_open?SW_SHOW:SW_HIDE);}
  SetWindowPos(h,nullptr,0,0,px(settings::layout::width),px(settings::layout::panel_height(ui.expanded)+extra_height()),SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);SendMessageW(GetParent(h),layout_changed_message,0,0);RedrawWindow(h,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN);}
 void make_battery(HWND h);
@@ -155,7 +158,7 @@ void toggle_battery(HWND h){
 }
 void make_battery(HWND h){if(ui.battery_created)return;
  try{ui.battery_children.reserve(5+2*settings::layout::telemetry_count);
- ui.battery_children.push_back(control(h,L"STATIC",L"",SS_ETCHEDHORZ,16,settings::layout::battery_header_y+30+settings::layout::vertical_gap,586,1));
+ 
  for(unsigned i=0;i<battery_names.size();++i){const int y=settings::layout::telemetry_top+static_cast<int>(i%7)*settings::layout::telemetry_step;const int x=i<7?16:315;
   ui.battery_children.push_back(control(h,L"STATIC",battery_names[i],0,x,y,176,20));
   ui.values[i]=control(h,L"STATIC",L"—",SS_RIGHT|SS_ENDELLIPSIS,x+176,y,111,20);ui.battery_children.push_back(ui.values[i]);
@@ -174,14 +177,14 @@ void make_battery(HWND h){if(ui.battery_created)return;
 }
 void make_ui(HWND h){
  for(unsigned i:{0u,2u,1u,3u,4u,5u}){const bool sw=is_switch(i);const int y=i==0?settings::layout::mux_y:i==2?settings::layout::usb_y:i==1?settings::layout::battery_limit_y:i==3?settings::layout::overdrive_y:i==4?settings::layout::post_y:settings::layout::windows_lock_y;
-  const int x=(i==2||i==3||i==4)?315:16;control(h,L"STATIC",names[i],0,x,y,sw?234:287,20);auto& row=ui.rows[i];
-  if(sw)row.selection=control(h,L"BUTTON",L"",BS_OWNERDRAW|WS_TABSTOP,x+247,y-2,40,24,SELECT+static_cast<int>(i));
-  else{row.selection=control(h,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP|WS_VSCROLL,x,y+settings::layout::combo_offset,287,152,SELECT+static_cast<int>(i));for(int j=0;j<(i==0?3:4);++j)SendMessageW(row.selection,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(choice_name(i,j)));}
+  const int x=(i==2||i==3||i==4)?312:16;int label_width=234;if(!sw){auto dc=GetDC(h);if(dc){auto old=SelectObject(dc,ui.font);SIZE z{};GetTextExtentPoint32W(dc,names[i],lstrlenW(names[i]),&z);SelectObject(dc,old);ReleaseDC(h,dc);label_width=MulDiv(z.cx,96,ui.dpi)+2;}else label_width=i==0?120:170;}control(h,L"STATIC",names[i],0,x,y,label_width,sw?24:30);auto& row=ui.rows[i];
+  if(sw)row.selection=control(h,L"BUTTON",L"",BS_OWNERDRAW|WS_TABSTOP,x+250,y+2,40,20,SELECT+static_cast<int>(i));
+  else{row.selection=control(h,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP|WS_VSCROLL,x+label_width+6,y,290-label_width-6,152,SELECT+static_cast<int>(i));for(int j=0;j<(i==0?3:4);++j)SendMessageW(row.selection,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(choice_name(i,j)));}
   ShowWindow(row.selection,SW_HIDE);
  }
- for(int y:{settings::layout::battery_limit_y-2-settings::layout::vertical_gap,settings::layout::battery_header_y-1-settings::layout::vertical_gap})control(h,L"STATIC",L"",SS_ETCHEDHORZ,16,y,586,1);
- ui.battery_button=control(h,L"BUTTON",L"Batería ▾",WS_TABSTOP,16,settings::layout::battery_header_y,586,settings::layout::battery_header_height,BATTERY_EXPAND);
- ui.prefs_header=control(h,L"BUTTON",L"Preferencias ▾",WS_TABSTOP,16,0,586,30,PREFS_EXPAND);
+ 
+ ui.battery_button=control(h,L"BUTTON",L"Batería ▾",WS_TABSTOP,16,settings::layout::battery_header_y,290,settings::layout::battery_header_height,BATTERY_EXPAND);
+ ui.prefs_header=control(h,L"BUTTON",L"Preferencias ▾",WS_TABSTOP,312,0,290,30,PREFS_EXPAND);
  ui.prefs_buttons[0]=control(h,L"BUTTON",L"Exportar configuración",WS_TABSTOP,16,0,287,30,prefs_export_id);
  ui.prefs_buttons[1]=control(h,L"BUTTON",L"Importar configuración",WS_TABSTOP,315,0,287,30,prefs_import_id);
  ui.prefs_buttons[2]=control(h,L"BUTTON",L"Restaurar valores predeterminados",WS_TABSTOP,16,0,586,30,prefs_first_id);
@@ -190,12 +193,12 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{switch(msg){case WM
  if((id==prefs_export_id||id==prefs_import_id)&&HIWORD(w)==BN_CLICKED&&ui.prefs_open&&!ui.busy()&&ui.available)return SendMessageW(GetParent(h),msg,w,l);
  if(id==prefs_first_id&&HIWORD(w)==BN_CLICKED&&ui.prefs_open&&!ui.busy()&&ui.available){ui.prefs_open=false;layout_sections(h);return SendMessageW(GetParent(h),msg,w,l);}}if(LOWORD(w)==timer_switch_id)return SendMessageW(GetParent(h),msg,w,l);if(LOWORD(w)==BATTERY_EXPAND&&HIWORD(w)==BN_CLICKED&&ui.ready&&!ui.closing&&ui.active&&reinterpret_cast<HWND>(l)==ui.battery_button){toggle_battery(h);return 0;}if(!ui.ready||ui.closing||ui.busy()||!ui.available||!ui.active)return 0;const int id=LOWORD(w),code=HIWORD(w);auto source=reinterpret_cast<HWND>(l);if(ui.expanded&&ui.battery_created&&code==BN_CLICKED&&source&&IsWindowEnabled(source)){
  if((id==CAL_START&&source==ui.cal_start&&ui.shown.calibration==CalibrationStatus::Inactive)||(id==CAL_CANCEL&&source==ui.cal_cancel&&ui.shown.calibration==CalibrationStatus::Active)){
-  ui.cal_confirm=id==CAL_START?1:2;SetWindowTextW(ui.cal_note,ui.cal_confirm==1?L"La batería se descargará y cargará. Puede durar horas. Se recomienda cada dos meses. Mantén conectado el Cargador CA.":L"¿Cancelar la calibración en curso?");calibration_controls();layout_sections(h);return 0;}
+  if(id==CAL_START){if(calibration_dialog::confirm(ui.cal_start,ui.font)&&ui.active&&!ui.closing&&ui.expanded&&ui.shown.calibration==CalibrationStatus::Inactive)start(CAL_WRITE,1);return 0;}
+  ui.cal_confirm=2;SetWindowTextW(ui.cal_note,L"¿Cancelar la calibración en curso?");calibration_controls();layout_sections(h);return 0;}
  if(id==CAL_NO){ui.cal_confirm=0;calibration_controls();layout_sections(h);return 0;}
  if(id==CAL_YES&&ui.cal_confirm){const int action=ui.cal_confirm;ui.cal_confirm=0;calibration_controls();layout_sections(h);
   if(action==2){if(ui.shown.calibration==CalibrationStatus::Active)start(CAL_WRITE,0);else ui_status::show(h,L"La calibración ya no está activa");return 0;}
-  if(ui.shown.calibration!=CalibrationStatus::Inactive)return 0;
-  start(CAL_WRITE,1);return 0;}
+  return 0;}
  }if(id>=SELECT&&id<SELECT+static_cast<int>(settings::count)&&source==ui.rows[id-SELECT].selection&&IsWindowEnabled(source)){const unsigned i=id-SELECT;if(is_switch(i)&&code==BN_CLICKED){const auto v=ui.shown.state[i].value;if(v)start(i,1-*v);}else if(!is_switch(i)){if(code==CBN_SELENDOK||(code==CBN_SELCHANGE&&!SendMessageW(source,CB_GETDROPPEDSTATE,0,0)))start(i,selected(i));else if(code==CBN_SELENDCANCEL)populate(i);}return 0;}break;}case WM_DRAWITEM:{auto& d=*reinterpret_cast<DRAWITEMSTRUCT*>(l);if(d.CtlID==timer_switch_id)return SendMessageW(GetParent(h),msg,w,l);if(d.CtlID>=SELECT&&d.CtlID<SELECT+settings::count&&is_switch(d.CtlID-SELECT)){draw_switch(d);return TRUE;}break;}case WM_DESTROY:ui.ready=false;ui.closing=true;return 0;}}
  catch(...){if(msg==WM_CREATE)return -1;populate(-1);enable_controls();return 0;}return DefWindowProcW(h,msg,w,l);}
 void maybe_read(){
@@ -209,7 +212,7 @@ void maybe_read(){
 }
 }
 HWND create(HWND parent,HFONT font,HFONT heading,HFONT help,int dpi){ui.font=font;ui.heading=heading;ui.help=help;ui.dpi=dpi;WNDCLASSW wc{};wc.lpfnWndProc=proc;wc.hInstance=GetModuleHandleW(nullptr);wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.hbrBackground=dark_ui::brush();wc.lpszClassName=L"PredatorSettings.HardwarePanel";if(!RegisterClassW(&wc))throw std::runtime_error("Cannot register hardware panel");ui.panel=CreateWindowExW(WS_EX_CONTROLPARENT,wc.lpszClassName,L"",WS_CHILD|WS_CLIPCHILDREN|WS_CLIPSIBLINGS,0,px(settings::layout::panel_top),px(settings::layout::width),px(settings::layout::panel_height(false)+extra_height()),parent,nullptr,wc.hInstance,nullptr);if(!ui.panel)throw std::runtime_error("Cannot create hardware panel");return ui.panel;}
-void show(bool active){if(!ui.panel)return;const bool entering=active&&!ui.active;ui.active=active;ui.read_initial.store(active,std::memory_order_release);if(!active){ui.refresh.cancel();ui.display_pending=false;}else if(entering){if(ui.initial_started&&ui.shown.initial_complete)ui.display_pending=true;if(ui.expanded)ui.refresh.request(true);}ShowWindow(ui.panel,active?SW_SHOW:SW_HIDE);enable_controls();maybe_read();}
+void show(bool active){if(!ui.panel)return;const bool entering=active&&!ui.active;ui.active=active;ui.read_initial.store(active,std::memory_order_release);if(!active){ui.cal_confirm=0;ui.refresh.cancel();ui.display_pending=false;}else if(entering){if(ui.initial_started&&ui.shown.initial_complete)ui.display_pending=true;if(ui.expanded)ui.refresh.request(true);}ShowWindow(ui.panel,active?SW_SHOW:SW_HIDE);enable_controls();maybe_read();}
 void set_available(bool available){if(!ui.panel)return;const bool changed=ui.available!=available;ui.available=available;if(changed&&ui.active)enable_controls();if(ui.active)maybe_read();}
 void refresh_battery(){if(!ui.panel||ui.closing||!ui.active||!ui.expanded)return;ui.refresh.request(true);maybe_read();}
 HWND window() noexcept{return ui.panel;}

@@ -24,10 +24,10 @@ inline constexpr int vertical_gap=6;
 inline constexpr int width=618, inset=16, content=width-2*inset, half=(content-8)/2, header_extra=-23, panel_top=131+header_extra, margin=14, rgb_actions_y=130+header_extra,rgb_actions_height=30, devices_y=rgb_actions_y+rgb_actions_height+vertical_gap;
 inline constexpr int navigation_top=32,navigation_height=66;
 constexpr int next_row(int y,int height) noexcept {return y+height+vertical_gap;}
-inline constexpr int mux_y=4, usb_y=4, combo_offset=20+vertical_gap, combo_closed_height=30;
-inline constexpr int battery_limit_y=mux_y+combo_offset+combo_closed_height+2*vertical_gap+3,overdrive_y=battery_limit_y,timer_y=next_row(battery_limit_y,24),post_y=timer_y,
- windows_lock_y=next_row(timer_y,24),battery_header_y=windows_lock_y+24+2*vertical_gap-1,battery_header_height=30;
-inline constexpr int telemetry_top=battery_header_y+battery_header_height+2*vertical_gap+1, telemetry_step=20+vertical_gap, telemetry_height=20,telemetry_count=14;
+inline constexpr int mux_y=4, usb_y=4, combo_offset=0, combo_closed_height=30;
+inline constexpr int battery_limit_y=mux_y+combo_closed_height+vertical_gap,overdrive_y=battery_limit_y,timer_y=next_row(battery_limit_y,24),post_y=timer_y,
+ windows_lock_y=next_row(timer_y,24),battery_header_y=windows_lock_y+24+vertical_gap,battery_header_height=30;
+inline constexpr int telemetry_top=battery_header_y+battery_header_height+vertical_gap, telemetry_step=20+vertical_gap, telemetry_height=20,telemetry_count=14;
 inline constexpr unsigned calibration_index=13;
 inline constexpr int collapsed_panel_height=battery_header_y+battery_header_height+margin;
 inline constexpr int calibration_note_y=telemetry_top+7*telemetry_step;
@@ -35,9 +35,9 @@ inline constexpr int calibration_buttons_y=next_row(calibration_note_y,20);
 inline constexpr int expanded_panel_height=calibration_buttons_y+28+margin;
 constexpr int panel_height(bool expanded) noexcept {return expanded?expanded_panel_height:collapsed_panel_height;}
 inline constexpr int section_gap=vertical_gap,prefs_header_height=30;
-constexpr int prefs_top(bool expanded) noexcept {return panel_height(expanded)-margin+section_gap;}
+constexpr int prefs_top(bool expanded) noexcept {return battery_header_y;}
 constexpr int prefs_body_end(bool open) noexcept {return open?3*prefs_header_height+2*vertical_gap:prefs_header_height;}
-constexpr int system_panel_height(bool expanded,bool prefs=false) noexcept {return prefs_top(expanded)+prefs_body_end(prefs)+margin;}
+constexpr int system_panel_height(bool expanded,bool prefs=false) noexcept {return expanded?expanded_panel_height:(battery_header_y+prefs_body_end(prefs)+margin);}
 constexpr int preferences_extra_height(bool prefs=false) noexcept {return system_panel_height(false,prefs)-panel_height(false);}
 inline constexpr int calibration_confirm_height=76;
 inline constexpr int edge_margin=12;
@@ -50,7 +50,7 @@ constexpr int system_extra(bool prefs,bool calibration_confirm) noexcept {return
 struct RgbLayout {int effect_label,effect,speed_label,speed,brightness_label,brightness,direction_label,direction,divider,preview,preview_height,picker,color,height;};
 inline constexpr int rgb_preview_height=116;
 inline constexpr int rgb_height=devices_y+34+vertical_gap+18+vertical_gap+30+vertical_gap+18+vertical_gap+30+vertical_gap+2+vertical_gap+rgb_preview_height+vertical_gap+26+vertical_gap+25+margin;
-inline constexpr int thermal_mode_height=1+30+vertical_gap-2, thermal_base_height=473, thermal_options_height=108,thermal_status_height=0;
+inline constexpr int thermal_mode_height=1+30+vertical_gap-2, thermal_base_height=473, thermal_options_height=72,thermal_status_height=0;
 inline constexpr int cooling_height=thermal_mode_height+thermal_base_height+thermal_status_height;
 constexpr int thermal_graph_top(bool expanded) noexcept{return 2+28+vertical_gap+(expanded?thermal_options_height:0);}
 constexpr int thermal_graph_height(bool expanded) noexcept{return thermal_base_height-thermal_graph_top(expanded)-6;}
