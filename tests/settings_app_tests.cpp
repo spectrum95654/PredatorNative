@@ -1,4 +1,5 @@
 #include "calibration_confirm.hpp"
+#include "brightness_model.hpp"
 #include "cpu_presets.hpp"
 #include "temperature_history.hpp"
 #include "hotkeys_model.hpp"
@@ -31,6 +32,18 @@ struct MockCanvas {struct Point{int x,y;};std::vector<int> trace;
  void rounded(int l,int t,int r,int b,int rad){check(l<r&&t<b&&rad>0);trace.push_back(5);point(l,t);point(r,b);trace.push_back(rad);}
 };
 int main(){
+ {controls_panel::BrightnessModel b;
+  b.observed(12);check(!b.submit(12));check(!b.submit(101));
+  check(b.submit(13));check(b.take()==13);check(!b.submit(13)); // ENDTRACK while writing
+  check(b.submit(14));check(b.submit(15));check(!b.submit(15));check(b.pending==15);
+  check(!b.accept_event(13,false,false,100));check(b.take()==15);check(!b.take());
+  check(!b.accept_event(13,true,false,100));check(!b.accept_event(13,false,true,100));
+  b.completed(100);check(!b.accept_event(13,false,false,349));check(b.accept_event(15,false,false,350));
+  check(!b.submit(15));check(!b.accept_event(101,false,false,500));
+  b.observed(30);check(!b.submit(30));check(b.submit(29));check(b.take()==29);
+  check(b.submit(30));check(b.take()==30); // returning to a previous level is a new request
+ }
+
  std::array<MockCanvas,13> icons;
  for(int i=0;i<13;++i){auto& c=icons[i];predator_icons::osd(c,i);check(!c.trace.empty());if(i<5){MockCanvas p;predator_icons::profile(p,4-i);check(p.trace==c.trace);}}
  for(unsigned i=0;i<icons.size();++i)for(unsigned j=0;j<i;++j)check(icons[i].trace!=icons[j].trace);

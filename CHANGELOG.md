@@ -1,3 +1,11 @@
+# v0.6.3 — Brillo sin relecturas y menú de energía
+- Controles: descubrir el monitor activo y sus niveles al abrir el panel; escribir con la ruta WMI ya obtenida, sin consultar CurrentBrightness en cada movimiento.
+- Una sola escritura en vuelo y cola del último valor distinto; TB_ENDTRACK no repite el valor. Se conserva la separación de 50 ms y el paso del slider de 1 %.
+- Sin relectura de verificación, aviso de cabecera, reintento automático ni sondeo de brillo. Los fallos quedan en OutputDebugString; la interfaz conserva el valor solicitado si falla la escritura.
+- Sincronización externa mediante el valor del evento WMI; notificación de energía como alternativa exclusiva si falla la suscripción. Ignorar eventos durante el arrastre, escrituras pendientes y durante 250 ms después de completarlas para evitar retrocesos.
+- Menú de energía: luna, apagado y reinicio, con los pintores existentes de GDIEngine. Sin cambios en las acciones de energía ni en el motor.
+- Validación física de brillo, eventos y aspecto del menú y compilación MSVC pendientes.
+
 # v0.6.2 — Ajustes visuales, inventario y red
 - Refrigeración: reducir regiones de etiquetas para no invadir contornos; alinear la barra térmica y utilizar el área cliente real para las cinco vistas de gráficas.
 - Controles: acotar etiqueta de estado de batería para que no invada Wi-Fi.
