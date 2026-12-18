@@ -1,5 +1,7 @@
 #include "../common/ipc_names.hpp"
 #include "predator_version.hpp"
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <windows.h>
 #include <shellapi.h>
 

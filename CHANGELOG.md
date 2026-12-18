@@ -1,3 +1,10 @@
+# v0.6.1 — Corrección de compilación MSVC
+- Declaraciones de IP Helper: Winsock2 y WS2TCPIP antes de IPHLPAPI; conservar notificaciones de red sin sondeo.
+- Renombrar el miembro de fuente de créditos para evitar la macro RPC `small` del SDK de Windows.
+- Eliminar advertencias C4100 y C4458 de PredatorNative sin cambios de comportamiento.
+- Mantener GDIEngine independiente, main mediante FetchContent y enlace estático. No modificar GDIEngine.
+- Pendiente: nueva compilación MSVC en GitHub Actions.
+
 # v0.6.0 — Candidata de integración
 - Motor GDIEngine v0.8.45 validado; enlace estático mediante FetchContent desde la rama main del repositorio independiente, con opción de copia local.
 - Compactación de Refrigeración, Energía CPU y Sistema; reloj común.

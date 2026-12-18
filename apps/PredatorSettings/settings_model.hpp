@@ -35,7 +35,7 @@ inline constexpr int calibration_buttons_y=next_row(calibration_note_y,20);
 inline constexpr int expanded_panel_height=calibration_buttons_y+28+margin;
 constexpr int panel_height(bool expanded) noexcept {return expanded?expanded_panel_height:collapsed_panel_height;}
 inline constexpr int section_gap=vertical_gap,prefs_header_height=30;
-constexpr int prefs_top(bool expanded) noexcept {return battery_header_y;}
+constexpr int prefs_top(bool /*expanded*/) noexcept {return battery_header_y;}
 constexpr int prefs_body_end(bool open) noexcept {return open?3*prefs_header_height+2*vertical_gap:prefs_header_height;}
 constexpr int system_panel_height(bool expanded,bool prefs=false) noexcept {return expanded?expanded_panel_height:(battery_header_y+prefs_body_end(prefs)+margin);}
 constexpr int preferences_extra_height(bool prefs=false) noexcept {return system_panel_height(false,prefs)-panel_height(false);}

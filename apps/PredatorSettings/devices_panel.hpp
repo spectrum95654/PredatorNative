@@ -1,5 +1,8 @@
 #pragma once
 // Only instantiated while the user opens the floating Devices panel.
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <iphlpapi.h>
 #include "dark_ui.hpp"
 #include "controls/Audio.h"
 #include <GDIPopup.hpp>
@@ -7,9 +10,6 @@
 #include <setupapi.h>
 #include <cfgmgr32.h>
 #include <bluetoothapis.h>
-#include <winsock2.h>
-#include <iphlpapi.h>
-#include <netioapi.h>
 #include <atomic>
 #include <set>
 #include <vector>

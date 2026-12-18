@@ -152,7 +152,7 @@ struct Panel{
   for(auto h:metric_values)ShowWindow(h,expanded?SW_SHOW:SW_HIDE);for(auto h:metric_bars)ShowWindow(h,expanded?SW_SHOW:SW_HIDE);for(auto h:temperatures)ShowWindow(h,expanded?SW_SHOW:SW_HIDE);
   SendMessageW(parent,settings_panel::layout_changed_message,0,0);InvalidateRect(panel,nullptr,FALSE);
  }
- void refresh_audio(bool devices){updating=true;if(devices){auto update=[&](HWND h,const auto& list,int index){SendMessageW(h,CB_RESETCONTENT,0,0);for(auto& d:list)append(h,d.name.c_str());select(h,index);EnableWindow(h,!list.empty());};update(output,audio.Devices(),audio.Selected());update(input,audio.Inputs(),audio.SelectedInput());}
+ void refresh_audio(bool refresh_devices){updating=true;if(refresh_devices){auto update=[&](HWND h,const auto& list,int index){SendMessageW(h,CB_RESETCONTENT,0,0);for(auto& d:list)append(h,d.name.c_str());select(h,index);EnableWindow(h,!list.empty());};update(output,audio.Devices(),audio.Selected());update(input,audio.Inputs(),audio.SelectedInput());}
   auto v=audio.Read();if(GetCapture()!=volume)slider(volume,v.volume);set(volume_value,percent(v.volume));set(mute,v.muted?L"Activar sonido":L"Silenciar audio");state_button(mute,gdi_engine::Glyph::Count,v.volume<0?-1:v.muted?1:0,v.muted?mute_icon:sound_icon);
   set(mic,v.mic<0?L"Micrófono no disponible":v.mic?L"Micrófono activo":L"Micrófono silenciado");state_button(mic,gdi_engine::Glyph::Count,v.mic,v.mic==0?dark_ui::icon_painter<dark_ui::PG::OsdMicMuted>:dark_ui::icon_painter<dark_ui::PG::OsdMicActive>);updating=false;
  }
