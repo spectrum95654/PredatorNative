@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 #include "settings_model.hpp"
+#include "system_info.hpp"
 #include "settings_panel.hpp"
 #include "dark_ui.hpp"
 #include "ui_status.hpp"
@@ -29,7 +30,7 @@ using namespace predator;
 using settings::Field;
 namespace settings_panel {
 namespace {
-constexpr int SELECT=100, BATTERY_EXPAND=150,CAL_START=160,CAL_CANCEL=161,CAL_YES=162,CAL_NO=163,PREFS_EXPAND=169;
+constexpr int SELECT=100, BATTERY_EXPAND=150,CAL_START=160,CAL_CANCEL=161,CAL_YES=162,CAL_NO=163,PREFS_EXPAND=169, HARDWARE_INFO=170;
 constexpr int INITIAL_READ=-1, BATTERY_READ=-2, CAL_WRITE=-5, DISPLAY_READ=-6;
 constexpr std::array<const wchar_t*,settings::layout::telemetry_count> battery_names{L"Nivel de carga",L"Salud de la batería",L"Desgaste",L"Ciclos de carga",L"Temperatura",L"Capacidad de diseño",L"Capacidad máxima",L"Energía restante",L"Tensión",L"Corriente",L"Potencia",L"Alimentación",L"Fabricante",L"Calibración"};
 constexpr std::array<const wchar_t*,settings::count> names{L"Modo gráfico (MUX)",L"Límite de carga al 80 %",L"Carga USB (equipo apagado)",L"Overdrive de pantalla",L"Animación de arranque (POST)",L"Bloquear tecla Windows"};
@@ -45,7 +46,7 @@ struct Ui {
  std::thread worker;Result result{},shown{};int task=-1;bool ready=false,closing=false,available=false,active=false,initial_started=false,expanded=false;
  settings::BatteryRefresh refresh;bool display_pending=false;std::atomic<bool> read_initial{false};bool battery_created=false;
  HWND cal_label{},cal_start{},cal_cancel{};
- bool prefs_open=false;HWND prefs_header{};std::array<HWND,3> prefs_buttons{};int cal_confirm=0;HWND cal_note{},cal_yes{},cal_no{};
+ bool prefs_open=false,hardware_open=true;HWND hardware_card{};system_info::Info hardware;int battery_children_offset=0;HWND prefs_header{};std::array<HWND,3> prefs_buttons{};int cal_confirm=0;HWND cal_note{},cal_yes{},cal_no{};
  bool busy()const noexcept{return worker.joinable();}
 } ui;
 
@@ -140,9 +141,23 @@ void draw_switch(const DRAWITEMSTRUCT& d){
 void start(int index,int requested=0){if(ui.busy()||ui.closing||!ui.available||(index>=0&&!ui.active)||((index==BATTERY_READ||index==CAL_WRITE)&&(!ui.active||!ui.expanded)))return;if(index>=0){if(index>=static_cast<int>(settings::count))return;const auto& s=ui.shown.state[static_cast<unsigned>(index)];if(!settings::can_apply(static_cast<Field>(index),s.value,requested,false,s.writable))return;}ui.task=index;try{ui.worker=std::thread(run_work,index,requested,ui.shown);}catch(...){ui.task=-1;throw;}if(index>=0)populate(index);enable_controls();SendMessageW(GetParent(ui.panel),work_started_message,0,0);}
 void finish_impl(){ui.worker.join();const int index=ui.task;ui.task=-1;
  ui.shown=std::move(ui.result);if(index==INITIAL_READ&&!ui.shown.initial_complete)ui.initial_started=false;if(!ui.closing){populate(index==static_cast<int>(Field::WindowsLock)?DISPLAY_READ:index);if(ui.shown.write_failed)ui_status::show(ui.panel,L"No se pudo confirmar el ajuste solicitado.");if(index==CAL_WRITE&&ui.shown.cal_failed)ui_status::show(ui.panel,L"No se pudo confirmar la operación de calibración.");}if(!ui.closing)enable_controls();}
-int extra_height(){return settings::layout::system_extra(ui.prefs_open,ui.expanded&&ui.cal_confirm);}
-void layout_sections(HWND h){const int pref=settings::layout::prefs_top(ui.expanded);
+constexpr int hardware_collapsed=30,hardware_expanded=222;
+int hardware_height(){return ui.hardware_open?hardware_expanded:hardware_collapsed;}
+int hardware_extra(){return hardware_height()+settings::layout::vertical_gap;}
+int extra_height(){return hardware_extra()+settings::layout::system_extra(ui.prefs_open,ui.expanded&&ui.cal_confirm);}
+void draw_hardware(const DRAWITEMSTRUCT& d){auto dc=d.hDC;auto t=gdi_engine::theme_for_window(d.hwndItem);auto r=d.rcItem;dark_ui::rounded(dc,r,px(8),t.surface,t.border);gdi_engine::DrawContext c(dc,ui.dpi,t);
+ auto tx=[&](int x,int y,int w,int ht,const std::wstring& text,COLORREF color,UINT flags=DT_LEFT){c.text({px(x),px(y),px(x+w),px(y+ht)},text.c_str(),ui.font,color,flags|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);};
+ auto glyph=[&](int x,int y,gdi_engine::Glyph g){gdi_engine::draw(dc,px(x),px(y),px(16),g,t.text,t.surface);};
+ const auto& a=ui.hardware;glyph(16,15,gdi_engine::Glyph::System);tx(28,0,520,30,system_info::known(a.model),t.text);gdi_engine::draw_predator(dc,px(570),px(15),px(16),ui.hardware_open?gdi_engine::PredatorGlyph::ExtraChevronUp:gdi_engine::PredatorGlyph::ExtraChevronDown,t.text,t.surface);if(!ui.hardware_open)return;
+ gdi_engine::draw_predator(dc,px(25),px(55),px(34),gdi_engine::PredatorGlyph::PowerCpu,t.text,t.surface);tx(50,30,426,20,system_info::known(a.cpu),t.text);tx(50,50,520,20,system_info::known(a.topology),t.muted);tx(50,70,290,20,L"Caché L1 + L2 + L3: "+system_info::known(a.cache),t.text);tx(345,70,226,20,L"Máx. CPUID: "+system_info::known(a.frequency),t.text,DT_RIGHT);
+ if(a.p&&a.e&&a.cores<=64){for(unsigned i=0;i<a.cores;++i){int left=50+static_cast<int>(i*520/a.cores),right=50+static_cast<int>((i+1)*520/a.cores)-3;gdi_engine::fill(dc,{px(left),px(94),px(right),px(104)},i<a.p?t.accent:RGB(39,149,107));}}
+ struct Cell{gdi_engine::Glyph g;const wchar_t* title;const std::wstring* value;};const std::array<Cell,6> cells{{{gdi_engine::Glyph::Memory,L"Memoria RAM",&a.ram},{gdi_engine::Glyph::Monitor,L"Pantalla",&a.display},{gdi_engine::Glyph::Report,L"BIOS / placa base",&a.bios},{gdi_engine::Glyph::System,L"Sistema operativo",&a.windows},{gdi_engine::Glyph::Graphics,L"Gráficos 1",&a.gpu1},{gdi_engine::Glyph::Graphics,L"Gráficos 2",&a.gpu2}}};
+ for(unsigned i=0;i<cells.size();++i){const int x=i%2?299:8,y=112+36*static_cast<int>(i/2);const auto& z=cells[i];glyph(x+8,y+17,z.g);tx(x+22,y,258,16,z.title,t.muted);auto value=system_info::known(*z.value);if(i==2&&!a.board.empty())value+=L" · "+a.board;tx(x+22,y+16,258,16,value,t.text);}
+}
+void layout_sections(HWND h){const int offset=hardware_extra();const int pref=settings::layout::prefs_top(ui.expanded)+offset;
  auto place=[&](HWND c,int x,int y){SetWindowPos(c,nullptr,px(x),px(y),0,0,SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE);};
+ SetWindowPos(ui.hardware_card,nullptr,px(16),px(settings::layout::battery_header_y),px(586),px(hardware_height()),SWP_NOZORDER|SWP_NOACTIVATE);place(ui.battery_button,16,settings::layout::battery_header_y+offset);
+ if(ui.battery_created&&ui.battery_children_offset!=offset){const int delta=px(offset)-px(ui.battery_children_offset);for(auto c:ui.battery_children){RECT r{};GetWindowRect(c,&r);MapWindowPoints(nullptr,h,reinterpret_cast<POINT*>(&r),2);SetWindowPos(c,nullptr,r.left,r.top+delta,0,0,SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE);}ui.battery_children_offset=offset;}
  place(ui.prefs_header,312,pref);SetWindowTextW(ui.prefs_header,ui.prefs_open?L"Preferencias ▴":L"Preferencias ▾");
  for(unsigned i=0;i<3;++i){place(ui.prefs_buttons[i],i==1?315:16,pref+(i==2?2*(30+settings::layout::vertical_gap):30+settings::layout::vertical_gap));ShowWindow(ui.prefs_buttons[i],ui.prefs_open?SW_SHOW:SW_HIDE);}
  SetWindowPos(h,nullptr,0,0,px(settings::layout::width),px(settings::layout::panel_height(ui.expanded)+extra_height()),SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);SendMessageW(GetParent(h),layout_changed_message,0,0);RedrawWindow(h,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN);}
@@ -172,7 +187,7 @@ void make_battery(HWND h){if(ui.battery_created)return;
  ui.cal_yes=cal_control(L"BUTTON",L"Confirmar",WS_TABSTOP,16,settings::layout::calibration_buttons_y+76,287,28,CAL_YES);
  ui.cal_no=cal_control(L"BUTTON",L"Cancelar",WS_TABSTOP,315,settings::layout::calibration_buttons_y+76,287,28,CAL_NO);
  dark_ui::action_button(ui.cal_start,dark_ui::ActionIcon::Battery);dark_ui::action_button(ui.cal_cancel,dark_ui::ActionIcon::Stop);dark_ui::action_button(ui.cal_yes,dark_ui::ActionIcon::Check);dark_ui::action_button(ui.cal_no,dark_ui::ActionIcon::Cancel);for(auto c:ui.battery_children)ShowWindow(c,SW_HIDE);
- ui.battery_created=true;}
+ ui.battery_created=true;ui.battery_children_offset=0;}
  catch(...){for(auto c:ui.battery_children)DestroyWindow(c);ui.battery_children.clear();ui.values.fill(nullptr);ui.cal_label=ui.cal_start=ui.cal_cancel=nullptr;throw;}
 }
 void make_ui(HWND h){
@@ -183,13 +198,14 @@ void make_ui(HWND h){
   ShowWindow(row.selection,SW_HIDE);
  }
  
+ try{ui.hardware=system_info::read();}catch(...){ui.hardware={};}ui.hardware_card=control(h,L"BUTTON",L"Información del sistema",BS_OWNERDRAW|WS_TABSTOP,16,settings::layout::battery_header_y,586,hardware_height(),HARDWARE_INFO);
  ui.battery_button=control(h,L"BUTTON",L"Batería ▾",WS_TABSTOP,16,settings::layout::battery_header_y,290,settings::layout::battery_header_height,BATTERY_EXPAND);
  ui.prefs_header=control(h,L"BUTTON",L"Preferencias ▾",WS_TABSTOP,312,0,290,30,PREFS_EXPAND);
  ui.prefs_buttons[0]=control(h,L"BUTTON",L"Exportar configuración",WS_TABSTOP,16,0,287,30,prefs_export_id);
  ui.prefs_buttons[1]=control(h,L"BUTTON",L"Importar configuración",WS_TABSTOP,315,0,287,30,prefs_import_id);
  ui.prefs_buttons[2]=control(h,L"BUTTON",L"Restaurar valores predeterminados",WS_TABSTOP,16,0,586,30,prefs_first_id);
  dark_ui::action_button(ui.battery_button,dark_ui::ActionIcon::Battery);dark_ui::action_button(ui.prefs_header,dark_ui::ActionIcon::Gear);dark_ui::action_button(ui.prefs_buttons[0],dark_ui::ActionIcon::Export);dark_ui::action_button(ui.prefs_buttons[1],dark_ui::ActionIcon::Import);dark_ui::action_button(ui.prefs_buttons[2],dark_ui::ActionIcon::Reset);for(auto header:{ui.battery_button,ui.prefs_header})SendMessageW(header,WM_SETFONT,reinterpret_cast<WPARAM>(ui.font),TRUE);ui.ready=true;layout_sections(h);enable_controls();}
-LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{switch(msg){case WM_CREATE:make_ui(h);return 0;case WM_ERASEBKGND:return dark_ui::erase(h,w);case WM_CTLCOLORSTATIC:case WM_CTLCOLOREDIT:case WM_CTLCOLORLISTBOX:case WM_CTLCOLORBTN:return dark_ui::colors(msg,w,l);case WM_COMMAND:{if(ui.ready&&!ui.closing&&ui.active){int id=LOWORD(w);if(id==PREFS_EXPAND&&HIWORD(w)==BN_CLICKED){ui.prefs_open=!ui.prefs_open;if(ui.prefs_open){ui.cal_confirm=0;if(ui.expanded){ui.expanded=false;SetWindowTextW(ui.battery_button,L"Batería ▾");ui.refresh.cancel();for(auto c:ui.battery_children)ShowWindow(c,SW_HIDE);InvalidateRect(ui.battery_button,nullptr,FALSE);}}layout_sections(h);enable_controls();return 0;}
+LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{switch(msg){case WM_CREATE:make_ui(h);return 0;case WM_ERASEBKGND:return dark_ui::erase(h,w);case WM_CTLCOLORSTATIC:case WM_CTLCOLOREDIT:case WM_CTLCOLORLISTBOX:case WM_CTLCOLORBTN:return dark_ui::colors(msg,w,l);case WM_COMMAND:{if(ui.ready&&!ui.closing&&ui.active){int id=LOWORD(w);if(id==HARDWARE_INFO&&HIWORD(w)==BN_CLICKED){ui.hardware_open=!ui.hardware_open;layout_sections(h);return 0;}if(id==PREFS_EXPAND&&HIWORD(w)==BN_CLICKED){ui.prefs_open=!ui.prefs_open;if(ui.prefs_open){ui.cal_confirm=0;if(ui.expanded){ui.expanded=false;SetWindowTextW(ui.battery_button,L"Batería ▾");ui.refresh.cancel();for(auto c:ui.battery_children)ShowWindow(c,SW_HIDE);InvalidateRect(ui.battery_button,nullptr,FALSE);}}layout_sections(h);enable_controls();return 0;}
  if((id==prefs_export_id||id==prefs_import_id)&&HIWORD(w)==BN_CLICKED&&ui.prefs_open&&!ui.busy()&&ui.available)return SendMessageW(GetParent(h),msg,w,l);
  if(id==prefs_first_id&&HIWORD(w)==BN_CLICKED&&ui.prefs_open&&!ui.busy()&&ui.available){ui.prefs_open=false;layout_sections(h);return SendMessageW(GetParent(h),msg,w,l);}}if(LOWORD(w)==timer_switch_id)return SendMessageW(GetParent(h),msg,w,l);if(LOWORD(w)==BATTERY_EXPAND&&HIWORD(w)==BN_CLICKED&&ui.ready&&!ui.closing&&ui.active&&reinterpret_cast<HWND>(l)==ui.battery_button){toggle_battery(h);return 0;}if(!ui.ready||ui.closing||ui.busy()||!ui.available||!ui.active)return 0;const int id=LOWORD(w),code=HIWORD(w);auto source=reinterpret_cast<HWND>(l);if(ui.expanded&&ui.battery_created&&code==BN_CLICKED&&source&&IsWindowEnabled(source)){
  if((id==CAL_START&&source==ui.cal_start&&ui.shown.calibration==CalibrationStatus::Inactive)||(id==CAL_CANCEL&&source==ui.cal_cancel&&ui.shown.calibration==CalibrationStatus::Active)){
@@ -199,7 +215,7 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{switch(msg){case WM
  if(id==CAL_YES&&ui.cal_confirm){const int action=ui.cal_confirm;ui.cal_confirm=0;calibration_controls();layout_sections(h);
   if(action==2){if(ui.shown.calibration==CalibrationStatus::Active)start(CAL_WRITE,0);else ui_status::show(h,L"La calibración ya no está activa");return 0;}
   return 0;}
- }if(id>=SELECT&&id<SELECT+static_cast<int>(settings::count)&&source==ui.rows[id-SELECT].selection&&IsWindowEnabled(source)){const unsigned i=id-SELECT;if(is_switch(i)&&code==BN_CLICKED){const auto v=ui.shown.state[i].value;if(v)start(i,1-*v);}else if(!is_switch(i)){if(code==CBN_SELENDOK||(code==CBN_SELCHANGE&&!SendMessageW(source,CB_GETDROPPEDSTATE,0,0)))start(i,selected(i));else if(code==CBN_SELENDCANCEL)populate(i);}return 0;}break;}case WM_DRAWITEM:{auto& d=*reinterpret_cast<DRAWITEMSTRUCT*>(l);if(d.CtlID==timer_switch_id)return SendMessageW(GetParent(h),msg,w,l);if(d.CtlID>=SELECT&&d.CtlID<SELECT+settings::count&&is_switch(d.CtlID-SELECT)){draw_switch(d);return TRUE;}break;}case WM_DESTROY:ui.ready=false;ui.closing=true;return 0;}}
+ }if(id>=SELECT&&id<SELECT+static_cast<int>(settings::count)&&source==ui.rows[id-SELECT].selection&&IsWindowEnabled(source)){const unsigned i=id-SELECT;if(is_switch(i)&&code==BN_CLICKED){const auto v=ui.shown.state[i].value;if(v)start(i,1-*v);}else if(!is_switch(i)){if(code==CBN_SELENDOK||(code==CBN_SELCHANGE&&!SendMessageW(source,CB_GETDROPPEDSTATE,0,0)))start(i,selected(i));else if(code==CBN_SELENDCANCEL)populate(i);}return 0;}break;}case WM_DRAWITEM:{auto& d=*reinterpret_cast<DRAWITEMSTRUCT*>(l);if(d.CtlID==HARDWARE_INFO){draw_hardware(d);return TRUE;}if(d.CtlID==timer_switch_id)return SendMessageW(GetParent(h),msg,w,l);if(d.CtlID>=SELECT&&d.CtlID<SELECT+settings::count&&is_switch(d.CtlID-SELECT)){draw_switch(d);return TRUE;}break;}case WM_DESTROY:ui.ready=false;ui.closing=true;return 0;}}
  catch(...){if(msg==WM_CREATE)return -1;populate(-1);enable_controls();return 0;}return DefWindowProcW(h,msg,w,l);}
 void maybe_read(){
  if(ui.active&&ui.available&&!ui.closing&&!ui.initial_started&&!ui.busy()){

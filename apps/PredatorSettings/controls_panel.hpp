@@ -119,7 +119,7 @@ struct Panel{
   // Approved design: one battery surface with four icon-only buttons,
   // two compact display/audio columns, expandable two-by-two performance.
   battery=label(L"—",83,9,245,30);SendMessageW(battery,WM_SETFONT,reinterpret_cast<WPARAM>(values),TRUE);
-  battery_flow=label(L"—",83,39,274,20);
+  battery_flow=label(L"—",83,39,265,20);
   bar=progress(1120,28,60,562,6,true);
   battery_detail=label(L"—",44,72,290,20);
   battery_rate=label(L"—",347,72,85,20,SS_RIGHT);

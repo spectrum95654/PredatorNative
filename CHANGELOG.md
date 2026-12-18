@@ -1,3 +1,13 @@
+# v0.6.2 — Ajustes visuales, inventario y red
+- Refrigeración: reducir regiones de etiquetas para no invadir contornos; alinear la barra térmica y utilizar el área cliente real para las cinco vistas de gráficas.
+- Controles: acotar etiqueta de estado de batería para que no invada Wi-Fi.
+- Dispositivos: retirar Copiar puerto COM; mostrar IPv4 y velocidades negociadas RX/TX; eventos de interfaz y dirección; iconos del motor y detección inicial de routers USB4 externos.
+- Sistema: ficha desplegable de hardware obtenida bajo demanda; topología y suma de cachés L1/L2/L3, memoria, pantalla, BIOS y Windows.
+- Créditos: emblema original 64 px monocromático (negro sobre blanco / blanco sobre negro).
+- Distribución final: origen común de contenido 6 px bajo la navegación; revisar separaciones de los seis apartados sin alterar el encabezado.
+- Enlace estático al repositorio GDIEngine main, sin fuentes duplicadas.
+- 14/14 pruebas portátiles PredatorNative y 28/28 GDIEngine; validación MSVC, visual y física pendiente. Véase [informe](docs/INTEGRATION_0.6.2.md).
+
 # v0.6.1 — Corrección de compilación MSVC
 - Declaraciones de IP Helper: Winsock2 y WS2TCPIP antes de IPHLPAPI; conservar notificaciones de red sin sondeo.
 - Renombrar el miembro de fuente de créditos para evitar la macro RPC `small` del SDK de Windows.

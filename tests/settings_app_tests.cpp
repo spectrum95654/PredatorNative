@@ -150,7 +150,7 @@ int main(){
  check(layout::system_panel_height(false,true)-layout::system_panel_height(false,false)==2*(30+layout::vertical_gap));
  check(direct.divider>direct.brightness+28&&direct.color>direct.picker+26);
  check(wave.direction>wave.brightness+28);
- check(layout::navigation_top+layout::navigation_height<layout::panel_top);
+ check(layout::panel_top-layout::navigation_top-layout::navigation_height==layout::vertical_gap);check(layout::mux_y==0&&layout::usb_y==0);check(layout::rgb_actions_y==layout::panel_top);check(layout::thermal_mode_height==30+layout::vertical_gap);check(layout::thermal_graph_top(false)==28+layout::vertical_gap);check(layout::graph_extent(600,100)==494);check(layout::graph_extent(800,100)==694);check(layout::graph_extent(40,100)==1);
  check(layout::system_extra(false,false)==layout::preferences_extra_height(false));
  check(layout::system_extra(false,true)-layout::system_extra(false,false)==76);
  check(layout::system_height(false)==layout::panel_top+layout::panel_height(false));

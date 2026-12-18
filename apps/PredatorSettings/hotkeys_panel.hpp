@@ -14,7 +14,7 @@
 #include <stdexcept>
 namespace hotkeys_panel {
 inline constexpr int gap=predator::settings::layout::vertical_gap;
-inline constexpr int card_y=8+19+gap, select_y=card_y+hotkeys_model::layout::card_height+gap, tiles_y=select_y+17+gap, cycle_y=tiles_y+60+gap, checks_y=cycle_y+23+gap, eco_y=checks_y+24+gap;
+inline constexpr int card_y=19+gap, select_y=card_y+hotkeys_model::layout::card_height+gap, tiles_y=select_y+17+gap, cycle_y=tiles_y+60+gap, checks_y=cycle_y+23+gap, eco_y=checks_y+24+gap;
 inline constexpr int profile_card=820, tile=821, cycle=826;
 inline constexpr int eco_threshold_id=841;
 inline constexpr GUID source_guid={0x5d3e9a59,0xe9d5,0x4b00,{0xa6,0xbd,0xff,0x34,0xff,0x51,0x65,0x48}};
@@ -44,7 +44,7 @@ class Panel {
 public:
  ~Panel(){if(worker.joinable())worker.join();}
  void create(HWND h,HFONT f,HFONT title,HFONT values,HFONT battery,int d,int y){parent=h;font=f;heading=title;value_font=values;battery_font=battery;dpi=d;top=y;
-  control(L"STATIC",L"Perfiles de rendimiento",0,16,8,586,19,0,true);
+  control(L"STATIC",L"Perfiles de rendimiento",0,16,0,586,19,0,true);
   current=control(L"BUTTON",L"Perfil actual",BS_OWNERDRAW,16,card_y,586,hotkeys_model::layout::card_height,profile_card);
   control(L"STATIC",L"Seleccionar perfil",0,16,select_y,586,17);
   for(unsigned i=0;i<5;++i)tiles[i]=control(L"BUTTON",hotkeys_model::names[i],BS_OWNERDRAW|WS_TABSTOP,16+118*static_cast<int>(i),tiles_y,114,60,tile+static_cast<int>(i));
