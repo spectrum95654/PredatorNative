@@ -57,3 +57,7 @@ add_test(NAME audio_visual_model COMMAND audio_visual_tests)
 add_executable(night_light_tests night_light_tests.cpp)
 target_include_directories(night_light_tests PRIVATE ${PROJECT_SOURCE_DIR}/apps/PredatorSettings)
 add_test(NAME night_light_model COMMAND night_light_tests)
+
+add_executable(energy_saver_tests energy_saver_tests.cpp)
+target_include_directories(energy_saver_tests PRIVATE ${PROJECT_SOURCE_DIR}/apps/PredatorSettings)
+add_test(NAME energy_saver_model COMMAND energy_saver_tests)

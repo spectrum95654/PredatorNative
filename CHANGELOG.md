@@ -1,3 +1,8 @@
+# v0.6.14 — Ahorro de energía nativo
+
+- Escritura WNF probada por el usuario en build 26300.10253 con CA conectada. Estado visual confirmado desde EnergySaverState, icono verde activo. Sin avisos de éxito. Notificación y verificación diferida única, sin polling adicional.
+- GDIEngine, suspensión, luz nocturna, audio y perfiles intactos.
+
 # v0.6.13 — Reloj y accesos rápidos (validación pendiente)
 
 - Reloj HH:mm en el encabezado, solo durante la GUI visible.

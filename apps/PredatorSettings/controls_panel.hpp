@@ -15,6 +15,7 @@
 #include "controls/gpu_model.hpp"
 #include "brightness_model.hpp"
 #include <cstring>
+#include <cwchar>
 #include <GDIPopup.hpp>
 #include <GDIList.hpp>
 #include <memory>
@@ -32,7 +33,8 @@
 #include <reason.h>
 #include <GDILoading.hpp>
 namespace controls_panel {
-inline constexpr UINT audio_message=WM_APP+110,radio_message=WM_APP+111,sample_message=WM_APP+112,display_done=WM_APP+114,brightness_done=WM_APP+115,initialize_message=WM_APP+116,brightness_event_message=WM_APP+118,night_event_message=WM_APP+119;
+inline constexpr UINT audio_message=WM_APP+110,radio_message=WM_APP+111,sample_message=WM_APP+112,display_done=WM_APP+114,brightness_done=WM_APP+115,initialize_message=WM_APP+116,brightness_event_message=WM_APP+118,night_event_message=WM_APP+119,energy_event_message=WM_APP+120;
+inline constexpr UINT_PTR energy_verify_timer=2;
 inline constexpr GUID brightness_event_guid={0x8ffee2c6,0x2d01,0x46be,{0xad,0xb9,0x39,0x8a,0xdd,0xc5,0xb4,0xff}};
 inline constexpr int wifi_id=1101,bt_id=1102,touch_id=1103,mic_id=1104,brightness_id=1105,power_id=1106,project_id=1107,hz_id=1108,volume_id=1109,mute_id=1110,output_id=1111,input_id=1112,performance_id=1113,drr_id=1114,devices_id=1115,audio_advanced_id=1116,taskbar_id=1117,night_id=1118,energy_id=1119;
 // Event subscription is scoped to the visible Controls panel, like audio/radio.
@@ -98,7 +100,7 @@ struct Panel{
  struct DisplayResult{std::vector<unsigned> rates;std::wstring name;SystemActions::DynamicRefresh drr{};unsigned current=0;bool failed=false;};
  DisplayResult display_result;std::thread display_worker,brightness_worker;bool reopen_after_read=false,display_dirty=false,brightness_read_pending=false;int brightness_result=-1;bool brightness_write=false;HPOWERNOTIFY brightness_notify{};std::unique_ptr<BrightnessEvents> brightness_events;bool brightness_event_attempted=false;
  BrightnessTarget brightness_target,brightness_discovery;BrightnessModel brightness_model;bool brightness_ready=false;ULONGLONG next_brightness_write=0;
- windows_toggles::NightWatch night_watch;HPOWERNOTIFY energy_notify{};int energy_state=-1;
+ windows_toggles::RegistryWatch night_watch,energy_watch;HPOWERNOTIFY energy_notify{};windows_toggles::PublishEnergy energy_publish{};int energy_state=-1,energy_pending=-1;ULONGLONG energy_verify_due=0;
  ULONGLONG battery_tick=0;
  struct Sample{SYSTEM_POWER_STATUS sys{};bool valid=false;std::optional<predator::PowerSource> source;predator::BatteryTelemetry battery;predator::Sensors sensors;gpu_telemetry::Sample gpu;bool performance=false;unsigned perf_tag=0;} sample;
  int px(int v)const{return MulDiv(v,dpi,96);}
@@ -178,12 +180,34 @@ struct Panel{
   gdi_engine::ActionPresentation p;p.custom_glyph=gdi_engine::Glyph::NightLight;p.show_text=false;p.layout.icon_size=18;p.layout.padding=4;p.selected=state==1;if(p.selected)p.icon_color=dark_ui::dark_mode?RGB(242,191,97):RGB(160,101,0);
   gdi_engine::set_action_presentation(night,p);gdi_engine::set_native_enabled(night,state>=0);
  }
- void present_energy(int state){energy_state=state;set(energy,state<0?L"Ahorro de energía sin confirmar":state?L"Ahorro de energía activo (solo lectura)":L"Ahorro de energía inactivo (solo lectura)");
-  gdi_engine::ActionPresentation p;p.custom_glyph=gdi_engine::Glyph::Leaf;p.show_text=false;p.layout.icon_size=18;p.layout.padding=4;p.selected=state>0;
-  gdi_engine::set_action_presentation(energy,p);gdi_engine::set_native_enabled(energy,false);
+ void present_energy(int state){energy_state=state;set(energy,state<0?L"Ahorro de energía no disponible":state?L"Desactivar ahorro de energía":L"Activar ahorro de energía");
+  gdi_engine::ActionPresentation p;p.custom_glyph=gdi_engine::Glyph::Leaf;p.show_text=false;p.layout.icon_size=18;p.layout.padding=4;p.selected=state==1;
+  if(p.selected)p.icon_color=gdi_engine::battery_status_ink(dark_ui::dark_mode);
+  gdi_engine::set_action_presentation(energy,p);gdi_engine::set_native_enabled(energy,state>=0&&energy_publish&&energy_pending<0);
  }
- void start_windows_toggles(){night_watch.open(panel,night_event_message,generation);refresh_night();present_energy(-1);energy_notify=RegisterPowerSettingNotification(panel,&windows_toggles::energy_status,DEVICE_NOTIFY_WINDOW_HANDLE);}
- void stop_windows_toggles(){night_watch.close();if(energy_notify){UnregisterPowerSettingNotification(energy_notify);energy_notify=nullptr;}}
+ void refresh_energy(bool final_check=false){
+  const int actual=windows_toggles::energy_preference();
+  if(energy_pending>=0&&(energy_saver_model::confirmed(energy_pending,actual)||final_check)){
+   const bool failed=!energy_saver_model::confirmed(energy_pending,actual);
+   KillTimer(panel,energy_verify_timer);energy_pending=-1;energy_verify_due=0;
+   if(failed)ui_status::show(parent,L"No se pudo confirmar el cambio de ahorro de energía");
+  }
+  present_energy(actual);
+ }
+ void toggle_energy(){
+  if(energy_pending>=0)return;
+  const int desired=energy_saver_model::next(windows_toggles::energy_preference());
+  LONG status=0;
+  if(desired<0||!energy_publish){refresh_energy();ui_status::show(parent,L"Ahorro de energía no disponible");return;}
+  if(!windows_toggles::publish_energy(energy_publish,desired,status)){
+   refresh_energy();wchar_t error[96]{};swprintf_s(error,96,L"No se pudo cambiar el ahorro de energía (NTSTATUS 0x%08lX)",static_cast<unsigned long>(status));ui_status::show(parent,error);return;
+  }
+  energy_pending=desired;energy_verify_due=GetTickCount64()+1500;
+  refresh_energy();
+  if(energy_pending>=0&&!SetTimer(panel,energy_verify_timer,1500,nullptr))refresh_energy(true);
+ }
+ void start_windows_toggles(){night_watch.open(panel,night_event_message,generation,HKEY_CURRENT_USER,windows_toggles::state_key);refresh_night();energy_publish=windows_toggles::energy_writer();energy_watch.open(panel,energy_event_message,generation,HKEY_LOCAL_MACHINE,windows_toggles::energy_key);energy_notify=RegisterPowerSettingNotification(panel,&windows_toggles::energy_status,DEVICE_NOTIFY_WINDOW_HANDLE);refresh_energy();}
+ void stop_windows_toggles(){night_watch.close();energy_watch.close();if(panel)KillTimer(panel,energy_verify_timer);energy_pending=-1;energy_verify_due=0;energy_publish=nullptr;if(energy_notify){UnregisterPowerSettingNotification(energy_notify);energy_notify=nullptr;}}
  void refresh_radios(){auto update=[&](HWND h,bool bluetooth){int state=radios.Read(bluetooth);std::wstring text=bluetooth?L"Bluetooth":L"Wi-Fi";text+=state==1?L" activado":state==0?L" desactivado":radios.Busy()?L" consultando":L" no disponible";set(h,text);gdi_engine::set_gdi_engine_tooltip(h,text.c_str());state_button(h,bluetooth?(state==0?gdi_engine::Glyph::BluetoothOff:gdi_engine::Glyph::Bluetooth):(state==0?gdi_engine::Glyph::WifiOff:gdi_engine::Glyph::Wifi),state);if(radios.Busy())EnableWindow(h,FALSE);};update(wifi,false);update(bt,true);}
  static DisplayResult read_display(){DisplayResult result;DISPLAY_DEVICEW dev{};dev.cb=sizeof(dev);for(DWORD i=0;EnumDisplayDevicesW(nullptr,i,&dev,0);++i){if(dev.StateFlags&DISPLAY_DEVICE_PRIMARY_DEVICE){result.name=dev.DeviceName;break;}dev.cb=sizeof(dev);}if(result.name.empty())return result;
   DEVMODEW current{};current.dmSize=sizeof(current);if(!EnumDisplaySettingsW(result.name.c_str(),ENUM_CURRENT_SETTINGS,&current))return result;result.current=current.dmDisplayFrequency;std::set<unsigned> unique;DEVMODEW mode{};mode.dmSize=sizeof(mode);for(DWORD i=0;EnumDisplaySettingsW(result.name.c_str(),i,&mode);++i){if(mode.dmPelsWidth==current.dmPelsWidth&&mode.dmPelsHeight==current.dmPelsHeight&&mode.dmBitsPerPel==current.dmBitsPerPel&&mode.dmDisplayFrequency>1)unique.insert(mode.dmDisplayFrequency);mode.dmSize=sizeof(mode);}result.rates.assign(unique.begin(),unique.end());result.drr=SystemActions::ReadDynamicRefresh(result.name.c_str());return result;}
@@ -298,6 +322,7 @@ struct Panel{
    else if(id==touch_id){return;} // Indicator only; Fn+F10 owns the hardware state.
    else if(id==taskbar_id)toggle_taskbar();
    else if(id==night_id){if(!windows_toggles::toggle_night())ui_status::show(parent,L"No se pudo cambiar la luz nocturna");refresh_night();}
+   else if(id==energy_id)toggle_energy();
    else if(id==power_id)power_menu();
    else if(id==mute_id){if(FAILED(audio.Mute(!audio.Read().muted)))ui_status::show(parent,L"No se pudo cambiar el audio");refresh_audio(false);}
    else if(id==audio_advanced_id){advanced_audio::show(audio_advanced,font);audio.RefreshFormat();refresh_audio(true);}
@@ -337,14 +362,15 @@ struct Panel{
  case WM_CTLCOLORBTN:case WM_CTLCOLOREDIT:case WM_CTLCOLORLISTBOX:return dark_ui::colors(m,w,l);
  case WM_COMMAND:self->command(LOWORD(w),HIWORD(w));return 0;
  case WM_HSCROLL:self->scroll(reinterpret_cast<HWND>(l),LOWORD(w));return 0;
- case WM_TIMER:if(w==1){self->request();if(!FindWindowW(predator_ipc::hotkeys_window,nullptr)){self->refresh_audio(false);self->touch_pending=false;self->touch_state(0);}}return 0;
+ case WM_TIMER:if(w==1){self->request();if(!FindWindowW(predator_ipc::hotkeys_window,nullptr)){self->refresh_audio(false);self->touch_pending=false;self->touch_state(0);}}else if(w==energy_verify_timer){if(self->shown&&self->energy_pending>=0&&GetTickCount64()>=self->energy_verify_due)self->refresh_energy(true);}return 0;
  case WM_APP+113:if(self->shown)self->refresh_display();return 0;
  case display_done:self->finish_display(w);return 0;
  case brightness_done:self->finish_brightness(w);return 0;
  case brightness_event_message:if(self->shown&&w==self->generation)self->brightness_event(static_cast<unsigned>(l));return 0;
  case initialize_message:if(self->shown&&w==self->generation)self->initialize();return 0;
  case night_event_message:if(self->shown&&w==self->generation){if(!self->night_watch.arm())self->night_watch.close();self->refresh_night();}return 0;
- case WM_POWERBROADCAST:if(w==PBT_POWERSETTINGCHANGE&&l){auto setting=reinterpret_cast<const POWERBROADCAST_SETTING*>(l);if(self->shown&&self->energy_notify&&IsEqualGUID(setting->PowerSetting,windows_toggles::energy_status)&&setting->DataLength==sizeof(DWORD)){DWORD value;std::memcpy(&value,setting->Data,sizeof(value));self->present_energy(value<=2?static_cast<int>(value):-1);}if(self->brightness_notify&&IsEqualGUID(setting->PowerSetting,brightness_event_guid)){DWORD value=101;if(setting->DataLength==sizeof(DWORD))std::memcpy(&value,setting->Data,sizeof(value));else if(setting->DataLength==1)value=setting->Data[0];self->brightness_event(value);}}return TRUE;
+ case energy_event_message:if(self->shown&&w==self->generation){if(!self->energy_watch.arm())self->energy_watch.close();self->refresh_energy();}return 0;
+ case WM_POWERBROADCAST:if(w==PBT_POWERSETTINGCHANGE&&l){auto setting=reinterpret_cast<const POWERBROADCAST_SETTING*>(l);if(self->shown&&self->energy_notify&&IsEqualGUID(setting->PowerSetting,windows_toggles::energy_status)&&setting->DataLength==sizeof(DWORD)){self->refresh_energy();}if(self->brightness_notify&&IsEqualGUID(setting->PowerSetting,brightness_event_guid)){DWORD value=101;if(setting->DataLength==sizeof(DWORD))std::memcpy(&value,setting->Data,sizeof(value));else if(setting->DataLength==1)value=setting->Data[0];self->brightness_event(value);}}return TRUE;
  case audio_message:if(self->shown&&w==self->generation){if(l==1)self->audio.RefreshDevices();else if(l==2)self->audio.RefreshFormat();self->refresh_audio(l==1);}return 0;
  case radio_message:if(self->shown&&w==self->generation){self->refresh_radios();if(FAILED(self->radios.Error()))ui_status::show(self->parent,L"Radio no disponible");}return 0;
  

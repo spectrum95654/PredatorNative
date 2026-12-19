@@ -123,5 +123,8 @@ Detección de S0 mediante capacidades del sistema y solicitud nativa de pantalla
 
 Correcciones sobre v0.6.8 con GDIEngine v0.9.17 como referencia de desarrollo y `main` como origen de FetchContent. La interfaz espacial es experimental y solo escribe en el escenario verificado; consulta `docs/CORRECCIONES_v0.6.9.md` antes de probarla.
 
+### v0.6.14
+Ahorro de energía nativo con WNF, estado confirmado y cambios silenciosos. Véase `docs/ENERGY_SAVER_v0.6.14.md`.
+
 ### v0.6.13
 Requiere GDIEngine v0.9.19. Reloj y luz nocturna integrados; ahorro de energía en solo lectura hasta validar su interfaz de escritura. Véase `docs/WINDOWS_TOGGLES_v0.6.13.md`.
