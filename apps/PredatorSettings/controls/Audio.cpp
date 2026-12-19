@@ -8,6 +8,7 @@
 #include <atomic>
 #include <cmath>
 #include <new>
+#include <mmreg.h>
 using Microsoft::WRL::ComPtr;
 namespace Audio {
 namespace {
@@ -23,6 +24,7 @@ struct __declspec(uuid("f8679f50-850a-41cf-9c72-430f290290c8")) PolicyConfig : I
     virtual HRESULT STDMETHODCALLTYPE Slot11()=0;
 };
 constexpr PROPERTYKEY friendlyName={{0xa45c254e,0xdf1c,0x4efd,{0x80,0x20,0x67,0xd1,0x46,0xa8,0x50,0xe0}},14};
+constexpr PROPERTYKEY deviceFormat={{0xf19f064d,0x082c,0x4e27,{0xbc,0x73,0x68,0x82,0xa1,0xbb,0x8e,0x4c}},0}; // PKEY_AudioEngine_DeviceFormat
 constexpr GUID policyClass={0x870af99c,0x171d,0x4f9e,{0xaf,0x0d,0xe6,0x3d,0xf4,0x0c,0x2b,0xc9}};
 class Callback final : public IAudioEndpointVolumeCallback,public IMMNotificationClient {
     std::atomic<ULONG> refs{1}; HWND target;UINT message;WPARAM serial;
@@ -36,7 +38,7 @@ public:
     HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR) override{return Send(1);}
     HRESULT STDMETHODCALLTYPE OnDeviceRemoved(LPCWSTR) override{return Send(1);}
     HRESULT STDMETHODCALLTYPE OnDefaultDeviceChanged(EDataFlow,ERole,LPCWSTR) override{return Send(1);}
-    HRESULT STDMETHODCALLTYPE OnPropertyValueChanged(LPCWSTR,const PROPERTYKEY) override{return Send(1);}
+    HRESULT STDMETHODCALLTYPE OnPropertyValueChanged(LPCWSTR,const PROPERTYKEY key) override{return Send(key.pid==deviceFormat.pid&&IsEqualGUID(key.fmtid,deviceFormat.fmtid)?2:1);}
 };
 std::wstring Id(IMMDevice* dev){LPWSTR value=nullptr;std::wstring out;if(SUCCEEDED(dev->GetId(&value))&&value){try{out=value;}catch(...){CoTaskMemFree(value);throw;}}CoTaskMemFree(value);return out;}
 std::wstring Name(IMMDevice* dev){ComPtr<IPropertyStore> store;PROPVARIANT value;PropVariantInit(&value);std::wstring out;if(SUCCEEDED(dev->OpenPropertyStore(STGM_READ,store.GetAddressOf()))&&SUCCEEDED(store->GetValue(friendlyName,&value))&&value.vt==VT_LPWSTR&&value.pwszVal){try{out=value.pwszVal;}catch(...){PropVariantClear(&value);throw;}}PropVariantClear(&value);return out;}
@@ -44,6 +46,7 @@ std::wstring Name(IMMDevice* dev){ComPtr<IPropertyStore> store;PROPVARIANT value
 struct Session::Impl {
     ComPtr<IMMDeviceEnumerator> enumerator;ComPtr<IAudioEndpointVolume> output,input;Callback* callback=nullptr;
     bool deviceNotify=false,outputNotify=false,inputNotify=false,com=false;
+    audio_display::Format format{};
     std::vector<Device> devices,inputs;int selected=-1,selectedInput=-1;
     void Unbind(){if(output&&outputNotify)output->UnregisterControlChangeNotify(callback);if(input&&inputNotify)input->UnregisterControlChangeNotify(callback);outputNotify=inputNotify=false;output.Reset();input.Reset();}
     ~Impl(){Unbind();if(enumerator&&deviceNotify)enumerator->UnregisterEndpointNotificationCallback(callback);enumerator.Reset();if(callback)callback->Release();if(com)CoUninitialize();}
@@ -53,14 +56,22 @@ struct Session::Impl {
 Session::Session()=default;Session::~Session()=default;
 bool Session::Open(HWND h,UINT message,WPARAM serial){Close();try{auto next=std::make_unique<Impl>();if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)))return false;next->com=true;if(FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator),nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(next->enumerator.GetAddressOf()))))return false;next->callback=new(std::nothrow) Callback(h,message,serial);if(!next->callback)return false;next->deviceNotify=SUCCEEDED(next->enumerator->RegisterEndpointNotificationCallback(next->callback));p=std::move(next);return RefreshDevices();}catch(...){Close();return false;}}
 void Session::Close(){p.reset();}
-bool Session::RefreshDevices(){if(!p)return false;try{p->Unbind();
+bool Session::RefreshDevices(){if(!p)return false;try{p->format={};p->Unbind();
  auto enumerate=[&](EDataFlow flow,auto& endpoint,bool& notify,auto& devices,int& selected){
   devices.clear();selected=-1;std::wstring current;p->Bind(flow,endpoint,notify,&current);
   ComPtr<IMMDeviceCollection> list;if(FAILED(p->enumerator->EnumAudioEndpoints(flow,DEVICE_STATE_ACTIVE,list.GetAddressOf())))return false;UINT count=0;if(FAILED(list->GetCount(&count)))return false;
   for(UINT i=0;i<count;++i){ComPtr<IMMDevice> dev;if(FAILED(list->Item(i,dev.GetAddressOf())))continue;auto id=Id(dev.Get());if(id.empty())continue;auto name=Name(dev.Get());if(name.empty())name=L"Dispositivo de audio";if(id==current)selected=static_cast<int>(devices.size());devices.push_back({std::move(id),std::move(name)});}return true;};
  bool render=enumerate(eRender,p->output,p->outputNotify,p->devices,p->selected);
- bool capture=enumerate(eCapture,p->input,p->inputNotify,p->inputs,p->selectedInput);return render||capture;
+ bool capture=enumerate(eCapture,p->input,p->inputNotify,p->inputs,p->selectedInput);RefreshFormat();return render||capture;
  }catch(...){return false;}}
+void Session::RefreshFormat(){
+ if(!p)return;p->format={};ComPtr<IMMDevice> dev;ComPtr<IPropertyStore> store;
+ if(FAILED(p->enumerator->GetDefaultAudioEndpoint(eRender,eMultimedia,dev.GetAddressOf()))||FAILED(dev->OpenPropertyStore(STGM_READ,store.GetAddressOf())))return;
+ PROPVARIANT value;PropVariantInit(&value);
+ if(SUCCEEDED(store->GetValue(deviceFormat,&value))&&value.vt==VT_BLOB)p->format=audio_display::parse(value.blob.pBlobData,value.blob.cbSize);
+ PropVariantClear(&value);
+}
+audio_display::Format Session::Format()const{return p?p->format:audio_display::Format{};}
 Values Session::Read()const {Values v;if(!p)return v;float f=0;BOOL muted=FALSE;if(p->output&&SUCCEEDED(p->output->GetMasterVolumeLevelScalar(&f))&&SUCCEEDED(p->output->GetMute(&muted))){v.volume=static_cast<int>(std::lround(f*100));v.muted=muted!=FALSE;}if(p->input&&SUCCEEDED(p->input->GetMute(&muted)))v.mic=muted?0:1;return v;}
 const std::vector<Device>& Session::Devices()const{static const std::vector<Device> empty;return p?p->devices:empty;}
 int Session::Selected()const{return p?p->selected:-1;}

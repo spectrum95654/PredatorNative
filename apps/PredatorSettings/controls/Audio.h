@@ -1,5 +1,6 @@
 #pragma once
 #include "Platform.h"
+#include "../audio_display_model.hpp"
 #include <memory>
 #include <string>
 #include <vector>
@@ -11,7 +12,7 @@ class Session {
 public:
     Session();~Session();Session(const Session&)=delete;Session& operator=(const Session&)=delete;
     bool Open(HWND receiver,UINT message,WPARAM serial);
-    void Close();bool RefreshDevices();Values Read() const;
+    void Close();bool RefreshDevices();void RefreshFormat();audio_display::Format Format() const;Values Read() const;
     const std::vector<Device>& Devices() const;int Selected() const;const std::vector<Device>& Inputs() const;int SelectedInput() const;HRESULT SelectInput(int index);
     HRESULT Volume(int value);HRESULT Mute(bool value);HRESULT Mic(bool enabled);HRESULT Select(int index);
 };

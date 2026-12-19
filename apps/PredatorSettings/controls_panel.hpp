@@ -91,7 +91,7 @@ inline std::wstring temp(std::optional<uint16_t> n){return n?std::to_wstring(*n)
 struct Panel{
  HWND panel{},parent{};HFONT font{},values{};int dpi=96;bool shown=false,expanded=false,updating=false,touch_pending=false,display_busy=false,reopening_frequency=false;WPARAM generation=0;unsigned perf_serial=0;std::atomic<bool> sample_active{false},performance_active{false};std::thread worker;
  Audio::Session audio;Radios::Session radios;Performance::Meter meter;std::shared_ptr<gpu_telemetry::Meter> gpu_meter;
- HWND battery{},battery_flow{},battery_detail{},battery_rate{},battery_time{},bar{},wifi{},bt{},touchpad{},mic{},taskbar{},bright{},bright_value{},power{},projection{},frequency{},frequency_loading{},volume{},volume_value{},mute{},output{},input{},performance{},devices{},audio_advanced{};
+ HWND battery{},battery_flow{},battery_detail{},battery_rate{},battery_time{},bar{},wifi{},bt{},touchpad{},mic{},taskbar{},bright{},bright_value{},power{},projection{},frequency{},frequency_loading{},volume{},volume_value{},audio_format{},mute{},output{},input{},performance{},devices{},audio_advanced{};
  std::array<HWND,4> metric_values{},metric_bars{};std::array<HWND,3> temperatures{};
  std::vector<unsigned> rates;std::wstring display_name;std::optional<bool> touch_enabled;SystemActions::DynamicRefresh dynamic_refresh{};
  struct DisplayResult{std::vector<unsigned> rates;std::wstring name;SystemActions::DynamicRefresh drr{};unsigned current=0;bool failed=false;};
@@ -144,6 +144,7 @@ struct Panel{
   bright=add(TRACKBAR_CLASSW,L"",TBS_NOTICKS|WS_TABSTOP,57,slider_y,220,26,brightness_id);
   label(L"Audio",349,card_top+8,155);volume_value=label(L"—",506,card_top+8,49,20,SS_RIGHT);
   audio_advanced=button(L"Audio avanzado",audio_advanced_id,558,card_top+10,32,gdi_engine::Glyph::Count,gdi_engine::predator_action_icon<dark_ui::PG::ActionGear>,32,true);
+  audio_format=label(L"—",326,card_top+28,228,18,SS_CENTER);
   mute=button(L"Silenciar audio",mute_id,326,slider_y-3,32,gdi_engine::Glyph::Volume,nullptr,32,true);
   volume=add(TRACKBAR_CLASSW,L"",TBS_NOTICKS|WS_TABSTOP,370,slider_y,220,26,volume_id);
   projection=combo(project_id,53,combo_y,240);for(auto x:{L"Solo pantalla del PC",L"Duplicar",L"Extender",L"Solo segunda pantalla"})append(projection,x);
@@ -164,6 +165,7 @@ struct Panel{
   SendMessageW(parent,settings_panel::layout_changed_message,0,0);InvalidateRect(panel,nullptr,FALSE);
  }
  void refresh_audio(bool refresh_devices){updating=true;if(refresh_devices){auto update=[&](HWND h,const auto& list,int index){SendMessageW(h,CB_RESETCONTENT,0,0);for(auto& d:list)append(h,d.name.c_str());select(h,index);EnableWindow(h,!list.empty());};update(output,audio.Devices(),audio.Selected());update(input,audio.Inputs(),audio.SelectedInput());}
+  set(audio_format,audio_display::label(audio.Format()));
   auto v=audio.Read();if(GetCapture()!=volume)slider(volume,v.volume);set(volume_value,percent(v.volume));set(mute,v.muted?L"Activar sonido":L"Silenciar audio");state_button(mute,v.muted?gdi_engine::Glyph::VolumeMute:gdi_engine::Glyph::Volume,v.volume<0?-1:v.muted?1:0);
   set(mic,v.mic<0?L"Micrófono no disponible":v.mic?L"Micrófono activo":L"Micrófono silenciado");state_button(mic,gdi_engine::Glyph::Count,v.mic,v.mic==0?gdi_engine::predator_action_icon<dark_ui::PG::OsdMicMuted>:gdi_engine::predator_action_icon<dark_ui::PG::OsdMicActive>);updating=false;
  }
@@ -282,7 +284,7 @@ struct Panel{
    else if(id==taskbar_id)toggle_taskbar();
    else if(id==power_id)power_menu();
    else if(id==mute_id){if(FAILED(audio.Mute(!audio.Read().muted)))ui_status::show(parent,L"No se pudo cambiar el audio");refresh_audio(false);}
-   else if(id==audio_advanced_id){advanced_audio::show(audio_advanced,font);refresh_audio(true);}
+   else if(id==audio_advanced_id){advanced_audio::show(audio_advanced,font);audio.RefreshFormat();refresh_audio(true);}
    else if(id==devices_id){devices_panel::show(devices,audio,font);refresh_audio(true);}
    else if(id==performance_id){expanded=!expanded;++perf_serial;performance_active=expanded;if(expanded){gpu_meter=std::make_shared<gpu_telemetry::Meter>();for(unsigned i=0;i<4;++i)metric(i,{});for(auto t:temperatures)set(t,L"—");}else gpu_meter.reset();meter.Reset();layout();KillTimer(panel,1);SetTimer(panel,1,expanded?2000:15000,nullptr);if(expanded)request();}
   }
@@ -314,7 +316,7 @@ struct Panel{
   }});return 0;}
  case WM_CTLCOLORSTATIC:{auto child=reinterpret_cast<HWND>(l);auto dc=reinterpret_cast<HDC>(w);auto theme=gdi_engine::theme_for_window(h);auto palette=gdi_engine::thermal_label_palette(dark_ui::dark_mode);COLORREF temp_color[]={palette.cpu,palette.gpu,palette.system};COLORREF ink=CLR_INVALID;
   for(unsigned i=0;i<3;++i)if(child==self->temperatures[i])ink=temp_color[i];
-  if(child==self->battery_flow||child==self->battery_detail||child==self->battery_rate||child==self->battery_time)ink=theme.muted;
+  if(child==self->battery_flow||child==self->battery_detail||child==self->battery_rate||child==self->battery_time||child==self->audio_format)ink=theme.muted;
   return gdi_engine::native_control_colors(m,dc,child,theme.surface,ink);}
  case WM_CTLCOLORBTN:case WM_CTLCOLOREDIT:case WM_CTLCOLORLISTBOX:return dark_ui::colors(m,w,l);
  case WM_COMMAND:self->command(LOWORD(w),HIWORD(w));return 0;
@@ -326,7 +328,7 @@ struct Panel{
  case brightness_event_message:if(self->shown&&w==self->generation)self->brightness_event(static_cast<unsigned>(l));return 0;
  case initialize_message:if(self->shown&&w==self->generation)self->initialize();return 0;
  case WM_POWERBROADCAST:if(w==PBT_POWERSETTINGCHANGE&&l){auto setting=reinterpret_cast<const POWERBROADCAST_SETTING*>(l);if(self->brightness_notify&&IsEqualGUID(setting->PowerSetting,brightness_event_guid)){DWORD value=101;if(setting->DataLength==sizeof(DWORD))std::memcpy(&value,setting->Data,sizeof(value));else if(setting->DataLength==1)value=setting->Data[0];self->brightness_event(value);}}return TRUE;
- case audio_message:if(self->shown&&w==self->generation){if(l)self->audio.RefreshDevices();self->refresh_audio(l!=0);}return 0;
+ case audio_message:if(self->shown&&w==self->generation){if(l==1)self->audio.RefreshDevices();else if(l==2)self->audio.RefreshFormat();self->refresh_audio(l==1);}return 0;
  case radio_message:if(self->shown&&w==self->generation){self->refresh_radios();if(FAILED(self->radios.Error()))ui_status::show(self->parent,L"Radio no disponible");}return 0;
  
  case sample_message:if(w==self->generation&&self->shown)self->apply_sample();else {if(self->worker.joinable())self->worker.join();if(self->shown)self->request(true);}return 0;

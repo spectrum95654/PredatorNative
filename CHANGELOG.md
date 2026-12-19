@@ -1,3 +1,11 @@
+# v0.6.11 — Formato PCM y continuidad del mezclador
+
+- Controles: indicador de canales, bits válidos, tasa PCM nominal y frecuencia de muestreo sobre el volumen. Lectura de PKEY_AudioEngine_DeviceFormat, actualización por eventos del endpoint y al regresar de Audio avanzado. Sin alterar el tamaño del panel principal.
+- Audio avanzado: elimina avisos de éxito, aplicación y experimental; reduce 22 px la altura reservada al estado. Los fallos de una solicitud se muestran mediante diálogo GDIEngine. La protección de ABI, licencia y verificación sigue intacta.
+- Mezclador: reabre el administrador tras el cambio espacial o desconexión de formato, preserva filas e iconos durante la recuperación acotada y reconcilia identificadores de sesión con valores reales. Las filas transitorias no admiten escrituras; una única reconciliación diferida de 3 s complementa las notificaciones, sin polling continuo.
+- Suspensión S0ix intacta (validada por el usuario en v0.6.10); GDIEngine intacto. 16/16 pruebas portables con v0.9.17 local. Compilación MSVC y validación de UI/COM en Windows pendientes.
+- Véase `docs/CORRECCIONES_v0.6.11.md`.
+
 # v0.6.10 — Espera moderna y transiciones de sonido espacial
 
 - Suspender: consulta capacidades de energía mediante GetPwrCapabilities. Para AoAc (S0) solicita apagado de pantalla con WM_SYSCOMMAND / SC_MONITORPOWER; Windows decide la entrada efectiva en Modern Standby. No se sustituye por hibernación ni se cambia BIOS/registro. S3 conserva SetSuspendState y el privilegio temporal.

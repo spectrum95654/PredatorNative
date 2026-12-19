@@ -107,6 +107,10 @@ La v0.6.8 usa GDINativeHost, el editor térmico con vista alternativa, el pintor
 
 En v0.6.8 se corrige la colisión de identificadores de Sistema y se unifican las vistas térmicas. Véase `docs/CORRECCIONES_v0.6.8.md`.
 
+### v0.6.11 — Audio compacto y formato PCM
+
+El panel Controles muestra el formato PCM configurado de la salida multimedia (canales, bits válidos, tasa PCM nominal y frecuencia). No representa el bitrate del archivo ni la tasa de un códec Bluetooth. Audio avanzado elimina mensajes rutinarios; mantiene la verificación y recupera las sesiones del mezclador mediante eventos y una reconciliación diferida acotada. Véase `docs/CORRECCIONES_v0.6.11.md`.
+
 ### v0.6.10 — Modern Standby y sonido espacial
 
 Detección de S0 mediante capacidades del sistema y solicitud nativa de pantalla apagada en equipos AoAc. En audio avanzado se permiten nuevas transiciones experimentales desde OFF o entre proveedores licenciados en el endpoint probado. Véase `docs/CORRECCIONES_v0.6.10.md` para las pruebas y límites.
