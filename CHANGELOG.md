@@ -1,3 +1,19 @@
+# v0.6.13 — Reloj y accesos rápidos (validación pendiente)
+
+- Reloj HH:mm en el encabezado, solo durante la GUI visible.
+- Luz nocturna: lectura y cambio CloudStore privado con comprobación estricta del esquema; pendiente validación visual en Windows.
+- Ahorro de energía: indicador oficial por eventos, escritura todavía no implementada.
+- GDIEngine 0.9.19, sin cambios en suspensión ni audio.
+
+# v0.6.12 — Integración GDIEngine 0.9.18
+
+- Celdas CPU bloqueadas y leyendas con la paleta semántica del motor.
+- Mezclador: filas compuestas, geometría, iconos HICON RAII, actualización idempotente y reconciliación visual por identidad de GDIEngine. El control COM y la política de recuperación permanecen en la aplicación.
+- Controles: interfaces tipadas, paneles y setters del motor. Indicador PCM conserva ubicación, formato y fondo.
+- Créditos: popup genérico del motor con los textos y emblema de PredatorNative.
+- Se conserva `main` de GDIEngine; requiere las APIs introducidas en 0.9.18. No se modifica suspensión S0ix ni escritura espacial.
+- Véase `docs/MIGRACION_v0.6.12.md`.
+
 # v0.6.11 — Formato PCM y continuidad del mezclador
 
 - Controles: indicador de canales, bits válidos, tasa PCM nominal y frecuencia de muestreo sobre el volumen. Lectura de PKEY_AudioEngine_DeviceFormat, actualización por eventos del endpoint y al regresar de Audio avanzado. Sin alterar el tamaño del panel principal.

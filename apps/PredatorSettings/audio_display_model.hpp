@@ -36,11 +36,17 @@ inline std::wstring label(const Format& f){if(!f)return L"—";return std::to_ws
 // Preserve existing order, retain unmatched rows only inside recovery, and
 // use the fresh session's real volume/mute and instance ID whenever matched.
 template<class Value>
-std::vector<Value> reconcile(const std::vector<Value>& previous,std::vector<Value> live,bool retain){
- std::vector<Value> out;out.reserve(previous.size()+live.size());
+std::vector<std::size_t> match_sessions(const std::vector<Value>& previous,const std::vector<Value>& live){
  std::vector<bool> used(live.size());std::vector<std::size_t> matches(previous.size(),live.size());
  for(std::size_t i=0;i<previous.size();++i)for(std::size_t j=0;j<live.size();++j)if(!used[j]&&previous[i].id==live[j].id){matches[i]=j;used[j]=true;break;}
  for(std::size_t i=0;i<previous.size();++i)if(matches[i]==live.size()&&!previous[i].stable.empty())for(std::size_t j=0;j<live.size();++j)if(!used[j]&&previous[i].stable==live[j].stable){matches[i]=j;used[j]=true;break;}
+ return matches;
+}
+template<class Value>
+std::vector<Value> reconcile(const std::vector<Value>& previous,std::vector<Value> live,bool retain){
+ std::vector<Value> out;out.reserve(previous.size()+live.size());
+ const auto matches=match_sessions(previous,live);std::vector<bool> used(live.size());
+ for(auto j:matches)if(j<live.size())used[j]=true;
  for(std::size_t i=0;i<previous.size();++i){if(matches[i]<live.size())out.push_back(std::move(live[matches[i]]));else if(retain){auto old=previous[i];old.stale=true;out.push_back(std::move(old));}}
  for(std::size_t j=0;j<live.size();++j)if(!used[j])out.push_back(std::move(live[j]));return out;
 }

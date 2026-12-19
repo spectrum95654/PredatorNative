@@ -107,6 +107,10 @@ La v0.6.8 usa GDINativeHost, el editor térmico con vista alternativa, el pintor
 
 En v0.6.8 se corrige la colisión de identificadores de Sistema y se unifican las vistas térmicas. Véase `docs/CORRECCIONES_v0.6.8.md`.
 
+### v0.6.12 — Integración del motor
+
+Requiere GDIEngine v0.9.18 o compatible en `main`. Las celdas bloqueadas, filas del mezclador, iconos nativos, reconciliación visual y créditos reutilizan las APIs del motor. Sin nuevos procesos, dependencias externas o polling. Véase `docs/MIGRACION_v0.6.12.md`.
+
 ### v0.6.11 — Audio compacto y formato PCM
 
 El panel Controles muestra el formato PCM configurado de la salida multimedia (canales, bits válidos, tasa PCM nominal y frecuencia). No representa el bitrate del archivo ni la tasa de un códec Bluetooth. Audio avanzado elimina mensajes rutinarios; mantiene la verificación y recupera las sesiones del mezclador mediante eventos y una reconciliación diferida acotada. Véase `docs/CORRECCIONES_v0.6.11.md`.
@@ -118,3 +122,6 @@ Detección de S0 mediante capacidades del sistema y solicitud nativa de pantalla
 ### v0.6.9 — Suspensión, Energía CPU y sonido espacial
 
 Correcciones sobre v0.6.8 con GDIEngine v0.9.17 como referencia de desarrollo y `main` como origen de FetchContent. La interfaz espacial es experimental y solo escribe en el escenario verificado; consulta `docs/CORRECCIONES_v0.6.9.md` antes de probarla.
+
+### v0.6.13
+Requiere GDIEngine v0.9.19. Reloj y luz nocturna integrados; ahorro de energía en solo lectura hasta validar su interfaz de escritura. Véase `docs/WINDOWS_TOGGLES_v0.6.13.md`.
