@@ -1,3 +1,4 @@
+#include <GDINativeHost.hpp>
 #include "../common/ipc_names.hpp"
 #include <windows.h>
 #include <GDIRoundedCheckbox.hpp>
@@ -5,6 +6,7 @@
 #include <GDIGrid.hpp>
 #include <GDIWidgets.hpp>
 #include <GDIAction.hpp>
+#include <GDIDialog.hpp>
 #include <GDIToast.hpp>
 #include <GDIList.hpp>
 #include <GDIPredator.hpp>
@@ -64,7 +66,7 @@ void uninstall(){stage(5,L"Verificando instalación y cerrando aplicaciones…")
  auto r=RegDeleteKeyW(HKEY_LOCAL_MACHINE,regpath);win(r==ERROR_SUCCESS||r==ERROR_FILE_NOT_FOUND,"Eliminar registro");}
 std::wstring display_path;HWND opts[2]{};HFONT font{};bool owns_font=false;bool removing=false;bool defaults[2]{true,true};int result=2;std::thread operation;std::string operation_error;bool operation_ok=false;
 std::wstring error_text(const char* s){for(UINT page:{CP_UTF8,CP_ACP}){const DWORD flags=page==CP_UTF8?MB_ERR_INVALID_CHARS:0;const int n=MultiByteToWideChar(page,flags,s,-1,nullptr,0);if(n>0){std::wstring w(static_cast<size_t>(n),L'\0');if(MultiByteToWideChar(page,flags,s,-1,w.data(),n)){w.resize(static_cast<size_t>(n-1));return w;}}}return L"Error sin descripción";}
-void error(HWND h,const char* s){auto w=error_text(s);MessageBoxW(h,(L"No se completó la operación.\n"+w+L"\nPuede volver a ejecutar el instalador. Las preferencias se conservan.").c_str(),product,MB_ICONERROR);}
+void error(HWND h,const char* s){auto message=L"No se completó la operación.\n"+error_text(s)+L"\nPuede volver a ejecutar el instalador. Las preferencias se conservan.";gdi_engine::DialogConfig dialog;dialog.title=product;dialog.message=message.c_str();dialog.kind=gdi_engine::DialogKind::Error;dialog.accept=L"Aceptar";auto result=h&&IsWindow(h)?gdi_engine::show_dialog(h,dialog):gdi_engine::DialogResult::Failed;if(result==gdi_engine::DialogResult::Failed)result=gdi_engine::show_standalone_dialog(dialog);if(result==gdi_engine::DialogResult::Failed){OutputDebugStringW(message.c_str());OutputDebugStringW(L"\n");}}
 HWND ctl(HWND h,const wchar_t*c,const wchar_t*t,DWORD style,int x,int y,int w,int z,int id){auto v=CreateWindowW(c,t,WS_CHILD|WS_VISIBLE|style,rounded_checkbox::scale(h,x),rounded_checkbox::scale(h,y),rounded_checkbox::scale(h,w),rounded_checkbox::scale(h,z),h,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);win(v!=nullptr,"Crear control");SendMessageW(v,WM_SETFONT,reinterpret_cast<WPARAM>(font),TRUE);if(lstrcmpiW(c,L"BUTTON")==0&&(style&BS_TYPEMASK)==BS_AUTOCHECKBOX)rounded_checkbox::attach(v);return v;}
 gdi_engine::WindowHeader header;gdi_engine::FloatingNotice credits;
 HWND log_view{},progress{},install_button{},remove_button{},close_button{};HICON header_icon{};
@@ -97,7 +99,7 @@ LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){LRESULT fr{};if(gdi_engin
  enabled(h,true);log(gdi_engine::LogSeverity::Info,L"Listo. Selecciona la operación que deseas realizar.");return 0;}
  case WM_SIZE:if(header.hwnd()){RECT r{};GetClientRect(h,&r);header.place(r.right,GetDpiForSystem());}break;
  case WM_ERASEBKGND:{RECT r{};GetClientRect(h,&r);gdi_engine::fill(reinterpret_cast<HDC>(w),r,gdi_engine::theme_for_window(h).background);return 1;}
- case WM_CTLCOLORSTATIC:case WM_CTLCOLORBTN:{auto dc=reinterpret_cast<HDC>(w);auto t=gdi_engine::theme_for_window(h);SetTextColor(dc,t.text);SetBkColor(dc,t.background);static HBRUSH light=CreateSolidBrush(gdi_engine::window_theme(false).background),darkBrush=CreateSolidBrush(gdi_engine::window_theme(true).background);return reinterpret_cast<LRESULT>(dark?darkBrush:light);}
+ case WM_CTLCOLORSTATIC:case WM_CTLCOLORBTN:return gdi_engine::native_control_colors(m,reinterpret_cast<HDC>(w),reinterpret_cast<HWND>(l));
  case stage_message:SendMessageW(progress,PBM_SETPOS,w,0);log(gdi_engine::LogSeverity::Info,reinterpret_cast<const wchar_t*>(l));return 0;
  case WM_CLOSE:if(!operation.joinable())DestroyWindow(h);return 0;
  case WM_COMMAND:{if(HIWORD(w)!=BN_CLICKED)break;const int id=LOWORD(w);

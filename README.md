@@ -98,3 +98,9 @@ La ruta es un ejemplo; debe apuntar al directorio que contiene el `CMakeLists.tx
 
 ### v0.6.0 — Candidata de integración
 La compilación actual obtiene GDIEngine de la rama `main` de https://github.com/spectrum95654/GDIEngine mediante FetchContent y lo enlaza estáticamente. La versión validada es v0.8.45; `main` puede cambiar. Para compilar con la copia local exacta validada o sin red, añadir `-DFETCHCONTENT_SOURCE_DIR_GDIENGINE=C:/ruta/GDIEngine` (carpeta extraída, no ZIP). No se incluyen las fuentes del motor dentro de PredatorNative. Configurar con `cmake -S . -B build -G "Visual Studio 17 2022" -A x64` y compilar con `cmake --build build --config Release --parallel`. Véase [informe de integración](docs/INTEGRATION_0.6.0.md) para cambios, limitaciones y pruebas pendientes.
+
+### GDIEngine — v0.6.7
+
+Requiere GDIEngine v0.9.16 o una revisión compatible en `main` (publicar primero el motor). Los puntos 1 y 2 usan los botones nativos de GDIEngine, iconos secundarios y diálogos del módulo `dialog`. Se conserva el enlace estático modular; no se incluyen fuentes del motor ni nuevos backends. Para compilar con la copia exacta, usar `-DFETCHCONTENT_SOURCE_DIR_GDIENGINE=C:/ruta/GDIEngine_v0.9.16` apuntando al directorio extraído.
+
+La v0.6.7 usa GDINativeHost, el editor térmico con vista alternativa, el pintor de inventario y las métricas y paletas compartidas. Véase docs/AUDITORIA_GDIENGINE_v0.6.7.md.

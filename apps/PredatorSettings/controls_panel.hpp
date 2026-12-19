@@ -30,7 +30,6 @@
 #include <powrprof.h>
 #include <reason.h>
 #include <GDILoading.hpp>
-#include <detail/GDITechnicalGeometry.hpp>
 namespace controls_panel {
 inline constexpr UINT audio_message=WM_APP+110,radio_message=WM_APP+111,sample_message=WM_APP+112,display_done=WM_APP+114,brightness_done=WM_APP+115,initialize_message=WM_APP+116,brightness_event_message=WM_APP+118;
 inline constexpr GUID brightness_event_guid={0x8ffee2c6,0x2d01,0x46be,{0xad,0xb9,0x39,0x8a,0xdd,0xc5,0xb4,0xff}};
@@ -104,7 +103,7 @@ struct Panel{
  static constexpr int gap=predator::settings::layout::vertical_gap;
  static constexpr int card_top=100+gap, slider_y=card_top+10+32+gap+3, combo_y=slider_y+29+gap, combo2_y=combo_y+30+gap, card_bottom=combo2_y+30+gap, perf_top=card_bottom+gap, perf_y=perf_top, metrics_y=perf_y+30+gap, metrics2_y=metrics_y+42+gap, temps_y=metrics2_y+52+gap;
  int height()const{return expanded?temps_y+24+2*gap:perf_y+30+2*gap;}
- HWND add(const wchar_t* cls,const wchar_t* t,DWORD style,int x,int y,int width,int ht,int id=0){auto h=dark_ui::create_control(0,cls,t,WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS|style,px(x),px(y),px(width),px(ht),panel,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);if(!h)throw std::runtime_error("Controls window");SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(font),TRUE);dark_ui::attach(h,cls,style);return h;}
+ HWND add(const wchar_t* cls,const wchar_t* t,DWORD style,int x,int y,int width,int ht,int id=0){auto h=dark_ui::create_control(0,cls,t,WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS|style,px(x),px(y),px(width),px(ht),panel,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);if(!h)throw std::runtime_error("Controls window");SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(font),TRUE);gdi_engine::attach_native_control(h,cls,style);return h;}
  HWND label(const wchar_t* t,int x,int y,int w,int h=20,DWORD style=0){return add(L"STATIC",t,style,x,y,w,h);}
  HWND combo(int id,int x,int y,int w){return add(L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP,x,y,w,30,id);}
  HWND button(const wchar_t* t,int id,int x,int y,int w,gdi_engine::Glyph glyph=gdi_engine::Glyph::Count,gdi_engine::ActionIconPainter painter=nullptr,int h=30,bool icon_only=false){
@@ -137,14 +136,14 @@ struct Panel{
   battery_time=label(L"—",440,72,150,20,SS_RIGHT);
   wifi=button(L"Wi-Fi",wifi_id,306,10,42,gdi_engine::Glyph::Wifi,nullptr,42,true);
   bt=button(L"Bluetooth",bt_id,354,10,42,gdi_engine::Glyph::Bluetooth,nullptr,42,true);
-  touchpad=button(L"Touchpad",touch_id,402,10,42,gdi_engine::Glyph::Count,dark_ui::icon_painter<dark_ui::PG::OsdTouchpadEnabled>,42,true);
-  mic=button(L"Micrófono",mic_id,450,10,42,gdi_engine::Glyph::Count,dark_ui::icon_painter<dark_ui::PG::OsdMicActive>,42,true);
+  touchpad=button(L"Touchpad",touch_id,402,10,42,gdi_engine::Glyph::Count,gdi_engine::predator_action_icon<dark_ui::PG::OsdTouchpadEnabled>,42,true);
+  mic=button(L"Micrófono",mic_id,450,10,42,gdi_engine::Glyph::Count,gdi_engine::predator_action_icon<dark_ui::PG::OsdMicActive>,42,true);
   taskbar=button(L"Ocultar automáticamente la barra de tareas",taskbar_id,498,10,42,gdi_engine::Glyph::Taskbar,nullptr,42,true);EnableWindow(taskbar,FALSE);
   power=button(L"Alimentación",power_id,546,10,42,gdi_engine::Glyph::Power,nullptr,42,true);
   label(L"Pantalla",53,card_top+8,155);bright_value=label(L"—",244,card_top+8,49,20,SS_RIGHT);
   bright=add(TRACKBAR_CLASSW,L"",TBS_NOTICKS|WS_TABSTOP,57,slider_y,220,26,brightness_id);
   label(L"Audio",349,card_top+8,155);volume_value=label(L"—",506,card_top+8,49,20,SS_RIGHT);
-  audio_advanced=button(L"Audio avanzado",audio_advanced_id,558,card_top+10,32,gdi_engine::Glyph::Count,dark_ui::icon_painter<dark_ui::PG::ActionGear>,32,true);
+  audio_advanced=button(L"Audio avanzado",audio_advanced_id,558,card_top+10,32,gdi_engine::Glyph::Count,gdi_engine::predator_action_icon<dark_ui::PG::ActionGear>,32,true);
   mute=button(L"Silenciar audio",mute_id,326,slider_y-3,32,gdi_engine::Glyph::Volume,nullptr,32,true);
   volume=add(TRACKBAR_CLASSW,L"",TBS_NOTICKS|WS_TABSTOP,370,slider_y,220,26,volume_id);
   projection=combo(project_id,53,combo_y,240);for(auto x:{L"Solo pantalla del PC",L"Duplicar",L"Extender",L"Solo segunda pantalla"})append(projection,x);
@@ -166,7 +165,7 @@ struct Panel{
  }
  void refresh_audio(bool refresh_devices){updating=true;if(refresh_devices){auto update=[&](HWND h,const auto& list,int index){SendMessageW(h,CB_RESETCONTENT,0,0);for(auto& d:list)append(h,d.name.c_str());select(h,index);EnableWindow(h,!list.empty());};update(output,audio.Devices(),audio.Selected());update(input,audio.Inputs(),audio.SelectedInput());}
   auto v=audio.Read();if(GetCapture()!=volume)slider(volume,v.volume);set(volume_value,percent(v.volume));set(mute,v.muted?L"Activar sonido":L"Silenciar audio");state_button(mute,v.muted?gdi_engine::Glyph::VolumeMute:gdi_engine::Glyph::Volume,v.volume<0?-1:v.muted?1:0);
-  set(mic,v.mic<0?L"Micrófono no disponible":v.mic?L"Micrófono activo":L"Micrófono silenciado");state_button(mic,gdi_engine::Glyph::Count,v.mic,v.mic==0?dark_ui::icon_painter<dark_ui::PG::OsdMicMuted>:dark_ui::icon_painter<dark_ui::PG::OsdMicActive>);updating=false;
+  set(mic,v.mic<0?L"Micrófono no disponible":v.mic?L"Micrófono activo":L"Micrófono silenciado");state_button(mic,gdi_engine::Glyph::Count,v.mic,v.mic==0?gdi_engine::predator_action_icon<dark_ui::PG::OsdMicMuted>:gdi_engine::predator_action_icon<dark_ui::PG::OsdMicActive>);updating=false;
  }
  void refresh_radios(){auto update=[&](HWND h,bool bluetooth){int state=radios.Read(bluetooth);std::wstring text=bluetooth?L"Bluetooth":L"Wi-Fi";text+=state==1?L" activado":state==0?L" desactivado":radios.Busy()?L" consultando":L" no disponible";set(h,text);gdi_engine::set_gdi_engine_tooltip(h,text.c_str());state_button(h,bluetooth?(state==0?gdi_engine::Glyph::BluetoothOff:gdi_engine::Glyph::Bluetooth):(state==0?gdi_engine::Glyph::WifiOff:gdi_engine::Glyph::Wifi),state);if(radios.Busy())EnableWindow(h,FALSE);};update(wifi,false);update(bt,true);}
  static DisplayResult read_display(){DisplayResult result;DISPLAY_DEVICEW dev{};dev.cb=sizeof(dev);for(DWORD i=0;EnumDisplayDevicesW(nullptr,i,&dev,0);++i){if(dev.StateFlags&DISPLAY_DEVICE_PRIMARY_DEVICE){result.name=dev.DeviceName;break;}dev.cb=sizeof(dev);}if(result.name.empty())return result;
@@ -233,7 +232,7 @@ struct Panel{
    set(temperatures[0],L"CPU: "+temp(s.sensors.cpu_c));set(temperatures[1],L"GPU: "+temp(s.sensors.gpu_c));set(temperatures[2],L"Sistema: "+temp(s.sensors.auxiliary_c));}
 
  }
- void touch_state(unsigned state){touch_enabled=state==0?std::nullopt:std::optional<bool>(state==2);set(touchpad,state==2?L"Touchpad activo":state==1?L"Touchpad bloqueado":L"Touchpad sin confirmar");state_button(touchpad,gdi_engine::Glyph::Count,state==0?-1:state==2?1:0,state==1?dark_ui::icon_painter<dark_ui::PG::OsdTouchpadDisabled>:dark_ui::icon_painter<dark_ui::PG::OsdTouchpadEnabled>);gdi_engine::set_gdi_engine_tooltip(touchpad,L"Indicador de touchpad · Fn+F10");}
+ void touch_state(unsigned state){touch_enabled=state==0?std::nullopt:std::optional<bool>(state==2);set(touchpad,state==2?L"Touchpad activo":state==1?L"Touchpad bloqueado":L"Touchpad sin confirmar");state_button(touchpad,gdi_engine::Glyph::Count,state==0?-1:state==2?1:0,state==1?gdi_engine::predator_action_icon<dark_ui::PG::OsdTouchpadDisabled>:gdi_engine::predator_action_icon<dark_ui::PG::OsdTouchpadEnabled>);gdi_engine::set_gdi_engine_tooltip(touchpad,L"Indicador de touchpad · Fn+F10");}
  void initialize(){if(!shown)return;UpdateWindow(parent);UpdateWindow(panel);updating=true;SendMessageW(bright,TBM_SETLINESIZE,0,1);SendMessageW(bright,TBM_SETPAGESIZE,0,1);EnableWindow(bright,FALSE);select(projection,SystemActions::Projection());audio.Open(panel,audio_message,generation);refresh_audio(true);radios.Open(panel,radio_message,generation);refresh_radios();refresh_taskbar();DWORD_PTR observed=0;if(auto host=FindWindowW(predator_ipc::hotkeys_window,nullptr))SendMessageTimeoutW(host,predator_ipc::touchpad_get_message,0,0,SMTO_ABORTIFHUNG|SMTO_BLOCK,150,&observed);touch_state(static_cast<unsigned>(observed));meter.Reset();updating=false;request_brightness(true);request(true);SetTimer(panel,1,expanded?2000:15000,nullptr);}
  void show(bool b){if(!panel||shown==b)return;shown=b;if(b){++perf_serial;performance_active=expanded;if(expanded)gpu_meter=std::make_shared<gpu_telemetry::Meter>();++generation;brightness_ready=false;EnableWindow(bright,FALSE);ShowWindow(panel,SW_SHOW);PostMessageW(panel,initialize_message,generation,0);}else{sample_active=false;performance_active=false;gpu_meter.reset();KillTimer(panel,1);if(brightness_notify){UnregisterPowerSettingNotification(brightness_notify);brightness_notify=nullptr;}brightness_events.reset();brightness_event_attempted=false;SendMessageW(frequency,CB_SHOWDROPDOWN,FALSE,0);brightness_read_pending=false;request_brightness();audio.Close();radios.Close();ShowWindow(panel,SW_HIDE);}}
  ~Panel(){sample_active=false;performance_active=false;if(worker.joinable())worker.join();if(display_worker.joinable())display_worker.join();if(brightness_worker.joinable())brightness_worker.join();if(brightness_model.pending){try{auto last=brightness_model.take();auto monitor=brightness_target;std::thread drain([last,monitor]{try{predator::ComSession com;write_brightness(monitor,*last);}catch(...){}});drain.join();}catch(...){}}if(brightness_notify)UnregisterPowerSettingNotification(brightness_notify);brightness_events.reset();gpu_meter.reset();audio.Close();radios.Close();Radios::Shutdown();}
@@ -289,12 +288,12 @@ struct Panel{
  void scroll(HWND h,int code){if(!shown||updating)return;int value=static_cast<int>(SendMessageW(h,TBM_GETPOS,0,0));if(h==volume){set(volume_value,percent(value));if(FAILED(audio.Volume(value)))refresh_audio(false);}else if(h==bright&&brightness_ready){set(bright_value,percent(value));if(code==TB_THUMBTRACK||code==TB_ENDTRACK||code==TB_THUMBPOSITION||code==TB_LINEUP||code==TB_LINEDOWN||code==TB_PAGEUP||code==TB_PAGEDOWN||code==TB_TOP||code==TB_BOTTOM){if(brightness_model.submit(static_cast<unsigned>(value)))request_brightness();}}}
  static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){if(m==WM_NCCREATE){auto c=reinterpret_cast<CREATESTRUCTW*>(l);SetWindowLongPtrW(h,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(c->lpCreateParams));}auto self=reinterpret_cast<Panel*>(GetWindowLongPtrW(h,GWLP_USERDATA));if(!self)return DefWindowProcW(h,m,w,l);try{switch(m){
  case WM_ERASEBKGND:return dark_ui::erase(h,w);
- case WM_PAINT:{PAINTSTRUCT ps{};auto dc=BeginPaint(h,&ps);auto p=[&](int n){return self->px(n);};auto theme=gdi_engine::theme_for_window(h);
+ case WM_PAINT:{gdi_engine::PaintScope ps(h);gdi_engine::paint_frame(h,ps.dc(),[&](HDC dc){auto p=[&](int n){return self->px(n);};auto theme=gdi_engine::theme_for_window(h);
   auto rect=[&](int a,int b,int c,int d){return RECT{p(a),p(b),p(c),p(d)};};
   for(RECT r:{rect(16,0,602,100),rect(16,card_top,305,card_bottom),rect(313,card_top,602,card_bottom)})dark_ui::rounded(dc,r,p(8),theme.surface,theme.border);
   auto glyph=[&](int x,int y,gdi_engine::Glyph g,COLORREF color=CLR_INVALID){gdi_engine::draw(dc,p(x),p(y),p(16),g,color==CLR_INVALID?theme.text:color,theme.surface);};
   auto pred=[&](int x,int y,dark_ui::PG g,COLORREF color=CLR_INVALID){gdi_engine::draw_predator(dc,p(x),p(y),p(16),g,color==CLR_INVALID?theme.text:color,theme.surface);};
-  const auto green=dark_ui::dark_mode?RGB(101,199,124):RGB(42,144,76);
+  const auto green=gdi_engine::battery_status_ink(dark_ui::dark_mode);
   pred(48,31,dark_ui::PG::ExtraBatteryLevel,green);pred(34,82,dark_ui::PG::ActionBattery,theme.muted);
   pred(37,card_top+18,dark_ui::PG::ModuleLighting);pred(37,slider_y+13,dark_ui::PG::ModuleLighting,theme.muted);pred(282,slider_y+13,dark_ui::PG::ModuleLighting);
   gdi_engine::draw_ui_glyph(dc,p(335),p(card_top+18),p(16),gdi_engine::Glyph::Volume,theme.text,theme.surface);glyph(37,combo_y+15,gdi_engine::Glyph::System);glyph(335,combo_y+15,gdi_engine::Glyph::System);pred(335,combo2_y+15,dark_ui::PG::OsdMicActive);
@@ -304,12 +303,12 @@ struct Panel{
    auto text=[&](const wchar_t* str,RECT r){gdi_engine::DrawContext(dc,self->dpi,theme).text(r,str,self->font,theme.text,DT_LEFT|DT_SINGLELINE|DT_VCENTER|DT_NOPREFIX);};
    text(L"CPU",rect(53,metrics_y,150,metrics_y+22));text(L"GPU",rect(339,metrics_y,438,metrics_y+22));text(L"RAM",rect(53,metrics2_y,150,metrics2_y+22));text(L"VRAM",rect(339,metrics2_y,438,metrics2_y+22));
    gdi_engine::fill(dc,rect(29,temps_y-gap-1,588,temps_y-gap),theme.border);
-   glyph(39,temps_y+12,gdi_engine::Glyph::Temperature,RGB(190,110,61));glyph(230,temps_y+12,gdi_engine::Glyph::Temperature,RGB(65,126,176));glyph(419,temps_y+12,gdi_engine::Glyph::Temperature,RGB(62,151,126));
-  }EndPaint(h,&ps);return 0;}
- case WM_CTLCOLORSTATIC:{auto result=dark_ui::colors(m,w,l);auto child=reinterpret_cast<HWND>(l);auto dc=reinterpret_cast<HDC>(w);auto theme=gdi_engine::theme_for_window(h);COLORREF temp_color[]={RGB(181,104,47),RGB(57,120,176),RGB(56,138,112)};COLORREF temp_dark[]={RGB(216,160,120),RGB(138,194,231),RGB(119,195,169)};
-  for(unsigned i=0;i<3;++i)if(child==self->temperatures[i])SetTextColor(dc,dark_ui::dark_mode?temp_dark[i]:temp_color[i]);
-  if(child==self->battery_flow||child==self->battery_detail||child==self->battery_rate||child==self->battery_time)SetTextColor(dc,theme.muted);
-  SetBkColor(dc,theme.surface);SetBkMode(dc,TRANSPARENT);static HBRUSH light=CreateSolidBrush(gdi_engine::window_theme(false).surface),dark=CreateSolidBrush(gdi_engine::window_theme(true).surface);(void)result;return reinterpret_cast<LRESULT>(dark_ui::dark_mode?dark:light);}
+   glyph(39,temps_y+12,gdi_engine::Glyph::Temperature,gdi_engine::thermal_icon_palette.cpu);glyph(230,temps_y+12,gdi_engine::Glyph::Temperature,gdi_engine::thermal_icon_palette.gpu);glyph(419,temps_y+12,gdi_engine::Glyph::Temperature,gdi_engine::thermal_icon_palette.system);
+  }});return 0;}
+ case WM_CTLCOLORSTATIC:{auto child=reinterpret_cast<HWND>(l);auto dc=reinterpret_cast<HDC>(w);auto theme=gdi_engine::theme_for_window(h);auto palette=gdi_engine::thermal_label_palette(dark_ui::dark_mode);COLORREF temp_color[]={palette.cpu,palette.gpu,palette.system};COLORREF ink=CLR_INVALID;
+  for(unsigned i=0;i<3;++i)if(child==self->temperatures[i])ink=temp_color[i];
+  if(child==self->battery_flow||child==self->battery_detail||child==self->battery_rate||child==self->battery_time)ink=theme.muted;
+  return gdi_engine::native_control_colors(m,dc,child,theme.surface,ink);}
  case WM_CTLCOLORBTN:case WM_CTLCOLOREDIT:case WM_CTLCOLORLISTBOX:return dark_ui::colors(m,w,l);
  case WM_COMMAND:self->command(LOWORD(w),HIWORD(w));return 0;
  case WM_HSCROLL:self->scroll(reinterpret_cast<HWND>(l),LOWORD(w));return 0;

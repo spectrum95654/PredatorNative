@@ -28,7 +28,7 @@ class Panel {
  std::thread worker;bool pending=false;
  struct Result {std::optional<predator::ProfileStatus> profile;bool failed=false;std::optional<predator::Profile> changed;};Result result;
  int px(int n)const{return MulDiv(n,dpi,96);}
- HWND control(const wchar_t* cls,const wchar_t* text,DWORD style,int x,int y,int w,int ht,int id=0,bool bold=false){auto h=dark_ui::create_control(0,cls,text,WS_CHILD|WS_CLIPSIBLINGS|dark_ui::style_for(cls,style),px(x),px(top+y),px(w),px(ht),parent,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);if(!h)throw std::runtime_error("Hotkeys control");SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(bold?heading:font),TRUE);dark_ui::attach(h,cls,style);controls.push_back(h);return h;}
+ HWND control(const wchar_t* cls,const wchar_t* text,DWORD style,int x,int y,int w,int ht,int id=0,bool bold=false){auto h=dark_ui::create_control(0,cls,text,WS_CHILD|WS_CLIPSIBLINGS|style,px(x),px(top+y),px(w),px(ht),parent,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);if(!h)throw std::runtime_error("Hotkeys control");SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(bold?heading:font),TRUE);gdi_engine::attach_native_control(h,cls,style);controls.push_back(h);return h;}
  void enable(HWND h,bool v){if((IsWindowEnabled(h)!=FALSE)!=v)EnableWindow(h,v);InvalidateRect(h,nullptr,FALSE);}
  void error(const wchar_t* s){ui_status::show(parent,s);}
  void sync(){if(!parent)return;for(unsigned i=0;i<5;++i){auto p=hotkeys_model::from_tile(i);auto bit=predator::profile_bit(p);enable(tiles[i],observed&&(observed->available&bit)&&!worker.joinable());const auto checked=(prefs.profiles&bit)?BST_CHECKED:BST_UNCHECKED;if(SendMessageW(cycles[i],BM_GETCHECK,0,0)!=checked)SendMessageW(cycles[i],BM_SETCHECK,checked,0);const bool can_check=loaded&&prefs.profiles!=bit;if((IsWindowEnabled(cycles[i])!=FALSE)!=can_check)enable(cycles[i],can_check);}if(eco_threshold){if((IsWindowEnabled(eco_threshold)!=FALSE)!=loaded)EnableWindow(eco_threshold,loaded);if(SendMessageW(eco_threshold,CB_GETCURSEL,0,0)!=prefs.eco_threshold)SendMessageW(eco_threshold,CB_SETCURSEL,prefs.eco_threshold,0);}InvalidateRect(current,nullptr,FALSE);}
@@ -59,7 +59,7 @@ public:
  void show(bool on){bool entering=on&&!shown;shown=on;for(auto h:controls)ShowWindow(h,on?SW_SHOW:SW_HIDE);notifications(on&&window_visible&&!IsIconic(parent));if(!on){pending=false;InvalidateRect(parent,nullptr,TRUE);return;}if(entering){try{prefs=hotkeys_host::load();loaded=true;}catch(...){loaded=false;}observed.reset();sync();start_work();}else sync();InvalidateRect(parent,nullptr,TRUE);}
  void visible(bool on){bool restored=on&&!window_visible;window_visible=on;notifications(shown&&on);if(shown&&restored)refresh();}
  void paint(HDC dc){if(shown)gdi_engine::draw_predator(dc,px(25),px(top+cycle_y+10),px(16),gdi_engine::PredatorGlyph::ActionRepeat,dark_ui::fg,dark_ui::bg);}
- bool draw(const DRAWITEMSTRUCT& d){int id=static_cast<int>(d.CtlID);auto r=d.rcItem;auto dc=d.hDC;
+ bool draw(const DRAWITEMSTRUCT& d){int id=static_cast<int>(d.CtlID);
   if(id==profile_card){
    gdi_engine::PredatorActiveCardData data;std::array<std::wstring,3> vals{L"—",L"—",L"—"};
    if(observed){data.profile=4-static_cast<int>(observed->current);auto source=observed->source;data.source=source==predator::PowerSource::Battery?gdi_engine::CardPowerSource::Battery:source==predator::PowerSource::UsbPd?gdi_engine::CardPowerSource::UsbPd:gdi_engine::CardPowerSource::AC;data.source_name=predator::power_source_name(source);data.battery_percent=observed->battery;
@@ -68,9 +68,9 @@ public:
     if(power.gpu_min&&power.gpu_max){const auto lo=*power.gpu_min,hi=*power.gpu_max;if(lo==hi)vals[2]=std::to_wstring(static_cast<unsigned>(lo))+L" W";else{wchar_t range[48]{};std::swprintf(range,48,L"%.1f–%.1f W",lo,hi);vals[2]=range;}}
    }
    data.pl1=vals[0].c_str();data.pl2=vals[1].c_str();data.gpu_reference=vals[2].c_str();
-   gdi_engine::paint_predator_active_card(dc,r,dpi,dark_ui::dark_mode?gdi_engine::theme_for_window(d.hwndItem):gdi_engine::predator_active_card_light_theme(),font,value_font,battery_font,data);return true;
+   gdi_engine::paint_owner_item(d,[&](const DRAWITEMSTRUCT& item){gdi_engine::paint_predator_active_card(item.hDC,item.rcItem,dpi,dark_ui::dark_mode?gdi_engine::theme_for_window(item.hwndItem):gdi_engine::predator_active_card_light_theme(),font,value_font,battery_font,data);});return true;
   }
-  if(id>=tile&&id<tile+5){unsigned i=static_cast<unsigned>(id-tile);gdi_engine::draw_profile_tile(d,static_cast<int>(i),observed&&observed->current==hotkeys_model::from_tile(i));return true;}
+  if(id>=tile&&id<tile+5){unsigned i=static_cast<unsigned>(id-tile);gdi_engine::paint_owner_item(d,[&](const DRAWITEMSTRUCT& item){gdi_engine::draw_profile_tile(item,static_cast<int>(i),observed&&observed->current==hotkeys_model::from_tile(i));});return true;}
   return false;
  }
  bool command(int id,int code){if(!shown)return false;if(id==eco_threshold_id){if(code==CBN_SELCHANGE&&loaded){auto n=SendMessageW(eco_threshold,CB_GETCURSEL,0,0);if(n>=0&&n<=100){auto p=prefs;p.eco_threshold=static_cast<unsigned>(n);persist(p);}}return true;}if(id<profile_card||id>=cycle+5)return false;

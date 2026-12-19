@@ -1,3 +1,16 @@
+# v0.6.7 — Consolidación gráfica con GDIEngine v0.9.16
+
+- Migración de creación, pintura y etiquetas de controles; dark_ui conserva selección de tema y configuración.
+- Editor térmico de GDIEngine e historial en el mismo HWND; validación de perfiles y hardware conservadas.
+- Tarjeta de inventario y tile Controles en el motor, métricas y paletas compartidas; composición y datos de hardware permanecen en la aplicación.
+- Pintura de paneles y owner-draw mediante DIB reutilizable. Pendiente validación nativa MSVC y medición real.
+
+# v0.6.6 — Botones y diálogos de GDIEngine v0.9.15
+- Puntos 1 y 2: 13 botones de Sistema, Energía CPU y Térmico creados mediante create_action_button; presentación y estados gestionados por GDIEngine. Retirar action_proc, ActionIcon y el adaptador local de iconos.
+- Batería y Preferencias: cheurones vectoriales ExtraChevronUp/Down, sincronizados con el estado expandido.
+- Confirmación de restauración y error del instalador mediante GDIDialog; error autónomo sin HWND propietario. Mantener iconos de identidad de las aplicaciones de audio.
+- Mantener posiciones, tamaños, IDs, lógica funcional y enlace estático desde main; GDI + SSE2 + DIBSection reutilizable + BitBlt en el motor. Publicar GDIEngine v0.9.15 primero. Validación MSVC y visual pendiente.
+
 # v0.6.5 — Iconografía centralizada en GDIEngine v0.8.47
 - Sustituir geometrías locales de Wi-Fi, Bluetooth, volumen y reproducción por iconos del motor. Usar Taskbar/TaskbarHide en lugar de Eye/EyeOff.
 - Sin cambios en lógica de radio, audio, brillo, barra de tareas o distribución.
