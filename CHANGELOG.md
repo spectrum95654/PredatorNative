@@ -1,3 +1,9 @@
+# v0.6.8 — Correcciones de Sistema y Térmico con GDIEngine v0.9.17
+
+- Sistema: elimina colisión ID 170 entre tarjeta de hardware y restauración; tarjeta usa 171. IDs compartidos con comprobación de unicidad en compilación y prueba portable. Permite reintentar registro de clase tras fallo de creación y registra el ID fallido.
+- Térmico: leyenda CPU/GPU/Sistema, fondo consistente entre modos, ayuda compacta. El motor comparte geometría, trazo y antialias. Sin cambios en WMI, perfiles, AUTO, interpolación o seguridad térmica.
+- Validación visual y funcionamiento de hardware pendientes en Windows.
+
 # v0.6.7 — Consolidación gráfica con GDIEngine v0.9.16
 
 - Migración de creación, pintura y etiquetas de controles; dark_ui conserva selección de tema y configuración.

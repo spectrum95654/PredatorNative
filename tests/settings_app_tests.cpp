@@ -32,6 +32,7 @@ struct MockCanvas {struct Point{int x,y;};std::vector<int> trace;
  void rounded(int l,int t,int r,int b,int rad){check(l<r&&t<b&&rad>0);trace.push_back(5);point(l,t);point(r,b);trace.push_back(rad);}
 };
 int main(){
+ check(control_ids::unique());check(control_ids::hardware_info!=control_ids::prefs_reset);
  {controls_panel::BrightnessModel b;
   b.observed(12);check(!b.submit(12));check(!b.submit(101));
   check(b.submit(13));check(b.take()==13);check(!b.submit(13)); // ENDTRACK while writing

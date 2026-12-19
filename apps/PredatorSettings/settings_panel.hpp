@@ -1,9 +1,10 @@
 #pragma once
 #include <windows.h>
+#include "settings_model.hpp"
 namespace settings_panel {
 inline constexpr UINT work_started_message=WM_APP+1;
-inline constexpr int timer_switch_id=400;
-inline constexpr int prefs_first_id=170,prefs_export_id=172,prefs_import_id=173;
+inline constexpr int timer_switch_id=predator::settings::control_ids::timer_switch;
+inline constexpr int prefs_first_id=predator::settings::control_ids::prefs_reset,prefs_export_id=predator::settings::control_ids::prefs_export,prefs_import_id=predator::settings::control_ids::prefs_import;
 inline constexpr UINT layout_changed_message=WM_APP+2;
 HWND window() noexcept;
 bool battery_expanded() noexcept;

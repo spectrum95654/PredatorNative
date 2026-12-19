@@ -30,7 +30,8 @@ using namespace predator;
 using settings::Field;
 namespace settings_panel {
 namespace {
-constexpr int SELECT=100, BATTERY_EXPAND=150,CAL_START=160,CAL_CANCEL=161,CAL_YES=162,CAL_NO=163,PREFS_EXPAND=169, HARDWARE_INFO=170;
+using namespace predator::settings::control_ids;
+constexpr int SELECT=select_base, BATTERY_EXPAND=battery_expand,CAL_START=cal_start,CAL_CANCEL=cal_cancel,CAL_YES=cal_yes,CAL_NO=cal_no,PREFS_EXPAND=prefs_expand,HARDWARE_INFO=hardware_info;
 constexpr int INITIAL_READ=-1, BATTERY_READ=-2, CAL_WRITE=-5, DISPLAY_READ=-6;
 constexpr std::array<const wchar_t*,settings::layout::telemetry_count> battery_names{L"Nivel de carga",L"Salud de la batería",L"Desgaste",L"Ciclos de carga",L"Temperatura",L"Capacidad de diseño",L"Capacidad máxima",L"Energía restante",L"Tensión",L"Corriente",L"Potencia",L"Alimentación",L"Fabricante",L"Calibración"};
 constexpr std::array<const wchar_t*,settings::count> names{L"Modo gráfico (MUX)",L"Límite de carga al 80 %",L"Carga USB (equipo apagado)",L"Overdrive de pantalla",L"Animación de arranque (POST)",L"Bloquear tecla Windows"};
@@ -110,7 +111,7 @@ void run_work(int index,int requested,Result previous){
  }}catch(...){if(index==INITIAL_READ){for(auto& s:r.state)s=State{};r.telemetry.fill(L"—");r.initial_complete=true;}else if(index==DISPLAY_READ||index==static_cast<int>(Field::WindowsLock)){display_unknown(r);}else if(index==BATTERY_READ||index==CAL_WRITE){r.cal_failed=index==CAL_WRITE;r.telemetry.fill(L"—");r.calibration=CalibrationStatus::Unknown;r.telemetry[settings::layout::calibration_index]=calibration_text(r.calibration);}else r.state[static_cast<unsigned>(index)]=State{};}
  ui.result=std::move(r);
 }
-HWND control(HWND h,const wchar_t* cls,const wchar_t* text,DWORD style,int x,int y,int w,int height,int id=0,DWORD ex=0){if(lstrcmpiW(cls,L"STATIC")==0&&height<=30)style|=SS_CENTERIMAGE;auto c=dark_ui::create_control(ex,cls,text,WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS|style,px(x),px(y),px(w),px(height),h,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);if(!c)throw std::runtime_error("CreateWindowExW failed");SendMessageW(c,WM_SETFONT,reinterpret_cast<WPARAM>(ui.font),TRUE);gdi_engine::attach_native_control(c,cls,style);return c;}
+HWND control(HWND h,const wchar_t* cls,const wchar_t* text,DWORD style,int x,int y,int w,int height,int id=0,DWORD ex=0){if(lstrcmpiW(cls,L"STATIC")==0&&height<=30)style|=SS_CENTERIMAGE;auto c=dark_ui::create_control(ex,cls,text,WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS|style,px(x),px(y),px(w),px(height),h,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);if(!c)throw std::runtime_error("System control creation failed, ID="+std::to_string(id));SendMessageW(c,WM_SETFONT,reinterpret_cast<WPARAM>(ui.font),TRUE);gdi_engine::attach_native_control(c,cls,style);return c;}
 int selected(unsigned i){return static_cast<int>(SendMessageW(ui.rows[i].selection,CB_GETCURSEL,0,0));}
 bool is_switch(unsigned i){return i==1||i==3||i==4||i==5;}
 void maybe_read();
@@ -219,7 +220,7 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){try{switch(msg){case WM
   if(action==2){if(ui.shown.calibration==CalibrationStatus::Active)start(CAL_WRITE,0);else ui_status::show(h,L"La calibración ya no está activa");return 0;}
   return 0;}
  }if(id>=SELECT&&id<SELECT+static_cast<int>(settings::count)&&source==ui.rows[id-SELECT].selection&&IsWindowEnabled(source)){const unsigned i=id-SELECT;if(is_switch(i)&&code==BN_CLICKED){const auto v=ui.shown.state[i].value;if(v)start(i,1-*v);}else if(!is_switch(i)){if(code==CBN_SELENDOK||(code==CBN_SELCHANGE&&!SendMessageW(source,CB_GETDROPPEDSTATE,0,0)))start(i,selected(i));else if(code==CBN_SELENDCANCEL)populate(i);}return 0;}break;}case WM_DRAWITEM:{auto& d=*reinterpret_cast<DRAWITEMSTRUCT*>(l);if(d.CtlID==HARDWARE_INFO){draw_hardware(d);return TRUE;}if(d.CtlID==timer_switch_id)return SendMessageW(GetParent(h),msg,w,l);if(d.CtlID>=SELECT&&d.CtlID<SELECT+settings::count&&is_switch(d.CtlID-SELECT)){draw_switch(d);return TRUE;}break;}case WM_DESTROY:ui.ready=false;ui.closing=true;return 0;}}
- catch(...){if(msg==WM_CREATE)return -1;populate(-1);enable_controls();return 0;}return DefWindowProcW(h,msg,w,l);}
+ catch(const std::exception& e){if(msg==WM_CREATE){OutputDebugStringA("PredatorNative System creation: ");OutputDebugStringA(e.what());OutputDebugStringA("\n");return -1;}populate(-1);enable_controls();return 0;}catch(...){if(msg==WM_CREATE)return -1;populate(-1);enable_controls();return 0;}return DefWindowProcW(h,msg,w,l);}
 void maybe_read(){
  if(ui.active&&ui.available&&!ui.closing&&!ui.initial_started&&!ui.busy()){
   try{start(INITIAL_READ);ui.initial_started=true;}catch(...){enable_controls();}return;
@@ -230,7 +231,7 @@ void maybe_read(){
  }
 }
 }
-HWND create(HWND parent,HFONT font,HFONT heading,HFONT help,int dpi){ui.font=font;ui.heading=heading;ui.help=help;ui.dpi=dpi;WNDCLASSW wc{};wc.lpfnWndProc=proc;wc.hInstance=GetModuleHandleW(nullptr);wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.hbrBackground=nullptr;wc.lpszClassName=L"PredatorSettings.HardwarePanel";if(!RegisterClassW(&wc))throw std::runtime_error("Cannot register hardware panel");ui.panel=CreateWindowExW(WS_EX_CONTROLPARENT,wc.lpszClassName,L"",WS_CHILD|WS_CLIPCHILDREN|WS_CLIPSIBLINGS,0,px(settings::layout::panel_top),px(settings::layout::width),px(settings::layout::panel_height(false)+extra_height()),parent,nullptr,wc.hInstance,nullptr);if(!ui.panel)throw std::runtime_error("Cannot create hardware panel");return ui.panel;}
+HWND create(HWND parent,HFONT font,HFONT heading,HFONT help,int dpi){ui.font=font;ui.heading=heading;ui.help=help;ui.dpi=dpi;WNDCLASSW wc{};wc.lpfnWndProc=proc;wc.hInstance=GetModuleHandleW(nullptr);wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.hbrBackground=nullptr;wc.lpszClassName=L"PredatorSettings.HardwarePanel";if(!RegisterClassW(&wc)&&GetLastError()!=ERROR_CLASS_ALREADY_EXISTS)throw std::runtime_error("Cannot register hardware panel");ui.ready=false;ui.closing=false;ui.panel=CreateWindowExW(WS_EX_CONTROLPARENT,wc.lpszClassName,L"",WS_CHILD|WS_CLIPCHILDREN|WS_CLIPSIBLINGS,0,px(settings::layout::panel_top),px(settings::layout::width),px(settings::layout::panel_height(false)+extra_height()),parent,nullptr,wc.hInstance,nullptr);if(!ui.panel)throw std::runtime_error("Cannot create hardware panel");return ui.panel;}
 void show(bool active){if(!ui.panel)return;const bool entering=active&&!ui.active;ui.active=active;ui.read_initial.store(active,std::memory_order_release);if(!active){ui.cal_confirm=0;ui.refresh.cancel();ui.display_pending=false;}else if(entering){if(ui.initial_started&&ui.shown.initial_complete)ui.display_pending=true;if(ui.expanded)ui.refresh.request(true);}ShowWindow(ui.panel,active?SW_SHOW:SW_HIDE);enable_controls();maybe_read();}
 void set_available(bool available){if(!ui.panel)return;const bool changed=ui.available!=available;ui.available=available;if(changed&&ui.active)enable_controls();if(ui.active)maybe_read();}
 void refresh_battery(){if(!ui.panel||ui.closing||!ui.active||!ui.expanded)return;ui.refresh.request(true);maybe_read();}

@@ -2,10 +2,20 @@
 #include "predator/config_protocol.hpp"
 #include "predator/battery.hpp"
 #include <optional>
+#include <array>
 #include <stdexcept>
 namespace predator::settings {
 enum class Field : unsigned { Mux, Battery, Usb, Overdrive, PostAnimation, WindowsLock };
 constexpr unsigned count=6;
+namespace control_ids {
+inline constexpr int select_base=100,battery_expand=150,cal_start=160,cal_cancel=161,cal_yes=162,cal_no=163,prefs_expand=169,prefs_reset=170,hardware_info=171,prefs_export=172,prefs_import=173,timer_switch=400;
+constexpr bool unique() noexcept {
+ const std::array<int,16> ids{{select_base,select_base+1,select_base+2,select_base+3,select_base+4,select_base+5,battery_expand,cal_start,cal_cancel,cal_yes,cal_no,prefs_expand,prefs_reset,hardware_info,prefs_export,prefs_import}};
+ for(std::size_t i=0;i<ids.size();++i){if(ids[i]==timer_switch)return false;for(std::size_t j=i+1;j<ids.size();++j)if(ids[i]==ids[j])return false;}return true;
+}
+static_assert(unique(),"System controls must have unique IDs within the same HWND parent");
+}
+
 inline constexpr unsigned cooling_interval_ms() noexcept {return 1000u;}
 // UI-thread-only coalescing: one refresh after any burst, only when visible and idle.
 struct BatteryRefresh {
