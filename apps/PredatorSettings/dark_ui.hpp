@@ -49,7 +49,7 @@ inline LRESULT colors(UINT msg,WPARAM w,LPARAM l){auto dc=reinterpret_cast<HDC>(
 using PG=PredatorGlyph;
 enum class ActionIcon:unsigned {Save=1,Reset,Check,Battery,Stop,Cancel,Export,Import,Repeat,Gear,Info,Play};
 template<PG glyph> inline void icon_painter(HDC dc,RECT r,COLORREF ink,COLORREF paper) noexcept{draw_predator(dc,(r.left+r.right)/2,(r.top+r.bottom)/2,(std::min)(r.right-r.left,r.bottom-r.top),glyph,ink,paper);}
-inline void play_painter(HDC dc,RECT r,COLORREF ink,COLORREF paper) noexcept{gdi_engine::GlyphCanvas g(dc,(r.left+r.right)/2,(r.top+r.bottom)/2,r.right-r.left,ink,paper);g.path({{7,4},{20,12},{7,20},{7,4}});}
+inline void play_painter(HDC dc,RECT r,COLORREF ink,COLORREF paper) noexcept{draw_ui_glyph(dc,(r.left+r.right)/2,(r.top+r.bottom)/2,(std::min)(r.right-r.left,r.bottom-r.top),Glyph::Play,ink,paper);}
 inline ActionIconPainter action_painter(ActionIcon icon){switch(icon){
  case ActionIcon::Save:return icon_painter<PG::ActionSave>;case ActionIcon::Reset:return icon_painter<PG::ActionReset>;case ActionIcon::Check:return icon_painter<PG::ActionCheck>;case ActionIcon::Battery:return icon_painter<PG::ActionBattery>;case ActionIcon::Stop:return icon_painter<PG::ActionStop>;case ActionIcon::Cancel:return icon_painter<PG::ActionCancel>;case ActionIcon::Export:return icon_painter<PG::ActionExport>;case ActionIcon::Import:return icon_painter<PG::ActionImport>;case ActionIcon::Repeat:return icon_painter<PG::ActionRepeat>;case ActionIcon::Gear:return icon_painter<PG::ActionGear>;case ActionIcon::Info:return icon_painter<PG::ActionInfo>;case ActionIcon::Play:return play_painter;}return nullptr;}
 inline LRESULT CALLBACK action_proc(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR id,DWORD_PTR data){

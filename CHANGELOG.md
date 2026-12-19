@@ -1,3 +1,14 @@
+# v0.6.5 — Iconografía centralizada en GDIEngine v0.8.47
+- Sustituir geometrías locales de Wi-Fi, Bluetooth, volumen y reproducción por iconos del motor. Usar Taskbar/TaskbarHide en lugar de Eye/EyeOff.
+- Sin cambios en lógica de radio, audio, brillo, barra de tareas o distribución.
+- Requiere publicar primero GDIEngine v0.8.47 en main (o usar FETCHCONTENT_SOURCE_DIR_GDIENGINE local). Validación MSVC pendiente.
+
+# v0.6.4 — Ocultación automática de la barra de tareas
+- Controles: botón entre micrófono y alimentación; estado e iconos Eye/EyeOff de GDIEngine. Mantener seis botones de 42 px y ajustar únicamente el ancho de las etiquetas de batería.
+- Usar SHAppBarMessage con ABM_GETSTATE/ABM_SETSTATE; consultar al abrir Controles y al pulsar, verificar una vez el cambio solicitado. Sin temporizador nuevo, cambios de registro ni reinicio de Explorer.
+- Reutilizar Glyph::Power en el botón y el menú de energía. Mantener intacta la gestión del brillo de v0.6.3 y GDIEngine.
+- Compilación MSVC y validación en Windows pendientes.
+
 # v0.6.3 — Brillo sin relecturas y menú de energía
 - Controles: descubrir el monitor activo y sus niveles al abrir el panel; escribir con la ruta WMI ya obtenida, sin consultar CurrentBrightness en cada movimiento.
 - Una sola escritura en vuelo y cola del último valor distinto; TB_ENDTRACK no repite el valor. Se conserva la separación de 50 ms y el paso del slider de 1 %.

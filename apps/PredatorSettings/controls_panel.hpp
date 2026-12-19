@@ -34,7 +34,7 @@
 namespace controls_panel {
 inline constexpr UINT audio_message=WM_APP+110,radio_message=WM_APP+111,sample_message=WM_APP+112,display_done=WM_APP+114,brightness_done=WM_APP+115,initialize_message=WM_APP+116,brightness_event_message=WM_APP+118;
 inline constexpr GUID brightness_event_guid={0x8ffee2c6,0x2d01,0x46be,{0xad,0xb9,0x39,0x8a,0xdd,0xc5,0xb4,0xff}};
-inline constexpr int wifi_id=1101,bt_id=1102,touch_id=1103,mic_id=1104,brightness_id=1105,power_id=1106,project_id=1107,hz_id=1108,volume_id=1109,mute_id=1110,output_id=1111,input_id=1112,performance_id=1113,drr_id=1114,devices_id=1115,audio_advanced_id=1116;
+inline constexpr int wifi_id=1101,bt_id=1102,touch_id=1103,mic_id=1104,brightness_id=1105,power_id=1106,project_id=1107,hz_id=1108,volume_id=1109,mute_id=1110,output_id=1111,input_id=1112,performance_id=1113,drr_id=1114,devices_id=1115,audio_advanced_id=1116,taskbar_id=1117;
 // Event subscription is scoped to the visible Controls panel, like audio/radio.
 // The sink never touches HWND controls from a WMI callback thread.
 class BrightnessEventSink final:public IWbemObjectSink{
@@ -89,13 +89,10 @@ inline int write_brightness(const BrightnessTarget& target,unsigned requested){
 }
 inline std::wstring percent(int n){return n<0?L"—":std::to_wstring(n)+L" %";}
 inline std::wstring temp(std::optional<uint16_t> n){return n?std::to_wstring(*n)+L" °C":L"—";}
-// Reuse the original EliteHotKeys sound/mute painters, backed by GDIEngine.
-inline void sound_icon(HDC dc,RECT r,COLORREF ink,COLORREF paper) noexcept{int n=r.right-r.left;gdi_engine::GlyphCanvas g(dc,(r.left+r.right)/2,(r.top+r.bottom)/2,n,ink,paper);g.path({{3,9},{7,9},{13,4},{13,20},{7,15},{3,15},{3,9}});g.curve(16,8,{{19,10},{19,14},{16,16}});g.curve(19,5,{{24,9},{24,15},{19,19}});}
-inline void mute_icon(HDC dc,RECT r,COLORREF ink,COLORREF paper) noexcept{int n=r.right-r.left;gdi_engine::GlyphCanvas g(dc,(r.left+r.right)/2,(r.top+r.bottom)/2,n,ink,paper);g.path({{3,9},{7,9},{13,4},{13,20},{7,15},{3,15},{3,9}});g.line(16,9,22,15);g.line(22,9,16,15);}
 struct Panel{
  HWND panel{},parent{};HFONT font{},values{};int dpi=96;bool shown=false,expanded=false,updating=false,touch_pending=false,display_busy=false,reopening_frequency=false;WPARAM generation=0;unsigned perf_serial=0;std::atomic<bool> sample_active{false},performance_active{false};std::thread worker;
  Audio::Session audio;Radios::Session radios;Performance::Meter meter;std::shared_ptr<gpu_telemetry::Meter> gpu_meter;
- HWND battery{},battery_flow{},battery_detail{},battery_rate{},battery_time{},bar{},wifi{},bt{},touchpad{},mic{},bright{},bright_value{},power{},projection{},frequency{},frequency_loading{},volume{},volume_value{},mute{},output{},input{},performance{},devices{},audio_advanced{};
+ HWND battery{},battery_flow{},battery_detail{},battery_rate{},battery_time{},bar{},wifi{},bt{},touchpad{},mic{},taskbar{},bright{},bright_value{},power{},projection{},frequency{},frequency_loading{},volume{},volume_value{},mute{},output{},input{},performance{},devices{},audio_advanced{};
  std::array<HWND,4> metric_values{},metric_bars{};std::array<HWND,3> temperatures{};
  std::vector<unsigned> rates;std::wstring display_name;std::optional<bool> touch_enabled;SystemActions::DynamicRefresh dynamic_refresh{};
  struct DisplayResult{std::vector<unsigned> rates;std::wstring name;SystemActions::DynamicRefresh drr{};unsigned current=0;bool failed=false;};
@@ -130,24 +127,25 @@ struct Panel{
   parent=p;font=f;values=v;dpi=d;WNDCLASSW wc{};wc.hInstance=GetModuleHandleW(nullptr);wc.lpfnWndProc=proc;wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.lpszClassName=L"PredatorNative.Controls";
   if(!RegisterClassW(&wc))throw std::runtime_error("Controls class");
   panel=CreateWindowExW(WS_EX_CONTROLPARENT,wc.lpszClassName,L"",WS_CHILD|WS_CLIPCHILDREN|WS_CLIPSIBLINGS,0,px(top),px(618),px(height()),p,nullptr,wc.hInstance,this);if(!panel)throw std::runtime_error("Controls panel");
-  // Approved design: one battery surface with four icon-only buttons,
+  // Approved design: one battery surface with six icon-only buttons,
   // two compact display/audio columns, expandable two-by-two performance.
-  battery=label(L"—",83,9,245,30);SendMessageW(battery,WM_SETFONT,reinterpret_cast<WPARAM>(values),TRUE);
-  battery_flow=label(L"—",83,39,265,20);
+  battery=label(L"—",83,9,215,30);SendMessageW(battery,WM_SETFONT,reinterpret_cast<WPARAM>(values),TRUE);
+  battery_flow=label(L"—",83,39,215,20);
   bar=progress(1120,28,60,562,6,true);
   battery_detail=label(L"—",44,72,290,20);
   battery_rate=label(L"—",347,72,85,20,SS_RIGHT);
   battery_time=label(L"—",440,72,150,20,SS_RIGHT);
-  wifi=button(L"Wi-Fi",wifi_id,354,10,42,gdi_engine::Glyph::Wifi,nullptr,42,true);
-  bt=button(L"Bluetooth",bt_id,402,10,42,gdi_engine::Glyph::Bluetooth,nullptr,42,true);
-  touchpad=button(L"Touchpad",touch_id,450,10,42,gdi_engine::Glyph::Count,dark_ui::icon_painter<dark_ui::PG::OsdTouchpadEnabled>,42,true);
-  mic=button(L"Micrófono",mic_id,498,10,42,gdi_engine::Glyph::Count,dark_ui::icon_painter<dark_ui::PG::OsdMicActive>,42,true);
-  power=button(L"Alimentación",power_id,546,10,42,gdi_engine::Glyph::Count,power_icon,42,true);
+  wifi=button(L"Wi-Fi",wifi_id,306,10,42,gdi_engine::Glyph::Wifi,nullptr,42,true);
+  bt=button(L"Bluetooth",bt_id,354,10,42,gdi_engine::Glyph::Bluetooth,nullptr,42,true);
+  touchpad=button(L"Touchpad",touch_id,402,10,42,gdi_engine::Glyph::Count,dark_ui::icon_painter<dark_ui::PG::OsdTouchpadEnabled>,42,true);
+  mic=button(L"Micrófono",mic_id,450,10,42,gdi_engine::Glyph::Count,dark_ui::icon_painter<dark_ui::PG::OsdMicActive>,42,true);
+  taskbar=button(L"Ocultar automáticamente la barra de tareas",taskbar_id,498,10,42,gdi_engine::Glyph::Taskbar,nullptr,42,true);EnableWindow(taskbar,FALSE);
+  power=button(L"Alimentación",power_id,546,10,42,gdi_engine::Glyph::Power,nullptr,42,true);
   label(L"Pantalla",53,card_top+8,155);bright_value=label(L"—",244,card_top+8,49,20,SS_RIGHT);
   bright=add(TRACKBAR_CLASSW,L"",TBS_NOTICKS|WS_TABSTOP,57,slider_y,220,26,brightness_id);
   label(L"Audio",349,card_top+8,155);volume_value=label(L"—",506,card_top+8,49,20,SS_RIGHT);
   audio_advanced=button(L"Audio avanzado",audio_advanced_id,558,card_top+10,32,gdi_engine::Glyph::Count,dark_ui::icon_painter<dark_ui::PG::ActionGear>,32,true);
-  mute=button(L"Silenciar audio",mute_id,326,slider_y-3,32,gdi_engine::Glyph::Count,sound_icon,32,true);
+  mute=button(L"Silenciar audio",mute_id,326,slider_y-3,32,gdi_engine::Glyph::Volume,nullptr,32,true);
   volume=add(TRACKBAR_CLASSW,L"",TBS_NOTICKS|WS_TABSTOP,370,slider_y,220,26,volume_id);
   projection=combo(project_id,53,combo_y,240);for(auto x:{L"Solo pantalla del PC",L"Duplicar",L"Extender",L"Solo segunda pantalla"})append(projection,x);
   output=combo(output_id,349,combo_y,241);
@@ -167,12 +165,10 @@ struct Panel{
   SendMessageW(parent,settings_panel::layout_changed_message,0,0);InvalidateRect(panel,nullptr,FALSE);
  }
  void refresh_audio(bool refresh_devices){updating=true;if(refresh_devices){auto update=[&](HWND h,const auto& list,int index){SendMessageW(h,CB_RESETCONTENT,0,0);for(auto& d:list)append(h,d.name.c_str());select(h,index);EnableWindow(h,!list.empty());};update(output,audio.Devices(),audio.Selected());update(input,audio.Inputs(),audio.SelectedInput());}
-  auto v=audio.Read();if(GetCapture()!=volume)slider(volume,v.volume);set(volume_value,percent(v.volume));set(mute,v.muted?L"Activar sonido":L"Silenciar audio");state_button(mute,gdi_engine::Glyph::Count,v.volume<0?-1:v.muted?1:0,v.muted?mute_icon:sound_icon);
+  auto v=audio.Read();if(GetCapture()!=volume)slider(volume,v.volume);set(volume_value,percent(v.volume));set(mute,v.muted?L"Activar sonido":L"Silenciar audio");state_button(mute,v.muted?gdi_engine::Glyph::VolumeMute:gdi_engine::Glyph::Volume,v.volume<0?-1:v.muted?1:0);
   set(mic,v.mic<0?L"Micrófono no disponible":v.mic?L"Micrófono activo":L"Micrófono silenciado");state_button(mic,gdi_engine::Glyph::Count,v.mic,v.mic==0?dark_ui::icon_painter<dark_ui::PG::OsdMicMuted>:dark_ui::icon_painter<dark_ui::PG::OsdMicActive>);updating=false;
  }
- static void off_wifi(HDC dc,RECT r,COLORREF ink,COLORREF paper) noexcept {gdi_engine::GlyphCanvas c(dc,(r.left+r.right)/2,(r.top+r.bottom)/2,r.right-r.left,ink,paper,24,2,nullptr,nullptr,nullptr,true);c.curve(2,8,{{7,2},{17,2},{22,8}});c.curve(5,12,{{9,8},{15,8},{19,12}});c.curve(8,16,{{10,14},{14,14},{16,16}});c.filled_circle(12,20,1);c.line(3,3,21,21);}
- static void off_bt(HDC dc,RECT r,COLORREF ink,COLORREF paper) noexcept {gdi_engine::GlyphCanvas c(dc,(r.left+r.right)/2,(r.top+r.bottom)/2,r.right-r.left,ink,paper,24,2,nullptr,nullptr,nullptr,true);gdi_engine::technical_geometry::bluetooth(c);c.line(3,3,21,21);}
- void refresh_radios(){auto update=[&](HWND h,bool bluetooth){int state=radios.Read(bluetooth);std::wstring text=bluetooth?L"Bluetooth":L"Wi-Fi";text+=state==1?L" activado":state==0?L" desactivado":radios.Busy()?L" consultando":L" no disponible";set(h,text);gdi_engine::set_gdi_engine_tooltip(h,text.c_str());state_button(h,bluetooth?gdi_engine::Glyph::Bluetooth:gdi_engine::Glyph::Wifi,state,state==0?(bluetooth?off_bt:off_wifi):nullptr);if(radios.Busy())EnableWindow(h,FALSE);};update(wifi,false);update(bt,true);}
+ void refresh_radios(){auto update=[&](HWND h,bool bluetooth){int state=radios.Read(bluetooth);std::wstring text=bluetooth?L"Bluetooth":L"Wi-Fi";text+=state==1?L" activado":state==0?L" desactivado":radios.Busy()?L" consultando":L" no disponible";set(h,text);gdi_engine::set_gdi_engine_tooltip(h,text.c_str());state_button(h,bluetooth?(state==0?gdi_engine::Glyph::BluetoothOff:gdi_engine::Glyph::Bluetooth):(state==0?gdi_engine::Glyph::WifiOff:gdi_engine::Glyph::Wifi),state);if(radios.Busy())EnableWindow(h,FALSE);};update(wifi,false);update(bt,true);}
  static DisplayResult read_display(){DisplayResult result;DISPLAY_DEVICEW dev{};dev.cb=sizeof(dev);for(DWORD i=0;EnumDisplayDevicesW(nullptr,i,&dev,0);++i){if(dev.StateFlags&DISPLAY_DEVICE_PRIMARY_DEVICE){result.name=dev.DeviceName;break;}dev.cb=sizeof(dev);}if(result.name.empty())return result;
   DEVMODEW current{};current.dmSize=sizeof(current);if(!EnumDisplaySettingsW(result.name.c_str(),ENUM_CURRENT_SETTINGS,&current))return result;result.current=current.dmDisplayFrequency;std::set<unsigned> unique;DEVMODEW mode{};mode.dmSize=sizeof(mode);for(DWORD i=0;EnumDisplaySettingsW(result.name.c_str(),i,&mode);++i){if(mode.dmPelsWidth==current.dmPelsWidth&&mode.dmPelsHeight==current.dmPelsHeight&&mode.dmBitsPerPel==current.dmBitsPerPel&&mode.dmDisplayFrequency>1)unique.insert(mode.dmDisplayFrequency);mode.dmSize=sizeof(mode);}result.rates.assign(unique.begin(),unique.end());result.drr=SystemActions::ReadDynamicRefresh(result.name.c_str());return result;}
  void display_loading(bool on){gdi_engine::ActionPresentation p;p.show_icon=false;p.loading=on;p.show_text=true;gdi_engine::set_action_presentation(frequency_loading,p);ShowWindow(frequency,on?SW_HIDE:SW_SHOW);ShowWindow(frequency_loading,on?SW_SHOW:SW_HIDE);}
@@ -238,10 +234,27 @@ struct Panel{
 
  }
  void touch_state(unsigned state){touch_enabled=state==0?std::nullopt:std::optional<bool>(state==2);set(touchpad,state==2?L"Touchpad activo":state==1?L"Touchpad bloqueado":L"Touchpad sin confirmar");state_button(touchpad,gdi_engine::Glyph::Count,state==0?-1:state==2?1:0,state==1?dark_ui::icon_painter<dark_ui::PG::OsdTouchpadDisabled>:dark_ui::icon_painter<dark_ui::PG::OsdTouchpadEnabled>);gdi_engine::set_gdi_engine_tooltip(touchpad,L"Indicador de touchpad · Fn+F10");}
- void initialize(){if(!shown)return;UpdateWindow(parent);UpdateWindow(panel);updating=true;SendMessageW(bright,TBM_SETLINESIZE,0,1);SendMessageW(bright,TBM_SETPAGESIZE,0,1);EnableWindow(bright,FALSE);select(projection,SystemActions::Projection());audio.Open(panel,audio_message,generation);refresh_audio(true);radios.Open(panel,radio_message,generation);refresh_radios();DWORD_PTR observed=0;if(auto host=FindWindowW(predator_ipc::hotkeys_window,nullptr))SendMessageTimeoutW(host,predator_ipc::touchpad_get_message,0,0,SMTO_ABORTIFHUNG|SMTO_BLOCK,150,&observed);touch_state(static_cast<unsigned>(observed));meter.Reset();updating=false;request_brightness(true);request(true);SetTimer(panel,1,expanded?2000:15000,nullptr);}
+ void initialize(){if(!shown)return;UpdateWindow(parent);UpdateWindow(panel);updating=true;SendMessageW(bright,TBM_SETLINESIZE,0,1);SendMessageW(bright,TBM_SETPAGESIZE,0,1);EnableWindow(bright,FALSE);select(projection,SystemActions::Projection());audio.Open(panel,audio_message,generation);refresh_audio(true);radios.Open(panel,radio_message,generation);refresh_radios();refresh_taskbar();DWORD_PTR observed=0;if(auto host=FindWindowW(predator_ipc::hotkeys_window,nullptr))SendMessageTimeoutW(host,predator_ipc::touchpad_get_message,0,0,SMTO_ABORTIFHUNG|SMTO_BLOCK,150,&observed);touch_state(static_cast<unsigned>(observed));meter.Reset();updating=false;request_brightness(true);request(true);SetTimer(panel,1,expanded?2000:15000,nullptr);}
  void show(bool b){if(!panel||shown==b)return;shown=b;if(b){++perf_serial;performance_active=expanded;if(expanded)gpu_meter=std::make_shared<gpu_telemetry::Meter>();++generation;brightness_ready=false;EnableWindow(bright,FALSE);ShowWindow(panel,SW_SHOW);PostMessageW(panel,initialize_message,generation,0);}else{sample_active=false;performance_active=false;gpu_meter.reset();KillTimer(panel,1);if(brightness_notify){UnregisterPowerSettingNotification(brightness_notify);brightness_notify=nullptr;}brightness_events.reset();brightness_event_attempted=false;SendMessageW(frequency,CB_SHOWDROPDOWN,FALSE,0);brightness_read_pending=false;request_brightness();audio.Close();radios.Close();ShowWindow(panel,SW_HIDE);}}
  ~Panel(){sample_active=false;performance_active=false;if(worker.joinable())worker.join();if(display_worker.joinable())display_worker.join();if(brightness_worker.joinable())brightness_worker.join();if(brightness_model.pending){try{auto last=brightness_model.take();auto monitor=brightness_target;std::thread drain([last,monitor]{try{predator::ComSession com;write_brightness(monitor,*last);}catch(...){}});drain.join();}catch(...){}}if(brightness_notify)UnregisterPowerSettingNotification(brightness_notify);brightness_events.reset();gpu_meter.reset();audio.Close();radios.Close();Radios::Shutdown();}
- static void power_icon(HDC dc,RECT r,COLORREF ink,COLORREF paper) noexcept{gdi_engine::GlyphCanvas g(dc,(r.left+r.right)/2,(r.top+r.bottom)/2,r.right-r.left,ink,paper);g.curve(8,5,{{0,10},{2,22},{12,22},{22,22},{24,10},{16,5}});g.line(12,2,12,12);}
+ static void power_icon(HDC dc,RECT r,COLORREF ink,COLORREF paper) noexcept{gdi_engine::draw(dc,(r.left+r.right)/2,(r.top+r.bottom)/2,r.right-r.left,gdi_engine::Glyph::Power,ink,paper);}
+ // Use Explorer's native auto-hide setting, not window hiding or registry edits.
+ static APPBARDATA taskbar_data() noexcept{APPBARDATA data{};data.cbSize=static_cast<DWORD>(sizeof(data));data.hWnd=FindWindowW(L"Shell_TrayWnd",nullptr);return data;}
+ static int taskbar_state(APPBARDATA& data) noexcept{return data.hWnd?((SHAppBarMessage(ABM_GETSTATE,&data)&ABS_AUTOHIDE)?1:0):-1;}
+ void present_taskbar(int state){
+  const wchar_t* text=state<0?L"Barra de tareas no disponible":state==1?L"Mostrar siempre la barra de tareas":L"Ocultar automáticamente la barra de tareas";
+  set(taskbar,text);gdi_engine::set_gdi_engine_tooltip(taskbar,text);state_button(taskbar,state==1?gdi_engine::Glyph::TaskbarHide:gdi_engine::Glyph::Taskbar,state);
+ }
+ void refresh_taskbar(){auto data=taskbar_data();present_taskbar(taskbar_state(data));}
+ void toggle_taskbar(){
+  auto data=taskbar_data();const int state=taskbar_state(data);if(state<0){present_taskbar(state);return;}
+  // Windows 7+ always keeps the taskbar on top. ABM_SETSTATE returns TRUE
+  // even on failure, so verify actual state once after this explicit click.
+  data.lParam=ABS_ALWAYSONTOP|(state==0?ABS_AUTOHIDE:0);
+  SHAppBarMessage(ABM_SETSTATE,&data);
+  data=taskbar_data();const int observed=taskbar_state(data);present_taskbar(observed);
+  if(observed!=1-state)OutputDebugStringW(L"Taskbar auto-hide change not confirmed\n");
+ }
  void power_menu(){
   const gdi_engine::PopupItem items[]={
    {1,L"Suspender",true,false,[](HDC dc,RECT r,COLORREF ink,COLORREF paper){gdi_engine::draw_list_glyph(dc,gdi_engine::ListGlyph::Moon,r,ink,paper);}},
@@ -260,6 +273,7 @@ struct Panel{
   if(id==hz_id&&code==CBN_DROPDOWN){if(!reopening_frequency){SendMessageW(frequency,CB_SHOWDROPDOWN,FALSE,0);PostMessageW(panel,WM_APP+113,0,0);}return;}
   if(code==BN_CLICKED){if(id==wifi_id||id==bt_id){radios.Toggle(id==bt_id);refresh_radios();}else if(id==mic_id){auto v=audio.Read();if(v.mic>=0&&FAILED(audio.Mic(v.mic==0)))ui_status::show(parent,L"No se pudo cambiar el micrófono");refresh_audio(false);}
    else if(id==touch_id){return;} // Indicator only; Fn+F10 owns the hardware state.
+   else if(id==taskbar_id)toggle_taskbar();
    else if(id==power_id)power_menu();
    else if(id==mute_id){if(FAILED(audio.Mute(!audio.Read().muted)))ui_status::show(parent,L"No se pudo cambiar el audio");refresh_audio(false);}
    else if(id==audio_advanced_id){advanced_audio::show(audio_advanced,font);refresh_audio(true);}
@@ -283,7 +297,7 @@ struct Panel{
   const auto green=dark_ui::dark_mode?RGB(101,199,124):RGB(42,144,76);
   pred(48,31,dark_ui::PG::ExtraBatteryLevel,green);pred(34,82,dark_ui::PG::ActionBattery,theme.muted);
   pred(37,card_top+18,dark_ui::PG::ModuleLighting);pred(37,slider_y+13,dark_ui::PG::ModuleLighting,theme.muted);pred(282,slider_y+13,dark_ui::PG::ModuleLighting);
-  sound_icon(dc,rect(327,card_top+10,343,card_top+26),theme.text,theme.surface);glyph(37,combo_y+15,gdi_engine::Glyph::System);glyph(335,combo_y+15,gdi_engine::Glyph::System);pred(335,combo2_y+15,dark_ui::PG::OsdMicActive);
+  gdi_engine::draw_ui_glyph(dc,p(335),p(card_top+18),p(16),gdi_engine::Glyph::Volume,theme.text,theme.surface);glyph(37,combo_y+15,gdi_engine::Glyph::System);glyph(335,combo_y+15,gdi_engine::Glyph::System);pred(335,combo2_y+15,dark_ui::PG::OsdMicActive);
   if(self->expanded){
    dark_ui::rounded(dc,rect(16,metrics_y-gap,602,self->height()-gap),p(8),theme.surface,theme.border);
    pred(38,metrics_y+10,dark_ui::PG::PowerCpu);pred(324,metrics_y+10,dark_ui::PG::PowerGpu);glyph(38,metrics2_y+10,gdi_engine::Glyph::Memory);glyph(324,metrics2_y+10,gdi_engine::Glyph::Memory);
