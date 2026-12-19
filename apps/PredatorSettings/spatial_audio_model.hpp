@@ -21,4 +21,12 @@ inline bool simple_active(const Settings& s,const GuidBytes& selected) noexcept 
 inline bool simple_off(const Settings& s,const GuidBytes& selected) noexcept {return word(s,0)==0&&word(s,64)==0&&selected==none&&guid(s,12)==none&&guid(s,28)==none;}
 inline Settings activate(Settings s,const Descriptor& d) noexcept {put(s,0,1);put(s,4,word(d,0x314));put(s,8,1);put(s,12,guid(d,0x300));put(s,28,guid(d,0x300));put(s,60,1);put(s,68,word(d,0x318)!=0?1u:0u);return s;}
 inline Settings deactivate(Settings s) noexcept {put(s,0,0);put(s,12,none);put(s,68,0);return s;}
+// A transition always starts from fresh settings, including the normalized OFF state.
+// The descriptor must come from the current endpoint, not a hard-coded GUID list.
+inline bool plan_transition(const Settings& before,const GuidBytes& selected,const GuidBytes& target,const Descriptor* descriptor,Settings& desired) noexcept {
+ if(target==selected||(!simple_active(before,selected)&&!simple_off(before,selected)))return false;
+ if(target==none){if(!simple_active(before,selected))return false;desired=deactivate(before);return true;}
+ if(!descriptor||!eligible(*descriptor)||guid(*descriptor,0x300)!=target)return false;
+ desired=activate(before,*descriptor);return true;
+}
 }

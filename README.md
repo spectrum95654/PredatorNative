@@ -107,6 +107,10 @@ La v0.6.8 usa GDINativeHost, el editor térmico con vista alternativa, el pintor
 
 En v0.6.8 se corrige la colisión de identificadores de Sistema y se unifican las vistas térmicas. Véase `docs/CORRECCIONES_v0.6.8.md`.
 
+### v0.6.10 — Modern Standby y sonido espacial
+
+Detección de S0 mediante capacidades del sistema y solicitud nativa de pantalla apagada en equipos AoAc. En audio avanzado se permiten nuevas transiciones experimentales desde OFF o entre proveedores licenciados en el endpoint probado. Véase `docs/CORRECCIONES_v0.6.10.md` para las pruebas y límites.
+
 ### v0.6.9 — Suspensión, Energía CPU y sonido espacial
 
 Correcciones sobre v0.6.8 con GDIEngine v0.9.17 como referencia de desarrollo y `main` como origen de FetchContent. La interfaz espacial es experimental y solo escribe en el escenario verificado; consulta `docs/CORRECCIONES_v0.6.9.md` antes de probarla.

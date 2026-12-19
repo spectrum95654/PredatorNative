@@ -260,6 +260,14 @@ struct Panel{
    {2,L"Apagar",true,false,power_icon},
    {3,L"Reiniciar",true,false,[](HDC dc,RECT r,COLORREF ink,COLORREF paper){gdi_engine::draw_list_glyph(dc,gdi_engine::ListGlyph::Refresh,r,ink,paper);}}};
   auto n=gdi_engine::popup_menu(power,items,3,true);if(!n)return;
+  // S0 low-power idle is not S3: SetSuspendState may reject it with Win32 50.
+  // Request screen-off through the native window path; Windows manages S0 entry.
+  // A successful post is not proof that the system reached low-power idle.
+  if(n==1){SYSTEM_POWER_CAPABILITIES caps{};if(GetPwrCapabilities(&caps)&&caps.AoAc){
+   HWND root=GetAncestor(parent,GA_ROOT);if(!root||!PostMessageW(root,WM_SYSCOMMAND,SC_MONITORPOWER,2))ui_status::show(parent,L"No se pudo solicitar espera moderna (S0).");
+   else OutputDebugStringW(L"PredatorNative: requested S0 screen-off; entry managed by Windows\n");
+   return;
+  }}
   HANDLE token=nullptr;if(!OpenProcessToken(GetCurrentProcess(),TOKEN_ADJUST_PRIVILEGES|TOKEN_QUERY,&token)){ui_status::show(parent,L"No se pudo obtener permiso de apagado.");return;}
   TOKEN_PRIVILEGES tp{},previous{};DWORD size=sizeof(previous);tp.PrivilegeCount=1;tp.Privileges[0].Attributes=SE_PRIVILEGE_ENABLED;
   bool allowed=LookupPrivilegeValueW(nullptr,SE_SHUTDOWN_NAME,&tp.Privileges[0].Luid)!=FALSE;

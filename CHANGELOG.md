@@ -1,3 +1,9 @@
+# v0.6.10 — Espera moderna y transiciones de sonido espacial
+
+- Suspender: consulta capacidades de energía mediante GetPwrCapabilities. Para AoAc (S0) solicita apagado de pantalla con WM_SYSCOMMAND / SC_MONITORPOWER; Windows decide la entrada efectiva en Modern Standby. No se sustituye por hibernación ni se cambia BIOS/registro. S3 conserva SetSuspendState y el privilegio temporal.
+- Audio espacial: permite OFF → proveedor licenciado, proveedor → proveedor y proveedor → OFF en el endpoint y ABI ya identificados. Construye cada solicitud desde una lectura fresca; no depende de una captura guardada al abrir el popup. Mantiene verificación y restauración ante fallo. Nuevas transiciones experimentales.
+- GDIEngine intacto; 15/15 pruebas portables. Compilación MSVC y pruebas reales S0/DTS pendientes.
+
 # v0.6.9 — Suspensión, valores bloqueados de CPU y sonido espacial experimental
 
 - Controles: Suspender usa el mismo privilegio temporal `SeShutdownPrivilege` de Apagar y Reiniciar; diagnóstico Win32 y restauración del estado del token.
