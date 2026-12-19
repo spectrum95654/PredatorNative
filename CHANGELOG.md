@@ -1,3 +1,11 @@
+# v0.6.9 — Suspensión, valores bloqueados de CPU y sonido espacial experimental
+
+- Controles: Suspender usa el mismo privilegio temporal `SeShutdownPrivilege` de Apagar y Reiniciar; diagnóstico Win32 y restauración del estado del token.
+- Energía CPU: valores dinámicos bloqueados en ámbar y valores de perfiles predefinidos en azul; valores editables conservan los controles originales. Celdas y leyenda compuestas con GDIEngine, con adaptación a temas y alto contraste. No cambia la política energética.
+- Audio avanzado: selector de GDIEngine en lugar del enlace a Configuración; formatos enumerados por endpoint, filtrados por licencia y visibilidad. Worker por eventos, comprobación SHA-256 y ruta de escritura privada restringida al escenario probado. Lectura posterior y restauración ante fallo; no se amplía la escritura a DTS Headphone:X, otros endpoints o activación desde OFF sin estado original capturado.
+- GDIEngine desde `main`, sin modificar el motor ni añadir DLL propias. 15/15 pruebas portables con el ZIP local v0.9.17. Pendiente compilación MSVC y pruebas en Windows.
+- Véase `docs/CORRECCIONES_v0.6.9.md`.
+
 # v0.6.8 — Correcciones de Sistema y Térmico con GDIEngine v0.9.17
 
 - Sistema: elimina colisión ID 170 entre tarjeta de hardware y restauración; tarjeta usa 171. IDs compartidos con comprobación de unicidad en compilación y prueba portable. Permite reintentar registro de clase tras fallo de creación y registra el ID fallido.

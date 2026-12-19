@@ -106,3 +106,7 @@ Requiere GDIEngine v0.9.17 o una revisión compatible en `main` (publicar primer
 La v0.6.8 usa GDINativeHost, el editor térmico con vista alternativa, el pintor de inventario y las métricas y paletas compartidas. Véase docs/AUDITORIA_GDIENGINE_v0.6.7.md.
 
 En v0.6.8 se corrige la colisión de identificadores de Sistema y se unifican las vistas térmicas. Véase `docs/CORRECCIONES_v0.6.8.md`.
+
+### v0.6.9 — Suspensión, Energía CPU y sonido espacial
+
+Correcciones sobre v0.6.8 con GDIEngine v0.9.17 como referencia de desarrollo y `main` como origen de FetchContent. La interfaz espacial es experimental y solo escribe en el escenario verificado; consulta `docs/CORRECCIONES_v0.6.9.md` antes de probarla.

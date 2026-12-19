@@ -260,13 +260,12 @@ struct Panel{
    {2,L"Apagar",true,false,power_icon},
    {3,L"Reiniciar",true,false,[](HDC dc,RECT r,COLORREF ink,COLORREF paper){gdi_engine::draw_list_glyph(dc,gdi_engine::ListGlyph::Refresh,r,ink,paper);}}};
   auto n=gdi_engine::popup_menu(power,items,3,true);if(!n)return;
-  if(n==1){if(!SetSuspendState(FALSE,FALSE,FALSE))ui_status::show(parent,L"No se pudo suspender.");return;}
   HANDLE token=nullptr;if(!OpenProcessToken(GetCurrentProcess(),TOKEN_ADJUST_PRIVILEGES|TOKEN_QUERY,&token)){ui_status::show(parent,L"No se pudo obtener permiso de apagado.");return;}
   TOKEN_PRIVILEGES tp{},previous{};DWORD size=sizeof(previous);tp.PrivilegeCount=1;tp.Privileges[0].Attributes=SE_PRIVILEGE_ENABLED;
   bool allowed=LookupPrivilegeValueW(nullptr,SE_SHUTDOWN_NAME,&tp.Privileges[0].Luid)!=FALSE;
   if(allowed){SetLastError(ERROR_SUCCESS);allowed=AdjustTokenPrivileges(token,FALSE,&tp,sizeof(previous),&previous,&size)&&GetLastError()==ERROR_SUCCESS;}
-  BOOL ok=FALSE;if(allowed){ok=ExitWindowsEx(n==2?EWX_POWEROFF:EWX_REBOOT,SHTDN_REASON_MAJOR_APPLICATION|SHTDN_REASON_FLAG_PLANNED);AdjustTokenPrivileges(token,FALSE,&previous,0,nullptr,nullptr);}CloseHandle(token);
-  if(!ok)ui_status::show(parent,L"No se pudo iniciar la operación de energía.");
+  BOOL ok=FALSE;DWORD error=allowed?ERROR_SUCCESS:GetLastError();if(allowed){SetLastError(ERROR_SUCCESS);ok=n==1?SetSuspendState(FALSE,FALSE,FALSE):ExitWindowsEx(n==2?EWX_POWEROFF:EWX_REBOOT,SHTDN_REASON_MAJOR_APPLICATION|SHTDN_REASON_FLAG_PLANNED);error=ok?ERROR_SUCCESS:GetLastError();if(previous.PrivilegeCount)AdjustTokenPrivileges(token,FALSE,&previous,0,nullptr,nullptr);}CloseHandle(token);
+  if(!ok){auto text=std::wstring(n==1?L"No se pudo suspender":L"No se pudo iniciar la operación de energía")+L" (Win32 "+std::to_wstring(error)+L").";ui_status::show(parent,text.c_str());}
  }
  void command(int id,int code){if(updating||!shown)return;
   if(id==hz_id&&code==CBN_DROPDOWN){if(!reopening_frequency){SendMessageW(frequency,CB_SHOWDROPDOWN,FALSE,0);PostMessageW(panel,WM_APP+113,0,0);}return;}
