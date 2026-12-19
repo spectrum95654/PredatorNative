@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstring>
 #include <cstddef>
+#include <string_view>
 namespace spatial_audio {
 // Exact byte layouts observed in the x64 continuity record; never cast unaligned descriptors.
 using GuidBytes=std::array<std::uint8_t,16>;
@@ -19,6 +20,9 @@ inline void put(Settings& b,std::size_t offset,const GuidBytes& g) noexcept {std
 inline bool eligible(const Descriptor& d) noexcept {return word(d,0x310)==1&&word(d,0x314)!=0&&guid(d,0x300)!=none;}
 inline bool simple_active(const Settings& s,const GuidBytes& selected) noexcept {return word(s,0)==1&&word(s,64)==0&&selected!=none&&guid(s,12)==selected&&guid(s,28)==selected;}
 inline bool simple_off(const Settings& s,const GuidBytes& selected) noexcept {return word(s,0)==0&&word(s,64)==0&&selected==none&&guid(s,12)==none&&guid(s,28)==none;}
+// Compare dynamic endpoint identities, not a machine-specific whitelist.
+inline bool same_endpoint(std::wstring_view bound,std::wstring_view captured) noexcept {return !bound.empty()&&bound==captured;}
+inline bool writable_state(const Settings& s,const GuidBytes& selected,bool selected_eligible,bool has_eligible_format) noexcept {return has_eligible_format&&((simple_active(s,selected)&&selected_eligible)||simple_off(s,selected));}
 inline Settings activate(Settings s,const Descriptor& d) noexcept {put(s,0,1);put(s,4,word(d,0x314));put(s,8,1);put(s,12,guid(d,0x300));put(s,28,guid(d,0x300));put(s,60,1);put(s,68,word(d,0x318)!=0?1u:0u);return s;}
 inline Settings deactivate(Settings s) noexcept {put(s,0,0);put(s,12,none);put(s,68,0);return s;}
 // A transition always starts from fresh settings, including the normalized OFF state.

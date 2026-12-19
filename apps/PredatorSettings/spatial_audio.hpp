@@ -12,8 +12,7 @@
 #include <utility>
 namespace spatial_audio {
 // Private ABI: gated before loading the reader, and again immediately before writing.
-// Only the verified Realtek endpoint is writable. New transitions are experimental.
-inline constexpr wchar_t tested_endpoint[]=L"{0.0.0.00000000}.{4306cb36-d45e-4028-b5c2-5a2632d0b7a9}";
+// Evaluate capabilities per endpoint; new transports require native validation.
 struct Format {GuidBytes id{};std::wstring name;};
 struct View {std::wstring endpoint,status;std::vector<Format> formats;GuidBytes selected{};bool readable=false,writable=false;};
 struct Reading {Settings settings{};std::vector<Descriptor> descriptors;GuidBytes selected{};};
@@ -36,7 +35,7 @@ class Controller {
  bool initialize(){if(checked)return create!=nullptr;checked=true;if(!compatible())return false;library=LoadLibraryExW(L"Windows.Media.Devices.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);if(library)create=reinterpret_cast<CreateReader>(GetProcAddress(library,"Create_SpatialAudioDevicePropertyReader"));return create!=nullptr;}
  std::optional<Reading> read(const std::wstring& id){if(id.empty()||!initialize())return {};Microsoft::WRL::ComPtr<IUnknown> r;if(FAILED(create(id.c_str(),nullptr,r.GetAddressOf()))||!r)return {};std::uint32_t count=0;if(FAILED(method<ReadCount>(r.Get(),12)(r.Get(),&count))||!count||count>128)return {};Reading s;s.descriptors.resize(count);if(FAILED(method<ReadSettings>(r.Get(),13)(r.Get(),s.settings.data(),s.descriptors.data(),count*static_cast<std::uint32_t>(sizeof(Descriptor)))))return {};GUID g{};if(FAILED(method<ReadGuid>(r.Get(),25)(r.Get(),&g)))return {};static_assert(sizeof(g)==16);std::memcpy(s.selected.data(),&g,16);return s;}
  static const Descriptor* find(const Reading& r,const GuidBytes& id){for(auto& d:r.descriptors)if(eligible(d)&&guid(d,0x300)==id)return &d;return nullptr;}
- static bool known_active(const Reading& r){return simple_active(r.settings,r.selected)&&find(r,r.selected);}
+ static bool can_write(const Reading& r){return writable_state(r.settings,r.selected,find(r,r.selected)!=nullptr,std::any_of(r.descriptors.begin(),r.descriptors.end(),[](const Descriptor& d){return eligible(d);}));}
  static bool verify(const Reading& r,const GuidBytes& id){return id==none?simple_off(r.settings,r.selected):simple_active(r.settings,id)&&r.selected==id;}
  static HRESULT write(IUnknown* p,const std::wstring& endpoint,Settings s){return method<WriteSettings>(p,35)(p,endpoint.c_str(),s.data(),nullptr);}
 public:
@@ -44,9 +43,9 @@ public:
  ~Controller(){if(library)FreeLibrary(library);}
  void bind(std::wstring id){if(endpoint!=id){endpoint=std::move(id);message.clear();last.reset();confirmed.reset();write_fault=false;}}
  View refresh(){View v;v.endpoint=endpoint;if(endpoint.empty()){v.status=L"Sin dispositivo de salida";return v;}last=read(endpoint);if(!last){v.status=initialize()?L"Sonido espacial no disponible":L"ABI de Windows no verificada";return v;}v.readable=true;v.formats.push_back({none,L"Desactivado"});for(auto& d:last->descriptors){if(!eligible(d))continue;std::wstring name;for(std::size_t i=0;i<256;++i){std::uint16_t ch{};std::memcpy(&ch,d.data()+2*i,2);if(!ch)break;name.push_back(static_cast<wchar_t>(ch));}if(!name.empty()&&std::none_of(v.formats.begin(),v.formats.end(),[&](const Format& f){return f.id==guid(d,0x300);}))v.formats.push_back({guid(d,0x300),std::move(name)});}
- v.selected=last->selected;if(confirmed&&v.selected!=*confirmed){message.clear();confirmed.reset();}v.writable=!write_fault&&endpoint==tested_endpoint&&(known_active(*last)||simple_off(last->settings,last->selected));v.status=!message.empty()?message:write_fault?L"Escritura bloqueada tras un error":v.writable?L"":L"Solo lectura: estado o salida no validados";return v;}
- void select(const std::wstring& captured,const GuidBytes& target){message.clear();confirmed.reset();if(captured!=endpoint||endpoint!=tested_endpoint||write_fault){message=L"Salida o escritura no validada";return;}if(!compatible()){write_fault=true;message=L"Binarios de Windows cambiaron; escritura bloqueada";return;}auto before=read(captured);if(!before){message=L"No se pudo leer la configuración";return;}if(target==before->selected)return;Settings desired{};
- if((!known_active(*before)&&!simple_off(before->settings,before->selected))||!plan_transition(before->settings,before->selected,target,find(*before,target),desired)){message=L"Estado o formato no compatible";return;}
+ v.selected=last->selected;if(confirmed&&v.selected!=*confirmed){message.clear();confirmed.reset();}v.writable=!write_fault&&can_write(*last)&&v.formats.size()>1&&std::any_of(v.formats.begin(),v.formats.end(),[&](const Format& f){return f.id==v.selected;});v.status=!message.empty()?message:write_fault?L"Escritura bloqueada tras un error":v.writable?L"":L"Solo lectura: estado o salida no validados";return v;}
+ void select(const std::wstring& captured,const GuidBytes& target){message.clear();confirmed.reset();if(!same_endpoint(endpoint,captured)||write_fault){message=L"Salida o escritura no validada";return;}if(!compatible()){write_fault=true;message=L"Binarios de Windows cambiaron; escritura bloqueada";return;}auto before=read(captured);if(!before){message=L"No se pudo leer la configuración";return;}if(target==before->selected)return;Settings desired{};
+ if(!can_write(*before)||!plan_transition(before->settings,before->selected,target,find(*before,target),desired)){message=L"Estado o formato no compatible";return;}
  Microsoft::WRL::ComPtr<IUnknown> policy;if(FAILED(CoCreateInstance(policy_class,nullptr,0x17,policy_iid,reinterpret_cast<void**>(policy.GetAddressOf())))||!policy){message=L"No se pudo abrir la política de audio";return;}
  const auto hr=write(policy.Get(),captured,desired);Sleep(1500);auto after=read(captured);if(SUCCEEDED(hr)&&after&&verify(*after,target)){confirmed=target;return;}
  // Do not write again if Windows left the original settings intact.

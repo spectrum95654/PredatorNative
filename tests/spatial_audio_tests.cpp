@@ -23,5 +23,16 @@ int main(){
  put(off,64,1);if(plan_transition(off,none,dts,&dd,planned))return 12;
  put(off,64,0);std::memcpy(dd.data()+0x310,&zero,4);if(plan_transition(off,none,dts,&dd,planned))return 13;
  if(plan_transition(off,none,none,nullptr,planned))return 14;
+ // Multiple endpoint identifiers must work identically; reject stale commands.
+ constexpr auto realtek=L"{0.0.0.00000000}.{realtek}";
+ constexpr auto bluetooth=L"{0.0.0.00000000}.{bluetooth}";
+ constexpr auto usb=L"{0.0.0.00000000}.{usb}";
+ for(auto id:{realtek,bluetooth,usb})if(!same_endpoint(id,id))return 15;
+ if(same_endpoint(realtek,bluetooth)||same_endpoint(bluetooth,usb)||same_endpoint(L"",L""))return 16;
+ if(!writable_state(off,none,false,true)||!writable_state(s,original,true,true))return 17;
+ if(writable_state(off,none,false,false)||writable_state(s,original,false,true)||writable_state(s,original,true,false))return 18;
+ put(off,64,1);if(writable_state(off,none,false,true))return 19;put(off,64,0);
+ std::memcpy(dd.data()+0x310,&one,4);
+ if(!plan_transition(off,none,dts,&dd,planned)||!writable_state(planned,dts,true,true))return 20;
  std::cout<<"Spatial audio byte model OK\n";return 0;
 }

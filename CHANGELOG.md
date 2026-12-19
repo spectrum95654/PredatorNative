@@ -1,3 +1,9 @@
+# v0.6.15 — Sonido espacial por dispositivo
+
+- Eliminado el identificador Realtek fijo; evaluar cada salida por sus proveedores licenciados y estado.
+- Conservadas las huellas SHA-256, el destino capturado, la validación de estado y la restauración ante fallo.
+- Pruebas de identidad y capacidades; Bluetooth/USB pendientes de validación real. GDIEngine, WNF, suspensión e interfaz intactos.
+
 # v0.6.14 — Ahorro de energía nativo
 
 - Escritura WNF probada por el usuario en build 26300.10253 con CA conectada. Estado visual confirmado desde EnergySaverState, icono verde activo. Sin avisos de éxito. Notificación y verificación diferida única, sin polling adicional.

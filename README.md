@@ -128,3 +128,6 @@ Ahorro de energía nativo con WNF, estado confirmado y cambios silenciosos. Véa
 
 ### v0.6.13
 Requiere GDIEngine v0.9.19. Reloj y luz nocturna integrados; ahorro de energía en solo lectura hasta validar su interfaz de escritura. Véase `docs/WINDOWS_TOGGLES_v0.6.13.md`.
+
+### v0.6.15
+Sonido espacial por capacidades de cada salida, sin identificador Realtek fijo. Bluetooth y USB pendientes de validación nativa. Véase `docs/SPATIAL_ENDPOINTS_v0.6.15.md`.
