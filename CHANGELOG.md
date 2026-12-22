@@ -1,3 +1,9 @@
+# v0.6.16 — Formato del código
+
+- Formato del código C++ con clang-format (.clang-format). Sin cambios de lógica.
+- La comprobación de GDIEngine en CMake acepta saltos de línea en la lista de iconos.
+- Compilación nativa MSVC pendiente.
+
 # v0.6.15 — Sonido espacial por dispositivo
 
 - Eliminado el identificador Realtek fijo; evaluar cada salida por sus proveedores licenciados y estado.

@@ -5,5 +5,14 @@
 #endif
 namespace predator {
 SYSTEM_POWER_STATUS power_status();
-class OperationLock { HANDLE h_=nullptr;public: OperationLock();~OperationLock();OperationLock(const OperationLock&)=delete;OperationLock& operator=(const OperationLock&)=delete;};
+
+class OperationLock {
+    HANDLE h_ = nullptr;
+
+public:
+    OperationLock();
+    ~OperationLock();
+    OperationLock(const OperationLock &) = delete;
+    OperationLock &operator=(const OperationLock &) = delete;
+};
 }

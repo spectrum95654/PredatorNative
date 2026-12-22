@@ -12,7 +12,7 @@ enum class Kind { Hotkeys, RestoreRgb };
 std::wstring user_sid();
 Microsoft::WRL::ComPtr<IRegisteredTask> find(Kind kind);
 bool enabled(Kind kind);
-void configure(Kind kind,bool enable,const std::filesystem::path& executable);
+void configure(Kind kind, bool enable, const std::filesystem::path &executable);
 void run(Kind kind);
 void stop(Kind kind);
 }
