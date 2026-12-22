@@ -32,6 +32,7 @@
 #include <commdlg.h>
 #include "settings_model.hpp"
 #include "dark_ui.hpp"
+#include "windows_theme.hpp"
 #include <GDIWindow.hpp>
 #include <GDIDialog.hpp>
 #include <GDIColorPicker.hpp>
@@ -911,7 +912,7 @@ void transfer_preferences(HWND h, bool importing) {
         if (importing) {
             preferences_store::import_settings(file);
             auto s = preferences_store::load();
-            ui.dark = s.dark;
+            ui.dark = windows_theme::read_dark().value_or(s.dark);
             dark_ui::set_theme(ui.dark);
             gdi_engine::set_container_background(h, dark_ui::bg);
             gdi_engine::set_window_theme(h, ui.dark);
@@ -1663,7 +1664,7 @@ void refresh_header_clock(HWND h) {
 
 void make_ui(HWND h) {
     auto stored = preferences_store::load();
-    ui.dark = stored.dark;
+    ui.dark = windows_theme::read_dark().value_or(stored.dark);
     dark_ui::set_theme(ui.dark);
     gdi_engine::set_window_theme(h, ui.dark);
     gdi_engine::set_container_background(h, dark_ui::bg);
@@ -1991,6 +1992,20 @@ void show_page(HWND h, int module, int page, bool initial) {
     if (module != 0)
         fit_window(h);
     RedrawWindow(h, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+}
+
+// Aplica el tema a la aplicación y guarda la preferencia.
+void apply_theme(HWND h, bool dark) {
+    if (ui.dark == dark)
+        return;
+    ui.dark = dark;
+    preferences_store::save_dark(ui.dark);
+    dark_ui::set_theme(ui.dark);
+    gdi_engine::set_container_background(h, dark_ui::bg);
+    gdi_engine::set_window_theme(h, ui.dark);
+    ui.header.set_dark(ui.dark);
+    gdi_engine::apply_window_frame(h, ui.dark);
+    RedrawWindow(h, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
 }
 
 LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
@@ -2460,6 +2475,14 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
             ShowWindow(h, SW_HIDE);
             finish_close(h);
             return 0;
+        case WM_SETTINGCHANGE:
+            // El tema cambió desde Windows.
+            if (ui.ready && !ui.close_pending && l &&
+                wcscmp(reinterpret_cast<const wchar_t *>(l), L"ImmersiveColorSet") == 0) {
+                if (auto dark = windows_theme::read_dark())
+                    apply_theme(h, *dark);
+            }
+            break;
         case WM_COMMAND: {
             int id = LOWORD(w);
             auto code = HIWORD(w);
@@ -2468,14 +2491,9 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
                 return 0;
 
             if (id == 900 && code == BN_CLICKED) {
-                ui.dark = !ui.dark;
-                preferences_store::save_dark(ui.dark);
-                dark_ui::set_theme(ui.dark);
-                gdi_engine::set_container_background(h, dark_ui::bg);
-                gdi_engine::set_window_theme(h, ui.dark);
-                ui.header.set_dark(ui.dark);
-                gdi_engine::apply_window_frame(h, ui.dark);
-                RedrawWindow(h, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+                apply_theme(h, !ui.dark);
+                if (!windows_theme::write(ui.dark))
+                    ui_status::show(h, L"No se pudo cambiar el tema de Windows");
                 return 0;
             }
             if (id == 901 && code == BN_CLICKED) {

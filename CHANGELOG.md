@@ -1,3 +1,9 @@
+# v0.6.17 — Tema de Windows
+
+- El botón de tema cambia Windows (aplicaciones y sistema) y PredatorNative a la vez.
+- La aplicación sigue el tema de Windows al iniciar y al cambiarlo desde Configuración.
+- Pendiente de validación en Windows.
+
 # v0.6.16 — Formato del código
 
 - Formato del código C++ con clang-format (.clang-format). Sin cambios de lógica.
