@@ -168,9 +168,9 @@ int main() {
     check(encode(cp).find("rgb_version") == std::string::npos);
     // El tema lo decide Windows: ya no se guarda, y los archivos antiguos siguen cargando.
     check(encoded.find("Dark=") == std::string::npos);
-    auto legacy = encoded;
-    legacy.insert(legacy.find("[RGB]"), "Dark=1\n");
-    check(encode(decode(legacy)) == encode(decode(encoded)));
+    auto old_theme = encoded;
+    old_theme.insert(old_theme.find("[RGB]"), "Dark=1\n");
+    check(encode(decode(old_theme)) == encode(decode(encoded)));
     check(encoded.find("BrightnessStep=") == std::string::npos);
     std::cout
         << "Unified settings: defaults, round trip, section preservation, non-destructive recovery, presets\n";
