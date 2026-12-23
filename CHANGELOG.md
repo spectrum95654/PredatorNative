@@ -1,3 +1,16 @@
+# v0.6.19 — El tema lo decide Windows
+
+- settings.ini ya no guarda ni lee Dark=. Los archivos antiguos siguen cargando.
+- Si no se puede leer el tema de Windows, se usa el claro.
+- Compilación nativa y pruebas pendientes.
+
+# v0.6.18 — Sliders y menú de la bandeja
+
+- Brillo y Volumen se pintan sobre el color de su tarjeta, sin rectángulo de fondo.
+- Menú de la bandeja más estrecho, anclado al icono y fuera de la barra de tareas.
+- Requiere GDIEngine 0.9.24.
+- Compilación nativa MSVC pendiente.
+
 # v0.6.17 — Tema de Windows
 
 - El botón de tema cambia Windows (aplicaciones y sistema) y PredatorNative a la vez.

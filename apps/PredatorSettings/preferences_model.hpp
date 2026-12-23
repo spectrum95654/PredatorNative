@@ -19,15 +19,15 @@ struct Settings {
     thermal_model::Settings thermal{};
     cpu_presets::Settings cpu{};
     predator::cooling::Preferences cooling{};
-    bool cooling_close_on_blur = false, dark = false;
+    bool cooling_close_on_blur = false;
 };
 
 inline std::string encode(const Settings &s) {
     if (!predator::cooling::valid(s.cooling))
         throw std::runtime_error("Invalid cooling preferences");
-    return "[General]\nSchemaVersion=2\nDark=" + std::to_string(s.dark) + "\n[RGB]\n" +
-           rgb::encode(s.lighting) + "[Hotkeys]\n" + hotkeys_model::encode(s.hotkeys) + "[Thermal]\n" +
-           thermal_model::encode(s.thermal) + "[CpuPower]\n" + cpu_presets::encode(s.cpu) +
+    return "[General]\nSchemaVersion=2\n[RGB]\n" + rgb::encode(s.lighting) + "[Hotkeys]\n" +
+           hotkeys_model::encode(s.hotkeys) + "[Thermal]\n" + thermal_model::encode(s.thermal) +
+           "[CpuPower]\n" + cpu_presets::encode(s.cpu) +
            "[Cooling]\nCpuSpeed=" + std::to_string(s.cooling.cpu) +
            "\nGpuSpeed=" + std::to_string(s.cooling.gpu) + "\nManualMask=" + std::to_string(s.cooling.mask) +
            "\nCloseOnBlur=" + (s.cooling_close_on_blur ? "1" : "0") + "\n";
@@ -77,8 +77,6 @@ inline Settings decode(std::string_view text) {
         }
     };
     lines(body[0], [&](auto l) {
-        if (l == "Dark=1")
-            s.dark = true;
         if (l.substr(0, 14) == "SchemaVersion=" && l != "SchemaVersion=1" && l != "SchemaVersion=2")
             throw std::runtime_error("Unsupported settings schema");
     });

@@ -166,12 +166,12 @@ int main() {
     check(decode(encode(focus)).cooling_close_on_blur);
     check(!decode(encoded + "CloseOnBlur=9\n").cooling_close_on_blur);
     check(encode(cp).find("rgb_version") == std::string::npos);
-    auto appearance = s;
-    appearance.dark = true;
-    auto restored = decode(encode(appearance));
-    check(restored.dark);
-    check(!decode(encoded).dark);
-    check(encode(appearance).find("BrightnessStep=") == std::string::npos);
+    // El tema lo decide Windows: ya no se guarda, y los archivos antiguos siguen cargando.
+    check(encoded.find("Dark=") == std::string::npos);
+    auto legacy = encoded;
+    legacy.insert(legacy.find("[RGB]"), "Dark=1\n");
+    check(encode(decode(legacy)) == encode(decode(encoded)));
+    check(encoded.find("BrightnessStep=") == std::string::npos);
     std::cout
         << "Unified settings: defaults, round trip, section preservation, non-destructive recovery, presets\n";
 }

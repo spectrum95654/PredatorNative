@@ -912,7 +912,7 @@ void transfer_preferences(HWND h, bool importing) {
         if (importing) {
             preferences_store::import_settings(file);
             auto s = preferences_store::load();
-            ui.dark = windows_theme::read_dark().value_or(s.dark);
+            ui.dark = windows_theme::read_dark().value_or(false);
             dark_ui::set_theme(ui.dark);
             gdi_engine::set_container_background(h, dark_ui::bg);
             gdi_engine::set_window_theme(h, ui.dark);
@@ -1664,7 +1664,7 @@ void refresh_header_clock(HWND h) {
 
 void make_ui(HWND h) {
     auto stored = preferences_store::load();
-    ui.dark = windows_theme::read_dark().value_or(stored.dark);
+    ui.dark = windows_theme::read_dark().value_or(false);
     dark_ui::set_theme(ui.dark);
     gdi_engine::set_window_theme(h, ui.dark);
     gdi_engine::set_container_background(h, dark_ui::bg);
@@ -1994,12 +1994,11 @@ void show_page(HWND h, int module, int page, bool initial) {
     RedrawWindow(h, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
 }
 
-// Aplica el tema a la aplicación y guarda la preferencia.
+// Aplica el tema a la aplicación; la preferencia es la de Windows.
 void apply_theme(HWND h, bool dark) {
     if (ui.dark == dark)
         return;
     ui.dark = dark;
-    preferences_store::save_dark(ui.dark);
     dark_ui::set_theme(ui.dark);
     gdi_engine::set_container_background(h, dark_ui::bg);
     gdi_engine::set_window_theme(h, ui.dark);

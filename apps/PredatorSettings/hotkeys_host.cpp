@@ -419,6 +419,41 @@ struct Host {
         }
     }
 
+    // Punto de anclaje: el icono de la bandeja, fuera de la barra de tareas.
+    POINT tray_anchor(POINT cursor) const {
+        POINT pt = cursor;
+        NOTIFYICONIDENTIFIER id{};
+        id.cbSize = sizeof(id);
+        id.hWnd = window;
+        id.uID = tray_id;
+        RECT icon_rect{};
+        if (SUCCEEDED(Shell_NotifyIconGetRect(&id, &icon_rect)))
+            pt = {icon_rect.left, (icon_rect.top + icon_rect.bottom) / 2};
+
+        // Sale por el borde interior de la barra (también si se oculta sola).
+        APPBARDATA bar{};
+        bar.cbSize = sizeof(bar);
+        if (SHAppBarMessage(ABM_GETTASKBARPOS, &bar) && PtInRect(&bar.rc, pt)) {
+            if (bar.uEdge == ABE_BOTTOM)
+                pt.y = bar.rc.top;
+            else if (bar.uEdge == ABE_TOP)
+                pt.y = bar.rc.bottom;
+            else if (bar.uEdge == ABE_LEFT)
+                pt.x = bar.rc.right;
+            else
+                pt.x = bar.rc.left;
+        }
+
+        // Nunca fuera del área de trabajo del monitor donde está el icono.
+        MONITORINFO mi{};
+        mi.cbSize = sizeof(mi);
+        if (GetMonitorInfoW(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mi)) {
+            pt.x = pt.x < mi.rcWork.left ? mi.rcWork.left : pt.x > mi.rcWork.right ? mi.rcWork.right : pt.x;
+            pt.y = pt.y < mi.rcWork.top ? mi.rcWork.top : pt.y > mi.rcWork.bottom ? mi.rcWork.bottom : pt.y;
+        }
+        return pt;
+    }
+
     void menu(const std::optional<predator::ProfileStatus> &status, POINT pt) {
         const gdi_engine::PopupIconPainter icons[] = {
             gdi_engine::predator_action_icon<gdi_engine::PredatorGlyph::ProfileEco>,
@@ -434,8 +469,11 @@ struct Host {
                            status && bool(status->available & predator::profile_bit(p)),
                            status && status->current == p, icons[i]};
         }
+        const POINT anchor = tray_anchor(pt);
+        // La ventana anfitriona se mueve al icono para usar la escala DPI de ese monitor.
+        SetWindowPos(window, HWND_TOPMOST, anchor.x, anchor.y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
         SetForegroundWindow(window);
-        auto cmd = gdi_engine::popup_context_menu(window, pt, rows, 7);
+        auto cmd = gdi_engine::popup_context_menu_compact(window, anchor, rows, 7);
         PostMessageW(window, WM_NULL, 0, 0);
         if (cmd == 1)
             open_settings();

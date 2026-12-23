@@ -154,7 +154,6 @@ inline void save_all(const Settings &s) {
     next.cpu = before.cpu;
     next.cooling = before.cooling;
     next.cooling_close_on_blur = before.cooling_close_on_blur;
-    next.dark = before.dark;
     write_changed(before, next);
 }
 
@@ -175,14 +174,6 @@ inline void save_cooling_close_on_blur(bool value) {
         return;
     s.cooling_close_on_blur = value;
     write_unlocked(path(), s);
-}
-
-inline void save_dark(bool value) {
-    Lock l;
-    auto s = load_unlocked();
-    auto next = s;
-    next.dark = value;
-    write_changed(s, next);
 }
 
 inline void save_cpu(const cpu_presets::Settings &cpu) {

@@ -462,6 +462,9 @@ struct Panel {
                       32, true);
         volume = add(gdi_engine::NativeHostKind::Slider, L"", TBS_NOTICKS | WS_TABSTOP, 370, slider_y, 220,
                      26, volume_id);
+        // Ambos están sobre una tarjeta: sin rectángulo del color del fondo general.
+        for (HWND s : {bright, volume})
+            gdi_engine::set_slider_style(s, {true, true});
         projection = combo(project_id, 53, combo_y, 240);
         for (auto x : {L"Solo pantalla del PC", L"Duplicar", L"Extender", L"Solo segunda pantalla"})
             append(projection, x);
