@@ -1360,7 +1360,6 @@ void start_cooling(HWND h, std::optional<cooling::Request> request, bool full) {
             Ui::WorkResult result;
             result.fans_read = request.has_value() || full;
             try {
-                ComSession com;
                 OperationLock lock;
                 if (thermal_panel::active()) {
                     result.fans_read = false;
@@ -2776,6 +2775,7 @@ int gui(HINSTANCE inst) {
     ui.hotkeys.join_for_shutdown();
     if (IsWindow(h))
         DestroyWindow(h);
+    ui.controls.flush_tasks();
     if (ui.font)
         DeleteObject(ui.font);
     if (ui.heading)
@@ -2806,6 +2806,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
         if (!valid)
             return 2;
         SetProcessDPIAware();
+        // Joins every Core thread and cancels subscriptions on all exit paths.
+        predator::wmi::ShutdownGuard wmi_core;
         if (mode == L"--hotkeys")
             return hotkeys_host::run(inst);
         if (mode == L"--restore")

@@ -6,7 +6,6 @@
 #include "predator/session.hpp"
 #include "predator/profiles.hpp"
 #include "predator/platform.hpp"
-#include "predator/wmi.hpp"
 #include <dbt.h>
 extern "C" {
 #include <hidsdi.h>

@@ -1,7 +1,7 @@
 #include "predator/sensors.hpp"
 #include "predator/protocol.hpp"
 #include "predator/platform.hpp"
-#include "predator/wmi.hpp"
+#include "predator/acer.hpp"
 
 namespace predator {
 std::optional<uint16_t> read_sensor(SensorChannel channel, const std::atomic<bool> *active) {
@@ -10,7 +10,6 @@ std::optional<uint16_t> read_sensor(SensorChannel channel, const std::atomic<boo
     OperationLock lock;
     if (!sensor_read_allowed(active))
         return {};
-    Wmi w(L"ROOT\\WMI");
     uint32_t selector = 0;
     bool temperature = false;
     switch (channel) {
@@ -37,10 +36,10 @@ std::optional<uint16_t> read_sensor(SensorChannel channel, const std::atomic<boo
     }
     if (!sensor_read_allowed(active))
         return {};
-    return sensor_value(w.acer_call(L"AcerGamingFunction", L"GetGamingSysInfo", selector), temperature);
+    return sensor_value(acer::gaming(wmi::Lane::Sensors, L"GetGamingSysInfo", selector), temperature);
 }
 
-// Shared temperature-only batch for visible Performance; one WMI connection,
+// Shared temperature-only batch for visible Performance; one reused WMI lane,
 // no fan reads; GPU temperature comes from Acer WMI.
 Sensors read_temperatures(bool gpu, const std::atomic<bool> *active) {
     Sensors out;
@@ -49,12 +48,11 @@ Sensors read_temperatures(bool gpu, const std::atomic<bool> *active) {
     OperationLock lock;
     if (!sensor_read_allowed(active))
         return out;
-    Wmi w(L"ROOT\\WMI");
     auto get = [&](uint32_t selector) -> std::optional<uint16_t> {
         if (!sensor_read_allowed(active))
             return {};
         try {
-            return sensor_value(w.acer_call(L"AcerGamingFunction", L"GetGamingSysInfo", selector), true);
+            return sensor_value(acer::gaming(wmi::Lane::Sensors, L"GetGamingSysInfo", selector), true);
         } catch (...) {
             return {};
         }
@@ -72,11 +70,10 @@ Sensors read_sensors(bool gpu, bool aux, const std::atomic<bool> *active) {
     OperationLock lock;
     if (!sensor_read_allowed(active))
         return {};
-    Wmi w(L"ROOT\\WMI");
     auto get = [&](uint32_t s, bool t) -> std::optional<uint16_t> {
         if (!sensor_read_allowed(active))
             return {};
-        return sensor_value(w.acer_call(L"AcerGamingFunction", L"GetGamingSysInfo", s), t);
+        return sensor_value(acer::gaming(wmi::Lane::Sensors, L"GetGamingSysInfo", s), t);
     };
     Sensors out;
     out.cpu_c = get(0x0101, true);

@@ -1,6 +1,6 @@
 #include "predator/battery.hpp"
 #include "predator/platform.hpp"
-#include "predator/wmi.hpp"
+#include "predator/acer.hpp"
 #include <stdexcept>
 #include <setupapi.h>
 #include <winioctl.h>
@@ -10,16 +10,14 @@
 namespace predator {
 BatteryLimit read_battery_limit() {
     OperationLock l;
-    Wmi w(L"ROOT\\WMI");
-    return w.battery_limit();
+    return acer::battery_limit();
 }
 
 void set_battery_limit(bool enabled) {
     OperationLock l;
-    Wmi w(L"ROOT\\WMI");
-    w.battery_set_limit(enabled);
+    acer::battery_set_limit(enabled);
     Sleep(100);
-    if (w.battery_limit().limited() != enabled)
+    if (acer::battery_limit().limited() != enabled)
         throw std::runtime_error("Battery limit readback mismatch");
 }
 }
@@ -27,16 +25,15 @@ void set_battery_limit(bool enabled) {
 namespace predator {
 void set_battery_calibration(bool enabled) {
     OperationLock l;
-    Wmi w(L"ROOT\\WMI");
-    const auto before = w.battery_limit();
+    const auto before = acer::battery_limit();
     if (enabled) {
         if (battery_calibration_status(before) != CalibrationStatus::Inactive)
             throw std::runtime_error("Calibration unavailable or active");
     } else if (!calibration_cancel_allowed(before))
         throw std::runtime_error("Calibration not active");
-    w.battery_set_calibration(enabled);
+    acer::battery_set_calibration(enabled);
     Sleep(100);
-    if (battery_calibration_status(w.battery_limit()) !=
+    if (battery_calibration_status(acer::battery_limit()) !=
         (enabled ? CalibrationStatus::Active : CalibrationStatus::Inactive))
         throw std::runtime_error("Calibration readback mismatch");
 }
@@ -45,19 +42,21 @@ void set_battery_calibration(bool enabled) {
 namespace predator {
 BatteryHealth read_battery_health() {
     OperationLock l;
-    Wmi w(L"ROOT\\WMI");
     BatteryHealth result;
-    auto stat = w.query(L"SELECT InstanceName, DesignedCapacity FROM BatteryStaticData WHERE Active = TRUE");
+    auto stat = wmi::query(
+        wmi::Lane::Platform, wmi::Namespace::Wmi,
+        L"SELECT InstanceName, DesignedCapacity FROM BatteryStaticData WHERE Active = TRUE");
     if (stat.size() != 1)
         return result;
     try {
-        auto full = w.query(
+        auto full = wmi::query(
+            wmi::Lane::Platform, wmi::Namespace::Wmi,
             L"SELECT InstanceName, FullChargedCapacity FROM BatteryFullChargedCapacity WHERE Active = TRUE");
         if (full.size() != 1 ||
-            wmi_text(stat[0].Get(), L"InstanceName") != wmi_text(full[0].Get(), L"InstanceName"))
+            stat[0].text(L"InstanceName") != full[0].text(L"InstanceName"))
             return result;
-        auto d = wmi_number(stat[0].Get(), L"DesignedCapacity"),
-             f = wmi_number(full[0].Get(), L"FullChargedCapacity");
+        auto d = stat[0].number(L"DesignedCapacity"),
+             f = full[0].number(L"FullChargedCapacity");
         if (!d || !f || d >= 0xffffffffULL || f >= 0xffffffffULL)
             return result;
         result.designed_mwh = d;
@@ -183,8 +182,7 @@ BatteryTelemetry read_battery_telemetry(bool include_temperature) {
     BatteryTelemetry result = read_native_battery_telemetry(include_temperature);
     if (include_temperature && !result.temperature_c) {
         try {
-            Wmi w(L"ROOT\\WMI");
-            result.temperature_c = w.battery_temperature();
+            result.temperature_c = acer::battery_temperature();
         } catch (const std::exception &) { /* Optional telemetry; preserve native cycles. */
         }
     }

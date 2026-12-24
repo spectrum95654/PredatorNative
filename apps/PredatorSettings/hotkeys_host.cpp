@@ -638,7 +638,7 @@ int run(HINSTANCE instance) {
     if (last == ERROR_ALREADY_EXISTS)
         return 0;
     ResetEvent(stop_event.h);
-    predator::ComSession com;
+    predator::wmi::ComApartment com; // Core Audio and Task Scheduler
     Host host;
     host.prefs = load();
     // One-time startup registration/repair. Installer registers this task unconditionally.

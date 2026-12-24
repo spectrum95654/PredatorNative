@@ -1,3 +1,10 @@
+# v0.6.20 — Unified WMI Core
+
+- Una sola infraestructura y API WMI (`predator/wmi.hpp`); protocolo Acer separado en `predator/acer.hpp`.
+- Carriles independientes con conexiones y metadatos reutilizados; brillo y eventos sobre el Core.
+- Ningún módulo consumidor usa interfaces WMI; eliminado `src/wmi.cpp`. Véase `docs/UNIFIED_WMI_CORE.md`.
+- Compilación nativa MSVC y validación en hardware pendientes.
+
 # v0.6.19 — El tema lo decide Windows
 
 - settings.ini ya no guarda ni lee Dark=. Los archivos antiguos siguen cargando.

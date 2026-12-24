@@ -4,7 +4,7 @@
 #include <array>
 #include <string>
 #include <cstdlib>
-#include <future>
+#include <memory>
 #include <chrono>
 #include <vector>
 #include "thermal_model.hpp"
@@ -41,7 +41,8 @@ struct Panel {
     std::vector<HWND> options;
     thermal_model::Settings draft{};
     thermal_model::Telemetry readings{};
-    std::future<thermal_model::Telemetry> monitor;
+    predator::wmi::Task monitor;
+    std::shared_ptr<thermal_model::Telemetry> monitor_result;
     uint64_t next_monitor = 0;
     static constexpr UINT_PTR monitor_timer = 749;
 
@@ -264,9 +265,10 @@ struct Panel {
             return;
         }
         const bool running = active();
-        if (monitor.valid() && monitor.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        if (monitor.joinable() && monitor.done()) {
             try {
-                auto t = monitor.get();
+                monitor.join();
+                auto t = *monitor_result;
                 if (!running && !monitor_discard) {
                     update_readings(t);
                     record(t, GetTickCount64());
@@ -291,26 +293,25 @@ struct Panel {
                 thermal_runtime::request_view();
             return;
         }
-        if (starting || monitor.valid() || GetTickCount64() < next_monitor)
+        if (starting || monitor.joinable() || GetTickCount64() < next_monitor)
             return;
         next_monitor = GetTickCount64() + 2000;
         // OFF: a short, read-only job, never a second reader while the thermal worker owns WMI.
         try {
-            monitor = std::async(std::launch::async, [view = panel] {
-                thermal_model::Telemetry t;
+            monitor_result = std::make_shared<thermal_model::Telemetry>();
+            // Captures no panel state, so the panel may be destroyed while it runs.
+            monitor = predator::wmi::post(predator::wmi::TaskQueue::Telemetry, [view = panel,
+                                                                              result = monitor_result] {
                 try {
-                    predator::ComSession com;
                     predator::OperationLock lock;
                     if (active() || !IsWindowVisible(view) || IsIconic(GetParent(view)))
-                        return t;
-                    predator::Wmi w(L"ROOT\\WMI");
-                    t.cpu = thermal_runtime::optional_temperature(w, 0x101);
+                        return;
+                    result->cpu = thermal_runtime::optional_temperature(0x101);
                     if (!active() && IsWindowVisible(view) && !IsIconic(GetParent(view)))
-                        t.gpu = thermal_runtime::optional_temperature(w, 0xa01);
+                        result->gpu = thermal_runtime::optional_temperature(0xa01);
                     if (!active() && IsWindowVisible(view) && !IsIconic(GetParent(view)))
-                        t.system = thermal_runtime::optional_temperature(w, 0x301);
+                        result->system = thermal_runtime::optional_temperature(0x301);
                 } catch (...) {}
-                return t;
             });
         } catch (...) {}
     }
@@ -336,7 +337,7 @@ struct Panel {
                     return;
                 KillTimer(panel, monitor_timer);
                 monitor_armed = false;
-                monitor_discard = monitor.valid();
+                monitor_discard = monitor.joinable();
                 RemovePropW(parent, thermal_runtime::view_name);
                 ShowWindow(panel, SW_HIDE);
                 if (history)

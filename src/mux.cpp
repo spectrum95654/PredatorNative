@@ -1,38 +1,36 @@
 #include "predator/mux.hpp"
 #include "predator/graphics.hpp"
 #include "predator/platform.hpp"
-#include "predator/wmi.hpp"
+#include "predator/acer.hpp"
 #include <stdexcept>
 
 namespace predator {
 namespace {
-MuxState read(Wmi &w) {
-    auto c = w.acer_call(L"AcerGamingFunction", L"GetGamingMiscSetting", 9);
-    auto m = w.acer_call(L"AcerGamingFunction", L"GetGamingMiscSetting", 2);
+MuxState read() {
+    auto c = acer::gaming(wmi::Lane::Platform, L"GetGamingMiscSetting", 9);
+    auto m = acer::gaming(wmi::Lane::Platform, L"GetGamingMiscSetting", 2);
     return {decode_mux(m), static_cast<unsigned>((c >> 8) & 255)};
 }
 }
 
 MuxState read_mux() {
     OperationLock l;
-    Wmi w(L"ROOT\\WMI");
-    return read(w);
+    return read();
 }
 
 void set_mux(MuxMode m) {
     auto cmd = mux_command(m);
     OperationLock l;
-    Wmi w(L"ROOT\\WMI");
-    auto s = read(w);
+    auto s = read();
     if (s.capabilities != 7)
         throw std::runtime_error("Unexpected MUX capabilities");
     if (s.configured == m)
         return;
     if (m == MuxMode::Nvidia && !nvidia_available_for_mux())
         throw std::runtime_error("NVIDIA unavailable");
-    w.acer_call(L"AcerGamingFunction", L"SetGamingMiscSetting", cmd, true);
+    acer::gaming(wmi::Lane::Platform, L"SetGamingMiscSetting", cmd, true);
     Sleep(100);
-    if (decode_mux(w.acer_call(L"AcerGamingFunction", L"GetGamingMiscSetting", 2)) != m)
+    if (decode_mux(acer::gaming(wmi::Lane::Platform, L"GetGamingMiscSetting", 2)) != m)
         throw std::runtime_error("MUX readback mismatch; inspect before reboot");
 }
 }

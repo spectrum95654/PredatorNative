@@ -298,7 +298,6 @@ void run_work(int index, int requested, Result previous) {
             ui.result = std::move(r);
             return;
         }
-        ComSession com;
         OperationLock lock;
         if (index == INITIAL_READ) {
             r.initial_complete = false;

@@ -7,7 +7,7 @@
 #include "thermal_model.hpp"
 #include "preferences_store.hpp"
 #include "../common/ipc_names.hpp"
-#include "predator/wmi.hpp"
+#include "predator/acer.hpp"
 #include "predator/platform.hpp"
 #include "predator/config_protocol.hpp"
 
@@ -70,20 +70,27 @@ inline bool launch() {
     return true;
 }
 
-inline uint64_t call(predator::Wmi &w, const wchar_t *m, uint64_t v, bool write = false) {
-    return w.acer_call(L"AcerGamingFunction", m, v, write);
+inline uint64_t call(const wchar_t *m, uint64_t v, bool write = false) {
+    return predator::acer::gaming(predator::wmi::Lane::Cooling, m, v, write);
 }
 
-inline bool restore_auto(predator::Wmi &w) {
-    call(w, L"SetGamingFanBehavior", 0x410009, true);
+inline bool restore_auto() {
+    call(L"SetGamingFanBehavior", 0x410009, true);
     return true;
+}
+
+// Forces a fresh connection for the next thermal operation.
+inline void reconnect() noexcept {
+    try {
+        predator::wmi::reset(predator::wmi::Lane::Cooling);
+    } catch (...) {}
 }
 
 inline bool emergency_auto() noexcept {
     try {
         predator::OperationLock lock;
-        predator::Wmi w(L"ROOT\\WMI");
-        return restore_auto(w);
+        reconnect(); // never restore AUTO through a possibly stale proxy
+        return restore_auto();
     } catch (...) {
         return false;
     }
@@ -127,20 +134,19 @@ inline thermal_model::Telemetry current_telemetry(uint64_t *stamp = nullptr) noe
     return data ? thermal_model::unpack(data) : thermal_model::Telemetry{};
 }
 
-inline unsigned temperature(predator::Wmi &w, unsigned selector) {
-    return predator::sensor_value(call(w, L"GetGamingSysInfo", selector), true).value_or(0);
+inline unsigned temperature(unsigned selector) {
+    return predator::sensor_value(call(L"GetGamingSysInfo", selector), true).value_or(0);
 }
 
-inline unsigned optional_temperature(predator::Wmi &w, unsigned selector) noexcept {
+inline unsigned optional_temperature(unsigned selector) noexcept {
     try {
-        return temperature(w, selector);
+        return temperature(selector);
     } catch (...) {
         return 0;
     }
 }
 
 class Controller {
-    std::unique_ptr<predator::Wmi> w;
     thermal_model::Control cpu, gpu;
     std::optional<unsigned> sent_cpu, sent_gpu;
     uint64_t next_curve = 0, interval;
@@ -154,23 +160,18 @@ class Controller {
     }
 
     unsigned behavior() {
-        return static_cast<unsigned>(call(*w, L"GetGamingFanBehavior", 9) >> 8);
-    }
-
-    void connect() {
-        if (!w)
-            w = std::make_unique<predator::Wmi>(L"ROOT\\WMI");
+        return static_cast<unsigned>(call(L"GetGamingFanBehavior", 9) >> 8);
     }
 
     void write(predator::ManualFan channel, unsigned v, std::optional<unsigned> &sent) {
         modified = true;
-        call(*w, L"SetGamingFanSpeed", predator::fan_speed_command(channel, v), true);
+        call(L"SetGamingFanSpeed", predator::fan_speed_command(channel, v), true);
         sent = v;
     }
 
     void request_auto() {
         auto_attempt_failed = true;
-        restore_auto(*w);
+        restore_auto();
         auto_attempt_failed = false;
     }
 
@@ -210,22 +211,16 @@ public:
             return 7;
         predator::OperationLock lock;
         if (!target && mode_known && !mask) {
-            try {
-                connect();
-                if (visible) {
-                    telemetry.cpu = optional_temperature(*w, 0x101);
-                    telemetry.gpu = optional_temperature(*w, 0xa01);
-                    telemetry.system = optional_temperature(*w, 0x301);
-                }
-            } catch (...) {
-                w.reset();
+            if (visible) {
+                telemetry.cpu = optional_temperature(0x101);
+                telemetry.gpu = optional_temperature(0xa01);
+                telemetry.system = optional_temperature(0x301);
             }
             return 7;
         }
-        connect();
         // Selected readings are the only ones needed by the controller. Display-only reads cannot stop it.
-        const auto a = ((target & 1u) || visible) ? optional_temperature(*w, 0x101) : 0u;
-        const auto b = ((target & 2u) || visible) ? optional_temperature(*w, 0xa01) : 0u;
+        const auto a = ((target & 1u) || visible) ? optional_temperature(0x101) : 0u;
+        const auto b = ((target & 2u) || visible) ? optional_temperature(0xa01) : 0u;
         telemetry.cpu = a;
         telemetry.gpu = b;
         const unsigned wanted = thermal_model::available_channels(target, a, b);
@@ -263,7 +258,7 @@ public:
             write(predator::ManualFan::Gpu, g, sent_gpu);
         if (transition && wanted) {
             modified = true;
-            call(*w, L"SetGamingFanBehavior", predator::fan_manual_command(fan(wanted)), true);
+            call(L"SetGamingFanBehavior", predator::fan_manual_command(fan(wanted)), true);
             mask = wanted;
         }
         if (sent_cpu) {
@@ -280,7 +275,7 @@ public:
         if (due || !next_curve)
             next_curve = now + interval;
         if (visible && view_visible())
-            telemetry.system = optional_temperature(*w, 0x301);
+            telemetry.system = optional_temperature(0x301);
         return !target ? 7 : waiting ? 4 : wanted != target ? 6 : 0;
     }
 
@@ -289,7 +284,7 @@ public:
         if (auto_attempt_failed)
             return false;
         if (waiting && !modified) {
-            w.reset();
+            reconnect();
             return true;
         }
         if (!modified)
@@ -297,7 +292,7 @@ public:
         if (!recover())
             return false;
         waiting = true;
-        w.reset();
+        reconnect();
         return true;
     }
 
@@ -306,14 +301,13 @@ public:
             return true;
         try {
             predator::OperationLock lock;
-            w.reset();
-            connect();
+            reconnect();
             request_auto();
             clear();
             mode_known = true;
             return true;
         } catch (...) {
-            w.reset();
+            reconnect();
             return false;
         }
     }
@@ -405,7 +399,6 @@ inline int run(HINSTANCE inst) {
         ResetEvent(clean.h);
         auto settings = preferences_store::load().thermal;
         auto p = settings.slots[settings.selected];
-        predator::ComSession com;
         Controller control(p);
         Receiver receiver{event.h, &control};
         WNDCLASSW wc{};

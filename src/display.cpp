@@ -1,24 +1,23 @@
 #include "predator/display.hpp"
 #include "predator/config_protocol.hpp"
-#include "predator/wmi.hpp"
+#include "predator/acer.hpp"
 #include "predator/platform.hpp"
 #include <stdexcept>
 
 namespace predator {
 namespace {
-bool read_post(Wmi &w) {
-    return decode_post_animation(w.acer_call(L"AcerGamingFunction", L"GetGamingMiscSetting", 0x06));
+bool read_post() {
+    return decode_post_animation(acer::gaming(wmi::Lane::Platform, L"GetGamingMiscSetting", 0x06));
 }
 
-bool read(Wmi &w) {
-    return decode_overdrive(w.acer_call(L"AcerGamingFunction", L"GetGamingProfile", 0));
+bool read() {
+    return decode_overdrive(acer::gaming(wmi::Lane::Platform, L"GetGamingProfile", 0));
 }
 }
 
 unsigned long long read_display_profile_raw() {
     OperationLock l;
-    Wmi w(L"ROOT\\WMI");
-    return w.acer_call(L"AcerGamingFunction", L"GetGamingProfile", 0);
+    return acer::gaming(wmi::Lane::Platform, L"GetGamingProfile", 0);
 }
 
 bool read_windows_lock() {
@@ -27,9 +26,8 @@ bool read_windows_lock() {
 
 unsigned long long set_windows_lock(bool blocked) {
     OperationLock l;
-    Wmi w(L"ROOT\\WMI");
-    auto read = [&] { return w.acer_call(L"AcerGamingFunction", L"GetGamingProfile", 0); };
-    w.acer_call(L"AcerGamingFunction", L"SetGamingProfile", windows_lock_command(blocked), true);
+    auto read = [&] { return acer::gaming(wmi::Lane::Platform, L"GetGamingProfile", 0); };
+    acer::gaming(wmi::Lane::Platform, L"SetGamingProfile", windows_lock_command(blocked), true);
     auto raw = read();
     if (decode_windows_lock(raw) != blocked)
         throw std::runtime_error("Windows key lock readback mismatch");
@@ -38,30 +36,26 @@ unsigned long long set_windows_lock(bool blocked) {
 
 bool read_overdrive() {
     OperationLock l;
-    Wmi w(L"ROOT\\WMI");
-    return read(w);
+    return read();
 }
 
 void set_overdrive(bool b) {
     OperationLock l;
-    Wmi w(L"ROOT\\WMI");
-    w.acer_call(L"AcerGamingFunction", L"SetGamingProfile", overdrive_command(b), true);
+    acer::gaming(wmi::Lane::Platform, L"SetGamingProfile", overdrive_command(b), true);
     Sleep(100);
-    if (read(w) != b)
+    if (read() != b)
         throw std::runtime_error("Overdrive readback mismatch");
 }
 
 bool read_post_animation() {
     OperationLock l;
-    Wmi w(L"ROOT\\WMI");
-    return read_post(w);
+    return read_post();
 }
 
 void set_post_animation(bool enabled) {
     OperationLock l;
-    Wmi w(L"ROOT\\WMI");
-    w.acer_call(L"AcerGamingFunction", L"SetGamingMiscSetting", post_animation_command(enabled), true);
-    if (read_post(w) != enabled)
+    acer::gaming(wmi::Lane::Platform, L"SetGamingMiscSetting", post_animation_command(enabled), true);
+    if (read_post() != enabled)
         throw std::runtime_error("POST animation readback mismatch");
 }
 }

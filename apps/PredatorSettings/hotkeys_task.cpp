@@ -17,12 +17,12 @@ std::wstring executable() {
 }
 
 bool startup_enabled() {
-    predator::ComSession com;
+    predator::wmi::ComApartment com; // Task Scheduler
     return native_tasks::enabled(native_tasks::Kind::Hotkeys);
 }
 
 void startup_enabled(bool enabled) {
-    predator::ComSession com;
+    predator::wmi::ComApartment com; // Task Scheduler
     native_tasks::configure(native_tasks::Kind::Hotkeys, enabled, executable());
 }
 }

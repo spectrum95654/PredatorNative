@@ -49,94 +49,20 @@ inline constexpr int wifi_id = 1101, bt_id = 1102, touch_id = 1103, mic_id = 110
                      energy_id = 1119;
 
 // Event subscription is scoped to the visible Controls panel, like audio/radio.
-// The sink never touches HWND controls from a WMI callback thread.
-class BrightnessEventSink final : public IWbemObjectSink {
-    std::atomic<ULONG> refs{1};
-    std::atomic<HWND> receiver;
-    WPARAM serial;
-    std::wstring instance;
-
-public:
-    BrightnessEventSink(HWND h, WPARAM g, const std::wstring &name)
-        : receiver(h), serial(g), instance(name) {}
-
-    void detach() noexcept {
-        receiver.store(nullptr);
-    }
-
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void **out) override {
-        if (!out)
-            return E_POINTER;
-        *out = nullptr;
-        if (iid == IID_IUnknown || iid == IID_IWbemObjectSink) {
-            *out = static_cast<IWbemObjectSink *>(this);
-            AddRef();
-            return S_OK;
-        }
-        return E_NOINTERFACE;
-    }
-
-    ULONG STDMETHODCALLTYPE AddRef() override {
-        return ++refs;
-    }
-
-    ULONG STDMETHODCALLTYPE Release() override {
-        auto n = --refs;
-        if (!n)
-            delete this;
-        return n;
-    }
-
-    HRESULT STDMETHODCALLTYPE Indicate(LONG n, IWbemClassObject **items) override {
-        for (LONG i = 0; items && i < n; ++i)
-            try {
-                if (!items[i] || predator::wmi_text(items[i], L"InstanceName") != instance)
-                    continue;
-                auto value = predator::wmi_number(items[i], L"Brightness");
-                if (value <= 100)
-                    if (auto h = receiver.load())
-                        PostMessageW(h, brightness_event_message, serial, static_cast<LPARAM>(value));
-            } catch (...) {}
-        return WBEM_S_NO_ERROR;
-    }
-
-    HRESULT STDMETHODCALLTYPE SetStatus(LONG, HRESULT, BSTR, IWbemClassObject *) override {
-        return WBEM_S_NO_ERROR;
-    }
-};
-
+// The handler never touches HWND controls from a WMI callback thread.
 struct BrightnessEvents {
-    predator::Wmi w{L"ROOT\\WMI"};
-    predator::ComPtr<BrightnessEventSink> sink;
-    bool subscribed = false;
+    predator::wmi::Subscription subscription;
 
-    BrightnessEvents(HWND h, WPARAM g, const std::wstring &name) {
-        sink.Attach(new BrightnessEventSink(h, g, name));
-
-        struct B {
-            BSTR v;
-
-            explicit B(const wchar_t *t) : v(SysAllocString(t)) {
-                if (!v)
-                    throw std::bad_alloc();
-            }
-
-            ~B() {
-                SysFreeString(v);
-            }
-        } lang(L"WQL"), query(L"SELECT * FROM WmiMonitorBrightnessEvent");
-
-        predator::hr_check(w.services()->ExecNotificationQueryAsync(lang.v, query.v, 0, nullptr, sink.Get()),
-                           "Brightness event");
-        subscribed = true;
-    }
-
-    ~BrightnessEvents() {
-        if (sink)
-            sink->detach();
-        if (subscribed)
-            w.services()->CancelAsyncCall(sink.Get());
-    }
+    BrightnessEvents(HWND h, WPARAM serial, const std::wstring &instance)
+        : subscription(predator::wmi::subscribe(
+              predator::wmi::Namespace::Wmi, L"SELECT * FROM WmiMonitorBrightnessEvent",
+              [h, serial, instance](const predator::wmi::Object &event) {
+                  if (event.text(L"InstanceName") != instance)
+                      return;
+                  const auto value = event.number(L"Brightness");
+                  if (value <= 100)
+                      PostMessageW(h, brightness_event_message, serial, static_cast<LPARAM>(value));
+              })) {}
 };
 
 // Discover the active panel and its supported levels once, not on each slider write.
@@ -148,35 +74,26 @@ struct BrightnessTarget {
 
 inline BrightnessTarget discover_brightness() {
     BrightnessTarget target;
-    predator::Wmi w(L"ROOT\\WMI");
-    auto items =
-        w.query(L"SELECT CurrentBrightness, InstanceName, Level FROM WmiMonitorBrightness WHERE Active=TRUE");
+    using namespace predator;
+    const auto items = wmi::query(
+        wmi::Lane::Display, wmi::Namespace::Wmi,
+        L"SELECT CurrentBrightness, InstanceName, Level FROM WmiMonitorBrightness WHERE Active=TRUE");
     if (items.size() != 1)
         return {};
-    auto value = predator::wmi_number(items.front().Get(), L"CurrentBrightness");
+    const auto value = items.front().number(L"CurrentBrightness");
     if (value > 100)
         return {};
     target.current = static_cast<int>(value);
-    target.instance = predator::wmi_text(items.front().Get(), L"InstanceName");
-    VARIANT levels{};
-    VariantInit(&levels);
-    if (SUCCEEDED(items.front()->Get(L"Level", 0, &levels, nullptr, nullptr)) &&
-        levels.vt == (VT_ARRAY | VT_UI1) && levels.parray && SafeArrayGetDim(levels.parray) == 1) {
-        LONG lo = 0, hi = -1;
-        if (SUCCEEDED(SafeArrayGetLBound(levels.parray, 1, &lo)) &&
-            SUCCEEDED(SafeArrayGetUBound(levels.parray, 1, &hi)) && hi >= lo && hi - lo < 256) {
-            for (LONG i = lo; i <= hi; ++i) {
-                BYTE n = 0;
-                if (SUCCEEDED(SafeArrayGetElement(levels.parray, &i, &n)) && n <= 100)
-                    target.levels.push_back(n);
-            }
-        }
-    }
-    VariantClear(&levels);
-    auto methods = w.query(L"SELECT * FROM WmiMonitorBrightnessMethods WHERE Active=TRUE");
-    for (auto &item : methods)
-        if (predator::wmi_text(item.Get(), L"InstanceName") == target.instance) {
-            target.path = predator::wmi_text(item.Get(), L"__PATH");
+    target.instance = items.front().text(L"InstanceName");
+    if (const auto *levels = items.front().bytes(L"Level"); levels && levels->size() <= 256)
+        for (const auto n : *levels)
+            if (n <= 100)
+                target.levels.push_back(n);
+    const auto methods = wmi::query(wmi::Lane::Display, wmi::Namespace::Wmi,
+                                    L"SELECT * FROM WmiMonitorBrightnessMethods WHERE Active=TRUE");
+    for (const auto &item : methods)
+        if (item.text(L"InstanceName") == target.instance) {
+            target.path = item.text(L"__PATH");
             if (!target.path.empty())
                 return target;
         }
@@ -195,37 +112,16 @@ inline int write_brightness(const BrightnessTarget &target, unsigned requested) 
             distance = d;
         }
     }
-    predator::Wmi w(L"ROOT\\WMI");
-    predator::WmiObject cls, signature, in, out;
-    auto svc = w.services();
-
-    struct B {
-        BSTR v;
-
-        explicit B(const wchar_t *p) : v(SysAllocString(p)) {}
-
-        ~B() {
-            SysFreeString(v);
-        }
-    } cn(L"WmiMonitorBrightnessMethods"), method(L"WmiSetBrightness"), object(target.path.c_str());
-
-    predator::hr_check(svc->GetObject(cn.v, 0, nullptr, cls.GetAddressOf(), nullptr), "Brightness class");
-    predator::hr_check(cls->GetMethod(method.v, 0, signature.GetAddressOf(), nullptr), "Brightness method");
-    predator::hr_check(signature->SpawnInstance(0, in.GetAddressOf()), "Brightness input");
-    VARIANT arg{};
-    arg.vt = VT_I4;
-    arg.lVal = 0;
-    predator::hr_check(in->Put(L"Timeout", 0, &arg, 0), "Brightness timeout");
-    arg.vt = VT_UI1;
-    arg.bVal = static_cast<BYTE>(value);
-    predator::hr_check(in->Put(L"Brightness", 0, &arg, 0), "Brightness value");
-    predator::hr_check(svc->ExecMethod(object.v, method.v, 0, nullptr, in.Get(), out.GetAddressOf(), nullptr),
-                       "Brightness apply");
+    const auto out = predator::wmi::invoke(
+        predator::wmi::Lane::Display, predator::wmi::Namespace::Wmi, L"WmiMonitorBrightnessMethods",
+        target.path, L"WmiSetBrightness",
+        {{L"Timeout", uint64_t{0}}, {L"Brightness", static_cast<uint64_t>(value)}},
+        predator::wmi::Access::Write);
     if (!out) {
         OutputDebugStringW(L"WmiSetBrightness: missing output\n");
         return -1;
     }
-    auto status = predator::wmi_number(out.Get(), L"ReturnValue");
+    auto status = out->number(L"ReturnValue");
     if (status != 0) {
         auto message = L"WmiSetBrightness ReturnValue: " + std::to_wstring(status) + L"\n";
         OutputDebugStringW(message.c_str());
@@ -251,7 +147,7 @@ struct Panel {
     WPARAM generation = 0;
     unsigned perf_serial = 0;
     std::atomic<bool> sample_active{false}, performance_active{false};
-    std::thread worker;
+    predator::wmi::Task worker;
     Audio::Session audio;
     Radios::Session radios;
     Performance::Meter meter;
@@ -276,7 +172,8 @@ struct Panel {
     };
 
     DisplayResult display_result;
-    std::thread display_worker, brightness_worker;
+    std::thread display_worker;
+    predator::wmi::Task brightness_task;
     bool reopen_after_read = false, display_dirty = false, brightness_read_pending = false;
     int brightness_result = -1;
     bool brightness_write = false;
@@ -799,7 +696,7 @@ struct Panel {
     void request_brightness(bool read = false) {
         if (read && shown)
             brightness_read_pending = true;
-        if (brightness_worker.joinable() ||
+        if (brightness_task.joinable() ||
             (!brightness_model.pending && (!shown || !brightness_read_pending)))
             return;
         auto requested = brightness_model.take();
@@ -816,13 +713,13 @@ struct Panel {
             next_brightness_write = now + delay + 50;
         }
         try {
-            brightness_worker = std::thread([this, requested, target, serial, delay, monitor] {
+            brightness_task = predator::wmi::post(predator::wmi::TaskQueue::Brightness, [this, requested, target,
+                                                                                    serial, delay, monitor] {
                 int result = -1;
                 BrightnessTarget discovery;
                 try {
                     if (delay)
                         Sleep(delay);
-                    predator::ComSession com;
                     if (requested)
                         result = write_brightness(monitor, *requested);
                     else {
@@ -842,7 +739,7 @@ struct Panel {
                 brightness_model.pending = requested;
             else
                 brightness_read_pending = shown;
-            OutputDebugStringW(L"Brightness worker creation failed\n");
+            OutputDebugStringW(L"Brightness task submission failed\n");
         }
     }
 
@@ -853,7 +750,7 @@ struct Panel {
 
     void brightness_event(unsigned value) {
         if (!shown || !brightness_ready ||
-            !brightness_model.accept_event(value, brightness_worker.joinable(), GetCapture() == bright,
+            !brightness_model.accept_event(value, brightness_task.joinable(), GetCapture() == bright,
                                            GetTickCount64()))
             return;
         brightness_model.observed(value);
@@ -861,8 +758,8 @@ struct Panel {
     }
 
     void finish_brightness(WPARAM serial) {
-        if (brightness_worker.joinable())
-            brightness_worker.join();
+        if (brightness_task.joinable())
+            brightness_task.join();
         if (brightness_write)
             brightness_model.completed(GetTickCount64());
         if (shown && serial == generation) {
@@ -910,12 +807,12 @@ struct Panel {
         auto serial = generation;
         auto gpu = gpu_meter;
         auto perf_tag = perf_serial;
-        worker = std::thread([this, perf, gpu, force_battery, target, serial, perf_tag] {
+        worker = predator::wmi::post(predator::wmi::TaskQueue::Telemetry, [this, perf, gpu, force_battery, target,
+                                                                           serial, perf_tag] {
             Sample next;
             next.perf_tag = perf_tag;
             next.valid = GetSystemPowerStatus(&next.sys) != FALSE;
             try {
-                predator::ComSession com;
                 const auto now = GetTickCount64();
                 const bool read_battery =
                     force_battery || !battery_tick || now - battery_tick >= 15000 ||
@@ -1078,32 +975,29 @@ struct Panel {
         }
     }
 
-    ~Panel() {
-        stop_windows_toggles();
+    // Joins this panel's jobs and applies the last slider value. Idempotent; must
+    // run before wmi::shutdown().
+    void flush_tasks() noexcept {
         sample_active = false;
         performance_active = false;
-        if (worker.joinable())
-            worker.join();
-        if (display_worker.joinable())
-            display_worker.join();
-        if (brightness_worker.joinable())
-            brightness_worker.join();
+        worker.join();
+        brightness_task.join();
         if (brightness_model.pending) {
             try {
-                auto last = brightness_model.take();
-                auto monitor = brightness_target;
-                std::thread drain([last, monitor] {
-                    try {
-                        predator::ComSession com;
-                        write_brightness(monitor, *last);
-                    } catch (...) {}
-                });
-                drain.join();
+                const auto last = brightness_model.take();
+                write_brightness(brightness_target, *last);
             } catch (...) {}
         }
+        brightness_events.reset();
+    }
+
+    ~Panel() {
+        stop_windows_toggles();
+        flush_tasks();
+        if (display_worker.joinable())
+            display_worker.join();
         if (brightness_notify)
             UnregisterPowerSettingNotification(brightness_notify);
-        brightness_events.reset();
         gpu_meter.reset();
         audio.Close();
         radios.Close();
