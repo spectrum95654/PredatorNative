@@ -172,7 +172,7 @@ int gui(HINSTANCE inst) {
         }
     }
     queue_visible_refresh(h);
-    const bool activated = nexus::restore_window(h);
+    const bool activated = predator::restore_window(h);
     if (activated) {
         SetActiveWindow(h);
         ui.activation_armed = true;

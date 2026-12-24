@@ -11,13 +11,13 @@ namespace predator_icons = gdi_engine::predator_geometry;
 #include "cpu_power_model.hpp"
 #include "settings_model.hpp"
 #include "cooling_model.hpp"
-#include "nexus/providers/acer/battery.hpp"
-#include "nexus/providers/acer/sensors.hpp"
+#include "predator/battery.hpp"
+#include "predator/sensors.hpp"
 #include <cmath>
 #include <stdexcept>
 #include <iostream>
-using namespace nexus;
-using namespace nexus::settings;
+using namespace predator;
+using namespace predator::settings;
 
 void check_at(bool ok, int line) {
     if (!ok)
@@ -189,7 +189,7 @@ int main() {
     check(cp::spectrum_pixel({255, 0, 0}, 0, 0, 320, 180) == 0xffffff);
     check(cp::spectrum_pixel({255, 0, 0}, 319, 0, 320, 180) == 0xff0000);
     check(cp::spectrum_pixel({255, 0, 0}, 319, 179, 320, 180) == 0);
-    using nexus::Profile;
+    using predator::Profile;
     // The displayed references are exact measured CA limits, not actual power draw.
     const unsigned pl1[] = {130, 105, 80, 55, 45}, pl2[] = {160, 160, 160, 160, 50};
     const double gpu_min[] = {140, 130, 106.49, 93.61, 90}, gpu_max[] = {140, 130, 107.81, 97.73, 90};
@@ -263,25 +263,25 @@ int main() {
     for (unsigned mask = 1; mask <= 31; ++mask) {
         for (unsigned i = 0; i < 5; ++i) {
             auto before = static_cast<Profile>(i);
-            auto got = nexus::next_available_profile(before, PowerSource::AC, mask);
-            auto c = nexus::next_ac_profile(before);
+            auto got = predator::next_available_profile(before, PowerSource::AC, mask);
+            auto c = predator::next_ac_profile(before);
             std::optional<Profile> expected;
             for (int n = 0; n < 4; ++n) {
-                if (mask & nexus::profile_bit(*c)) {
+                if (mask & predator::profile_bit(*c)) {
                     expected = c;
                     break;
                 }
-                c = nexus::next_ac_profile(*c);
+                c = predator::next_ac_profile(*c);
             }
             check(got == expected);
             if (got)
                 check(*got != before);
         }
     }
-    check(!nexus::next_available_profile(Profile::Eco, PowerSource::AC, 0));
-    check(!nexus::next_available_profile(Profile::Eco, PowerSource::AC, 32));
-    check(nexus::next_available_profile(Profile::Balanced, PowerSource::AC, 1) == Profile::Turbo);
-    check(!nexus::next_available_profile(Profile::Balanced, PowerSource::UsbPd, 1));
+    check(!predator::next_available_profile(Profile::Eco, PowerSource::AC, 0));
+    check(!predator::next_available_profile(Profile::Eco, PowerSource::AC, 32));
+    check(predator::next_available_profile(Profile::Balanced, PowerSource::AC, 1) == Profile::Turbo);
+    check(!predator::next_available_profile(Profile::Balanced, PowerSource::UsbPd, 1));
     hotkeys_model::Preferences hot;
     check(hotkeys_model::valid(hot));
     hot.profiles = 0;
@@ -394,9 +394,9 @@ int main() {
     check(history.channels[0].first_at_or_after(4299) == history.channels[0].size() - 1);
     check(history.channels[0].first_at_or_after(4300) == history.channels[0].size());
     check(history.channels[0].first_at_or_after(0) == 0);
-    check(nexus::cooling::dismiss_on_blur(false, false) &&
-          nexus::cooling::dismiss_on_blur(false, true) &&
-          !nexus::cooling::dismiss_on_blur(true, false) && nexus::cooling::dismiss_on_blur(true, true));
+    check(predator::cooling::dismiss_on_blur(false, false) &&
+          predator::cooling::dismiss_on_blur(false, true) &&
+          !predator::cooling::dismiss_on_blur(true, false) && predator::cooling::dismiss_on_blur(true, true));
     check(history.range == 300 && !history.close_on_blur && !history.menu_open);
     check(temperature_history::ranges == std::array<unsigned, 8>{30, 60, 120, 300, 600, 900, 1800, 3600});
     auto direct = layout::rgb_layout(false, false, true), dynamic = layout::rgb_layout(true, false, false),

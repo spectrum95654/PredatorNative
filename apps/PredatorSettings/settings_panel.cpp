@@ -19,21 +19,21 @@
 #include "settings_panel.hpp"
 #include "dark_ui.hpp"
 #include "ui_status.hpp"
-#include "nexus/providers/acer/mux.hpp"
-#include "nexus/providers/acer/battery.hpp"
-#include "nexus/providers/acer/usb.hpp"
-#include "nexus/providers/acer/display.hpp"
-#include "nexus/core/platform.hpp"
-#include "nexus/providers/acer/profiles.hpp"
+#include "predator/mux.hpp"
+#include "predator/battery.hpp"
+#include "predator/usb.hpp"
+#include "predator/display.hpp"
+#include "predator/platform.hpp"
+#include "predator/profiles.hpp"
 #include <GDIPopup.hpp>
 #include "calibration_dialog.hpp"
-#include "nexus/core/wmi.hpp"
-using namespace nexus;
+#include "predator/wmi.hpp"
+using namespace predator;
 using settings::Field;
 
 namespace settings_panel {
 namespace {
-using namespace nexus::settings::control_ids;
+using namespace predator::settings::control_ids;
 constexpr int SELECT = select_base, BATTERY_EXPAND = battery_expand, CAL_START = cal_start,
               CAL_CANCEL = cal_cancel, CAL_YES = cal_yes, CAL_NO = cal_no, PREFS_EXPAND = prefs_expand,
               HARDWARE_INFO = hardware_info;

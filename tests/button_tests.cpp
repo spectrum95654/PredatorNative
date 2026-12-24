@@ -1,8 +1,8 @@
-#include "nexus/providers/acer/profile_cycle.hpp"
-#include "nexus/providers/acer/osd_protocol.hpp"
+#include "predator/profile_cycle.hpp"
+#include "predator/osd_protocol.hpp"
 #include <cstdlib>
 #include <iostream>
-using namespace nexus;
+using namespace predator;
 
 void check(bool v) {
     if (!v) {

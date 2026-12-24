@@ -14,7 +14,7 @@ void open_settings() noexcept;
 hotkeys_model::Preferences load();
 void save(hotkeys_model::Preferences p);
 void reload_preferences() noexcept;
-void notify_profile(nexus::Profile p) noexcept;
+void notify_profile(predator::Profile p) noexcept;
 bool startup_enabled();
 void startup_enabled(bool enabled);
 }

@@ -1,5 +1,5 @@
 #pragma once
-#include "nexus/providers/acer/lighting_protocol.hpp"
+#include "predator/lighting_protocol.hpp"
 #include <array>
 #include <optional>
 #include <string>
@@ -7,7 +7,7 @@
 #include <vector>
 
 namespace rgb {
-using namespace nexus;
+using namespace predator;
 inline constexpr std::array<LedEffect, 9> effects{LedEffect::Direct, LedEffect::Static, LedEffect::Breathing,
                                                   LedEffect::Neon,   LedEffect::Wave,   LedEffect::Shifting,
                                                   LedEffect::Zoom,   LedEffect::Meteor, LedEffect::Twinkling};

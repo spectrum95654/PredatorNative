@@ -18,7 +18,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
             return 2;
         SetProcessDPIAware();
         // Joins every Core thread and cancels subscriptions on all exit paths.
-        nexus::wmi::ShutdownGuard wmi_core;
+        predator::wmi::ShutdownGuard wmi_core;
         if (mode == L"--hotkeys")
             return hotkeys_host::run(inst);
         if (mode == L"--restore")

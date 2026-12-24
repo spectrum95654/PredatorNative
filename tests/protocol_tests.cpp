@@ -1,7 +1,7 @@
-#include "nexus/providers/acer/protocol.hpp"
+#include "predator/protocol.hpp"
 #include <cstdlib>
 #include <iostream>
-using namespace nexus;
+using namespace predator;
 
 void check(bool v) {
     if (!v) {

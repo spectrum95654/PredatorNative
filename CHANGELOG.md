@@ -222,12 +222,6 @@
 
 # Historial de cambios
 
-## 0.7.0 (sin validar)
-
-- El motor pasa a NexusEngine y el OSD de batería a NexusUI.
-- OSD al conectar o desconectar el cargador.
-- GDIEngine fijado a un commit.
-
 ## v0.5.85
 
 - Primera lectura de Refrigeración diferida hasta que la GUI sea visible, incluso al recuperar el último apartado desde Hotkeys. Consolidación de notificaciones de visibilidad y foco.

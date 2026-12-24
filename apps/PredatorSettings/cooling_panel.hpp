@@ -11,8 +11,8 @@
 #include "cooling_model.hpp"
 #include "settings_model.hpp"
 #include "preferences_store.hpp"
-#include "nexus/providers/acer/fans.hpp"
-#include "nexus/providers/acer/sensors.hpp"
+#include "predator/fans.hpp"
+#include "predator/sensors.hpp"
 
 namespace cooling_panel {
 inline constexpr int mode_id = 710, cpu_id = 720, gpu_id = 721, cpu_edit_id = 722, gpu_edit_id = 723,
@@ -27,9 +27,9 @@ struct Panel {
     int dpi = 96, viewport = 0;
     HFONT font{};
     bool shown = false, updating = false, blocked = true, thermal_view = false;
-    std::optional<nexus::FansState> state;
+    std::optional<predator::FansState> state;
     unsigned cpu = 100, gpu = 100;
-    nexus::cooling::Preferences remembered{};
+    predator::cooling::Preferences remembered{};
 
     int px(int n) const {
         return MulDiv(n, dpi, 96);
@@ -51,10 +51,10 @@ struct Panel {
     void draw_switch(const DRAWITEMSTRUCT &d) {
         const int i = static_cast<int>(d.CtlID) - auto_id;
         gdi_engine::paint_host_toggle(d, state &&
-                                             !(nexus::cooling::manual_mask(state->behavior) & (1u << i)));
+                                             !(predator::cooling::manual_mask(state->behavior) & (1u << i)));
     }
 
-    static constexpr int gap = nexus::settings::layout::vertical_gap;
+    static constexpr int gap = predator::settings::layout::vertical_gap;
     static constexpr int rpm_top = 30 + gap, manual_top = rpm_top + 24;
 
     int graph_top() const {
@@ -101,16 +101,16 @@ struct Panel {
         }
     }
 
-    void record(nexus::SensorChannel channel, std::optional<uint16_t> v, uint64_t tick) {
-        int i = channel == nexus::SensorChannel::CpuTemperature      ? 0
-                : channel == nexus::SensorChannel::GpuTemperature    ? 1
-                : channel == nexus::SensorChannel::SystemTemperature ? 2
+    void record(predator::SensorChannel channel, std::optional<uint16_t> v, uint64_t tick) {
+        int i = channel == predator::SensorChannel::CpuTemperature      ? 0
+                : channel == predator::SensorChannel::GpuTemperature    ? 1
+                : channel == predator::SensorChannel::SystemTemperature ? 2
                                                                         : -1;
         if (i >= 0) {
             history.add(static_cast<unsigned>(i), tick, v.value_or(0));
             redraw_history();
-        } else if (channel == nexus::SensorChannel::CpuRpm || channel == nexus::SensorChannel::GpuRpm)
-            set_rpm(channel == nexus::SensorChannel::GpuRpm ? 1 : 0, v);
+        } else if (channel == predator::SensorChannel::CpuRpm || channel == predator::SensorChannel::GpuRpm)
+            set_rpm(channel == predator::SensorChannel::GpuRpm ? 1 : 0, v);
     }
 
     static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
@@ -191,7 +191,7 @@ struct Panel {
             throw std::runtime_error("Cooling class");
         panel = CreateWindowExW(
             WS_EX_CONTROLPARENT, wc.lpszClassName, L"", WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 0,
-            px(top), px(nexus::settings::layout::width), px(height()), p, nullptr, wc.hInstance, this);
+            px(top), px(predator::settings::layout::width), px(height()), p, nullptr, wc.hInstance, this);
         if (!panel)
             throw std::runtime_error("Cooling panel");
         const wchar_t *mode_names[] = {L"Automático", L"Máximo", L"Personalizado", L"Térmico"};
@@ -229,22 +229,22 @@ struct Panel {
     }
 
     bool manual() const {
-        return state && nexus::cooling::mode(state->behavior) == nexus::cooling::Mode::Manual;
+        return state && predator::cooling::mode(state->behavior) == predator::cooling::Mode::Manual;
     }
 
     bool manual_values() const {
-        return manual() && nexus::cooling::percent(state->cpu_percent) &&
-               nexus::cooling::percent(state->gpu_percent);
+        return manual() && predator::cooling::percent(state->cpu_percent) &&
+               predator::cooling::percent(state->gpu_percent);
     }
 
     bool channel_manual(int i) const {
-        return manual_values() && (nexus::cooling::manual_mask(state->behavior) & (1u << i));
+        return manual_values() && (predator::cooling::manual_mask(state->behavior) & (1u << i));
     }
 
-    static constexpr int mode_height = nexus::settings::layout::thermal_mode_height;
+    static constexpr int mode_height = predator::settings::layout::thermal_mode_height;
 
     int height() const {
-        return nexus::settings::layout::cooling_height;
+        return predator::settings::layout::cooling_height;
     }
 
     void resize_viewport(int h, int width = 0) {
@@ -292,7 +292,7 @@ struct Panel {
     }
 
     void select_mode() {
-        auto m = state ? nexus::cooling::mode(state->behavior) : std::nullopt;
+        auto m = state ? predator::cooling::mode(state->behavior) : std::nullopt;
         mode_selection = thermal_view ? 3 : m ? static_cast<int>(*m) : -1;
         for (int i = 0; i < 4; ++i)
             if (mode_buttons[i])
@@ -359,7 +359,7 @@ struct Panel {
         updating = false;
     }
 
-    void observe(std::optional<nexus::FansState> s, bool force = false) {
+    void observe(std::optional<predator::FansState> s, bool force = false) {
         const bool same =
             (!s && !state) || (s && state && s->behavior == state->behavior &&
                                s->cpu_percent == state->cpu_percent && s->gpu_percent == state->gpu_percent);
@@ -367,16 +367,16 @@ struct Panel {
             return;
         state = s;
         if (s) {
-            if (nexus::cooling::percent(s->cpu_percent))
+            if (predator::cooling::percent(s->cpu_percent))
                 cpu = s->cpu_percent;
-            if (nexus::cooling::percent(s->gpu_percent))
+            if (predator::cooling::percent(s->gpu_percent))
                 gpu = s->gpu_percent;
         }
         sync();
     }
 
-    void accepted(nexus::cooling::Request r) {
-        remembered = nexus::cooling::remember(remembered, r);
+    void accepted(predator::cooling::Request r) {
+        remembered = predator::cooling::remember(remembered, r);
     }
 
     void set_rpm(int i, std::optional<uint16_t> rpm) {
@@ -392,39 +392,39 @@ struct Panel {
         set_rpm(1, {});
     }
 
-    std::optional<nexus::cooling::Request> request_mode() {
+    std::optional<predator::cooling::Request> request_mode() {
         if (updating || blocked || !shown || thermal_view)
             return {};
         int i = selected_mode();
         if (i < 0 || i > 2)
             return {};
-        auto m = static_cast<nexus::cooling::Mode>(i);
-        if ((!state || !nexus::cooling::recognized(state->behavior)) &&
-            m != nexus::cooling::Mode::Auto) {
+        auto m = static_cast<predator::cooling::Mode>(i);
+        if ((!state || !predator::cooling::recognized(state->behavior)) &&
+            m != predator::cooling::Mode::Auto) {
             sync();
             return {};
         }
-        if (state && nexus::cooling::mode(state->behavior) == m) {
+        if (state && predator::cooling::mode(state->behavior) == m) {
             sync();
             return {};
         }
-        return request_for(m, state && nexus::cooling::recognized(state->behavior)
+        return request_for(m, state && predator::cooling::recognized(state->behavior)
                                   ? static_cast<unsigned>(state->behavior)
                                   : 0u);
     }
 
-    nexus::cooling::Request request_for(nexus::cooling::Mode m, unsigned expected) const {
+    predator::cooling::Request request_for(predator::cooling::Mode m, unsigned expected) const {
         return {m, remembered.cpu, remembered.gpu, -1, remembered.mask, expected};
     }
 
-    std::optional<nexus::cooling::Request> request_auto(int i) {
+    std::optional<predator::cooling::Request> request_auto(int i) {
         if (updating || blocked || !shown || !manual_values() || i < 0 || i > 1)
             return {};
-        auto mask = nexus::cooling::manual_mask(state->behavior) ^ (1u << i);
-        return nexus::cooling::Request{
-            mask ? nexus::cooling::Mode::Manual : nexus::cooling::Mode::Auto,
-            (mask & 1) && !(nexus::cooling::manual_mask(state->behavior) & 1) ? remembered.cpu : cpu,
-            (mask & 2) && !(nexus::cooling::manual_mask(state->behavior) & 2) ? remembered.gpu : gpu,
+        auto mask = predator::cooling::manual_mask(state->behavior) ^ (1u << i);
+        return predator::cooling::Request{
+            mask ? predator::cooling::Mode::Manual : predator::cooling::Mode::Auto,
+            (mask & 1) && !(predator::cooling::manual_mask(state->behavior) & 1) ? remembered.cpu : cpu,
+            (mask & 2) && !(predator::cooling::manual_mask(state->behavior) & 2) ? remembered.gpu : gpu,
             -1,
             mask,
             state->behavior};
@@ -439,7 +439,7 @@ struct Panel {
         return -1;
     }
 
-    std::optional<nexus::cooling::Request> request_speed(HWND h, bool edit, bool commit) {
+    std::optional<predator::cooling::Request> request_speed(HWND h, bool edit, bool commit) {
         if (updating || blocked || !shown || !manual_values())
             return {};
         int i = -1;
@@ -466,7 +466,7 @@ struct Panel {
             }
         } else
             v = static_cast<unsigned>(SendMessageW(h, TBM_GETPOS, 0, 0));
-        if (!nexus::cooling::percent(v)) {
+        if (!predator::cooling::percent(v)) {
             sync();
             return {};
         }
@@ -476,11 +476,11 @@ struct Panel {
         }
         if (v == old)
             return {};
-        return nexus::cooling::Request{nexus::cooling::Mode::Manual,
+        return predator::cooling::Request{predator::cooling::Mode::Manual,
                                           i ? cpu : v,
                                           i ? v : gpu,
                                           i,
-                                          nexus::cooling::manual_mask(state->behavior),
+                                          predator::cooling::manual_mask(state->behavior),
                                           state->behavior};
     }
 };

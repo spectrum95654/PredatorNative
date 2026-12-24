@@ -1,5 +1,5 @@
 #pragma once
-#include "controls/audio_display_model.hpp"
+#include "audio_display_model.hpp"
 #include <GDIListModel.hpp>
 #include <vector>
 #include <string>

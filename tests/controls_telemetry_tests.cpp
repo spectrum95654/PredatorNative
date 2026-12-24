@@ -1,5 +1,5 @@
 #include "controls/gpu_model.hpp"
-#include "nexus/providers/acer/touchpad.hpp"
+#include "predator/touchpad.hpp"
 #include "../apps/common/ipc_names.hpp"
 #include <iostream>
 #include <limits>
@@ -40,10 +40,10 @@ int main() {
     CHECK(!temperature_tenths(425, false));
     CHECK(!temperature_tenths(0, true));
     CHECK(!temperature_tenths(1500, true));
-    CHECK(nexus::effective_touchpad(false, true) == false);
-    CHECK(nexus::effective_touchpad(true, false) == false);
-    CHECK(nexus::effective_touchpad(true, true) == true);
-    CHECK(nexus::effective_touchpad(std::nullopt, true) == true);
-    CHECK(!nexus::effective_touchpad(std::nullopt, std::nullopt));
+    CHECK(predator::effective_touchpad(false, true) == false);
+    CHECK(predator::effective_touchpad(true, false) == false);
+    CHECK(predator::effective_touchpad(true, true) == true);
+    CHECK(predator::effective_touchpad(std::nullopt, true) == true);
+    CHECK(!predator::effective_touchpad(std::nullopt, std::nullopt));
     std::cout << "controls telemetry OK\n";
 }

@@ -1,8 +1,8 @@
-#include "nexus/providers/acer/fans.hpp"
-#include "nexus/providers/acer/config_protocol.hpp"
+#include "predator/fans.hpp"
+#include "predator/config_protocol.hpp"
 #include <stdexcept>
 #include <iostream>
-using namespace nexus;
+using namespace predator;
 
 void check(bool b) {
     if (!b)

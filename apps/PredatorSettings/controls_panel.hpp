@@ -14,17 +14,16 @@
 #include "controls/gpu_telemetry.hpp"
 #include "controls/gpu_model.hpp"
 #include "brightness_model.hpp"
-#include "nexus/services/brightness.hpp"
 #include <cstring>
 #include <cwchar>
 #include <GDIPopup.hpp>
 #include <GDIList.hpp>
 #include <memory>
-#include "nexus/providers/acer/profiles.hpp"
-#include "nexus/providers/acer/sensors.hpp"
-#include "nexus/providers/acer/battery.hpp"
+#include "predator/profiles.hpp"
+#include "predator/sensors.hpp"
+#include "predator/battery.hpp"
 #include "../common/ipc_names.hpp"
-#include "nexus/core/wmi.hpp"
+#include "predator/wmi.hpp"
 #include <shellapi.h>
 #include <thread>
 #include <atomic>
@@ -52,12 +51,12 @@ inline constexpr int wifi_id = 1101, bt_id = 1102, touch_id = 1103, mic_id = 110
 // Event subscription is scoped to the visible Controls panel, like audio/radio.
 // The handler never touches HWND controls from a WMI callback thread.
 struct BrightnessEvents {
-    nexus::wmi::Subscription subscription;
+    predator::wmi::Subscription subscription;
 
     BrightnessEvents(HWND h, WPARAM serial, const std::wstring &instance)
-        : subscription(nexus::wmi::subscribe(
-              nexus::wmi::Namespace::Wmi, L"SELECT * FROM WmiMonitorBrightnessEvent",
-              [h, serial, instance](const nexus::wmi::Object &event) {
+        : subscription(predator::wmi::subscribe(
+              predator::wmi::Namespace::Wmi, L"SELECT * FROM WmiMonitorBrightnessEvent",
+              [h, serial, instance](const predator::wmi::Object &event) {
                   if (event.text(L"InstanceName") != instance)
                       return;
                   const auto value = event.number(L"Brightness");
@@ -66,9 +65,70 @@ struct BrightnessEvents {
               })) {}
 };
 
-using nexus::brightness::BrightnessTarget;
-using nexus::brightness::discover_brightness;
-using nexus::brightness::write_brightness;
+// Discover the active panel and its supported levels once, not on each slider write.
+struct BrightnessTarget {
+    std::wstring instance, path;
+    std::vector<unsigned> levels;
+    int current = -1;
+};
+
+inline BrightnessTarget discover_brightness() {
+    BrightnessTarget target;
+    using namespace predator;
+    const auto items = wmi::query(
+        wmi::Lane::Display, wmi::Namespace::Wmi,
+        L"SELECT CurrentBrightness, InstanceName, Level FROM WmiMonitorBrightness WHERE Active=TRUE");
+    if (items.size() != 1)
+        return {};
+    const auto value = items.front().number(L"CurrentBrightness");
+    if (value > 100)
+        return {};
+    target.current = static_cast<int>(value);
+    target.instance = items.front().text(L"InstanceName");
+    if (const auto *levels = items.front().bytes(L"Level"); levels && levels->size() <= 256)
+        for (const auto n : *levels)
+            if (n <= 100)
+                target.levels.push_back(n);
+    const auto methods = wmi::query(wmi::Lane::Display, wmi::Namespace::Wmi,
+                                    L"SELECT * FROM WmiMonitorBrightnessMethods WHERE Active=TRUE");
+    for (const auto &item : methods)
+        if (item.text(L"InstanceName") == target.instance) {
+            target.path = item.text(L"__PATH");
+            if (!target.path.empty())
+                return target;
+        }
+    return {};
+}
+
+inline int write_brightness(const BrightnessTarget &target, unsigned requested) {
+    if (target.path.empty() || requested > 100)
+        return -1;
+    unsigned value = requested;
+    int distance = 101;
+    for (auto n : target.levels) {
+        int d = std::abs(int(n) - int(requested));
+        if (d < distance) {
+            value = n;
+            distance = d;
+        }
+    }
+    const auto out = predator::wmi::invoke(
+        predator::wmi::Lane::Display, predator::wmi::Namespace::Wmi, L"WmiMonitorBrightnessMethods",
+        target.path, L"WmiSetBrightness",
+        {{L"Timeout", uint64_t{0}}, {L"Brightness", static_cast<uint64_t>(value)}},
+        predator::wmi::Access::Write);
+    if (!out) {
+        OutputDebugStringW(L"WmiSetBrightness: missing output\n");
+        return -1;
+    }
+    auto status = out->number(L"ReturnValue");
+    if (status != 0) {
+        auto message = L"WmiSetBrightness ReturnValue: " + std::to_wstring(status) + L"\n";
+        OutputDebugStringW(message.c_str());
+        return -1;
+    }
+    return static_cast<int>(value);
+}
 
 inline std::wstring percent(int n) {
     return n < 0 ? L"—" : std::to_wstring(n) + L" %";
@@ -87,7 +147,7 @@ struct Panel {
     WPARAM generation = 0;
     unsigned perf_serial = 0;
     std::atomic<bool> sample_active{false}, performance_active{false};
-    nexus::wmi::Task worker;
+    predator::wmi::Task worker;
     Audio::Session audio;
     Radios::Session radios;
     Performance::Meter meter;
@@ -113,7 +173,7 @@ struct Panel {
 
     DisplayResult display_result;
     std::thread display_worker;
-    nexus::wmi::Task brightness_task;
+    predator::wmi::Task brightness_task;
     bool reopen_after_read = false, display_dirty = false, brightness_read_pending = false;
     int brightness_result = -1;
     bool brightness_write = false;
@@ -134,9 +194,9 @@ struct Panel {
     struct Sample {
         SYSTEM_POWER_STATUS sys{};
         bool valid = false;
-        std::optional<nexus::PowerSource> source;
-        nexus::BatteryTelemetry battery;
-        nexus::Sensors sensors;
+        std::optional<predator::PowerSource> source;
+        predator::BatteryTelemetry battery;
+        predator::Sensors sensors;
         gpu_telemetry::Sample gpu;
         bool performance = false;
         unsigned perf_tag = 0;
@@ -146,7 +206,7 @@ struct Panel {
         return MulDiv(v, dpi, 96);
     }
 
-    static constexpr int gap = nexus::settings::layout::vertical_gap;
+    static constexpr int gap = predator::settings::layout::vertical_gap;
     static constexpr int card_top = 100 + gap, slider_y = card_top + 10 + 32 + gap + 3,
                          combo_y = slider_y + 29 + gap, combo2_y = combo_y + 30 + gap,
                          card_bottom = combo2_y + 30 + gap, perf_top = card_bottom + gap, perf_y = perf_top,
@@ -653,7 +713,7 @@ struct Panel {
             next_brightness_write = now + delay + 50;
         }
         try {
-            brightness_task = nexus::wmi::post(nexus::wmi::TaskQueue::Brightness, [this, requested, target,
+            brightness_task = predator::wmi::post(predator::wmi::TaskQueue::Brightness, [this, requested, target,
                                                                                     serial, delay, monitor] {
                 int result = -1;
                 BrightnessTarget discovery;
@@ -747,7 +807,7 @@ struct Panel {
         auto serial = generation;
         auto gpu = gpu_meter;
         auto perf_tag = perf_serial;
-        worker = nexus::wmi::post(nexus::wmi::TaskQueue::Telemetry, [this, perf, gpu, force_battery, target,
+        worker = predator::wmi::post(predator::wmi::TaskQueue::Telemetry, [this, perf, gpu, force_battery, target,
                                                                            serial, perf_tag] {
             Sample next;
             next.perf_tag = perf_tag;
@@ -762,10 +822,10 @@ struct Panel {
                 if (sample_active && read_battery) {
                     next.source.reset();
                     try {
-                        next.source = nexus::profile_status().source;
+                        next.source = predator::profile_status().source;
                     } catch (...) {}
                     try {
-                        next.battery = nexus::read_battery_telemetry(false);
+                        next.battery = predator::read_battery_telemetry(false);
                     } catch (...) {
                         next.battery = {};
                     }
@@ -777,7 +837,7 @@ struct Panel {
                     } catch (...) {}
                     if (sample_active && performance_active) {
                         try {
-                            next.sensors = nexus::read_temperatures(true, &performance_active);
+                            next.sensors = predator::read_temperatures(true, &performance_active);
                         } catch (...) {}
                     }
                     next.performance = true;
@@ -805,11 +865,11 @@ struct Panel {
         SendMessageW(bar, PBM_SETPOS, charge_known ? s.sys.BatteryLifePercent : 0, 0);
         EnableWindow(bar, charge_known);
         set(battery_flow, s.battery.flow
-                              ? (*s.battery.flow == nexus::BatteryFlow::Charging      ? L"Cargando"
-                                 : *s.battery.flow == nexus::BatteryFlow::Discharging ? L"Descargando"
+                              ? (*s.battery.flow == predator::BatteryFlow::Charging      ? L"Cargando"
+                                 : *s.battery.flow == predator::BatteryFlow::Discharging ? L"Descargando"
                                                                                          : L"En reposo")
                               : L"—");
-        set(battery_detail, s.source                             ? nexus::power_source_name(*s.source)
+        set(battery_detail, s.source                             ? predator::power_source_name(*s.source)
                             : s.valid && s.sys.ACLineStatus == 1 ? L"Conectado"
                             : s.valid && s.sys.ACLineStatus == 0 ? L"Batería"
                                                                  : L"Fuente —");
