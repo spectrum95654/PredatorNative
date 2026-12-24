@@ -1,17 +1,18 @@
 #pragma once
 #include "dark_ui.hpp"
-#include "ui_messages.hpp"
+#include "preferences_store.hpp"
+#include "settings_panel.hpp"
 #include "settings_model.hpp"
 #include "ui_status.hpp"
-#include "Audio.h"
-#include "WindowsToggles.hpp"
+#include "controls/Audio.h"
+#include "controls/WindowsToggles.hpp"
 #include "devices_panel.hpp"
 #include "advanced_audio.hpp"
-#include "Radio.h"
-#include "Performance.h"
-#include "SystemActions.h"
-#include "gpu_telemetry.hpp"
-#include "gpu_model.hpp"
+#include "controls/Radio.h"
+#include "controls/Performance.h"
+#include "controls/SystemActions.h"
+#include "controls/gpu_telemetry.hpp"
+#include "controls/gpu_model.hpp"
 #include "brightness_model.hpp"
 #include <cstring>
 #include <cwchar>
@@ -21,7 +22,7 @@
 #include "predator/profiles.hpp"
 #include "predator/sensors.hpp"
 #include "predator/battery.hpp"
-#include "ipc_names.hpp"
+#include "../common/ipc_names.hpp"
 #include "predator/wmi.hpp"
 #include <shellapi.h>
 #include <thread>
@@ -399,7 +400,7 @@ struct Panel {
             gdi_engine::set_native_visible(h, expanded);
         for (auto h : temperatures)
             gdi_engine::set_native_visible(h, expanded);
-        SendMessageW(parent, ui_messages::layout_changed, 0, 0);
+        SendMessageW(parent, settings_panel::layout_changed_message, 0, 0);
         InvalidateRect(panel, nullptr, FALSE);
     }
 

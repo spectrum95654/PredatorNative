@@ -1,7 +1,7 @@
 #pragma once
 #include "cpu_power.hpp"
 #include "cpu_presets.hpp"
-#include "cpu_store.hpp"
+#include "preferences_store.hpp"
 #include "dark_ui.hpp"
 #include "settings_model.hpp"
 #include "ui_status.hpp"
@@ -294,7 +294,7 @@ class Panel {
             if (selected >= 7)
                 next.custom[selected - 7] = v;
             apply(v);
-            cpu_store::save(next);
+            preferences_store::save_cpu(next);
             config = next;
             ui_status::show(panel, L"Perfil energético aplicado");
         }
@@ -437,7 +437,7 @@ public:
             ready = false;
             defaults_valid = false;
             try {
-                config = cpu_store::load();
+                config = preferences_store::load().cpu;
                 auto scheme = active();
                 auto current = read(scheme, false);
                 try {

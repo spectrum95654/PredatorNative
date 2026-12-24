@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include "thermal_model.hpp"
 #include "preferences_store.hpp"
-#include "ipc_names.hpp"
+#include "../common/ipc_names.hpp"
 #include "predator/acer.hpp"
 #include "predator/platform.hpp"
 #include "predator/config_protocol.hpp"

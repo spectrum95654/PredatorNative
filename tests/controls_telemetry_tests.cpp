@@ -1,6 +1,6 @@
-#include "gpu_model.hpp"
+#include "controls/gpu_model.hpp"
 #include "predator/touchpad.hpp"
-#include "ipc_names.hpp"
+#include "../apps/common/ipc_names.hpp"
 #include <iostream>
 #include <limits>
 #define CHECK(x)                                                                                             \

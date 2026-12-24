@@ -1,6 +1,6 @@
 #pragma once
 // Estado compartido y declaraciones de la interfaz, agrupadas por módulo.
-#include "ipc_names.hpp"
+#include "../../common/ipc_names.hpp"
 #include "predator_version.hpp"
 #include <winsock2.h>
 #include <ws2tcpip.h>

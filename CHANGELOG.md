@@ -1,9 +1,3 @@
-# v0.6.22 — Componentes compartidos en apps/common
-
-- Controles, audio, Energía CPU, tema y créditos pasan a apps/common/ (ui, audio, cpu, controls).
-- Controles ya no depende de preferencias ni del panel Sistema de Acer; Energía CPU guarda mediante cpu_store.
-- Sin cambios de comportamiento. Compilación MSVC pendiente.
-
 # v0.6.21 — main.cpp modular
 
 - La interfaz se separa en apps/PredatorSettings/app/: ventana, navegación, iluminación, refrigeración, preferencias, restauración y utilidades.

@@ -1,4 +1,4 @@
-#include "ipc_names.hpp"
+#include "../common/ipc_names.hpp"
 #include "preferences_store.hpp"
 #include "thermal_runtime.hpp"
 #include "predator_version.hpp"

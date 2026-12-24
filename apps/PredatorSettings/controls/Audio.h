@@ -1,6 +1,6 @@
 #pragma once
 #include "Platform.h"
-#include "audio_display_model.hpp"
+#include "../audio_display_model.hpp"
 #include <memory>
 #include <string>
 #include <vector>

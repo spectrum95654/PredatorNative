@@ -1,5 +1,4 @@
 #pragma once
-#include "ui_messages.hpp"
 #include <windows.h>
 #include "settings_model.hpp"
 
@@ -9,7 +8,7 @@ inline constexpr int timer_switch_id = predator::settings::control_ids::timer_sw
 inline constexpr int prefs_first_id = predator::settings::control_ids::prefs_reset,
                      prefs_export_id = predator::settings::control_ids::prefs_export,
                      prefs_import_id = predator::settings::control_ids::prefs_import;
-inline constexpr UINT layout_changed_message = ui_messages::layout_changed;
+inline constexpr UINT layout_changed_message = WM_APP + 2;
 HWND window() noexcept;
 bool battery_expanded() noexcept;
 int sections_extra_height() noexcept;
