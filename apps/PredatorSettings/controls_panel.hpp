@@ -214,7 +214,8 @@ struct Panel {
                          temps_y = metrics2_y + 52 + gap;
 
     int height() const {
-        return expanded ? temps_y + 24 + 2 * gap : perf_y + 30 + 2 * gap;
+        // Collapsed height stops at metrics_y: none of the Performance section fits inside.
+        return expanded ? temps_y + 24 + 2 * gap : metrics_y;
     }
 
     HWND add(gdi_engine::NativeHostKind kind, const wchar_t *t, DWORD style, int x, int y, int width, int ht,
