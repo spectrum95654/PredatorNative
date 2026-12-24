@@ -1,5 +1,9 @@
 #pragma once
 #include "dark_ui.hpp"
+#ifdef PREDATOR_NEXUS_SHARED
+#include <nexus/ui/controls_view.hpp>
+#include <nexus/services/brightness.hpp>
+#endif
 #include "preferences_store.hpp"
 #include "settings_panel.hpp"
 #include "settings_model.hpp"
@@ -66,6 +70,11 @@ struct BrightnessEvents {
 };
 
 // Discover the active panel and its supported levels once, not on each slider write.
+#ifdef PREDATOR_NEXUS_SHARED
+using nexus::brightness::BrightnessTarget;
+using nexus::brightness::discover_brightness;
+using nexus::brightness::write_brightness;
+#else
 struct BrightnessTarget {
     std::wstring instance, path;
     std::vector<unsigned> levels;
@@ -130,6 +139,7 @@ inline int write_brightness(const BrightnessTarget &target, unsigned requested) 
     return static_cast<int>(value);
 }
 
+#endif
 inline std::wstring percent(int n) {
     return n < 0 ? L"—" : std::to_wstring(n) + L" %";
 }
@@ -1241,6 +1251,9 @@ struct Panel {
             case WM_PAINT: {
                 gdi_engine::PaintScope ps(h);
                 gdi_engine::paint_frame(h, ps.dc(), [&](HDC dc) {
+#ifdef PREDATOR_NEXUS_SHARED
+                    nexus::ui::ControlsView::paint(h,dc,self->dpi,self->font,self->expanded,self->height());
+#else
                     auto p = [&](int n) { return self->px(n); };
                     auto theme = gdi_engine::theme_for_window(h);
                     auto rect = [&](int a, int b, int c, int d) { return RECT{p(a), p(b), p(c), p(d)}; };
@@ -1290,6 +1303,7 @@ struct Panel {
                         glyph(419, temps_y + 12, gdi_engine::Glyph::Temperature,
                               gdi_engine::thermal_icon_palette.system);
                     }
+#endif
                 });
                 return 0;
             }

@@ -1,4 +1,8 @@
 #pragma once
+#ifdef PREDATOR_NEXUS_SHARED
+#include <nexus/ui/ui_status.hpp>
+#else
+#pragma once
 #include <windows.h>
 
 namespace ui_status {
@@ -12,3 +16,5 @@ inline void context(HWND h, const wchar_t *text) {
     SendMessageW(GetAncestor(h, GA_ROOT), context_message, 0, reinterpret_cast<LPARAM>(text));
 }
 }
+
+#endif

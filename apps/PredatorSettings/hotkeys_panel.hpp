@@ -3,6 +3,9 @@
 #include "hotkeys_host.hpp"
 #include "settings_panel.hpp"
 #include "dark_ui.hpp"
+#ifdef PREDATOR_NEXUS_SHARED
+#include <nexus/ui/cards.hpp>
+#endif
 #include <GDIPredatorActiveCard.hpp>
 #include "ui_status.hpp"
 #include "predator/profiles.hpp"
@@ -275,10 +278,14 @@ public:
         }
         if (id >= tile && id < tile + 5) {
             unsigned i = static_cast<unsigned>(id - tile);
+#ifdef PREDATOR_NEXUS_SHARED
+            nexus::ui::profile_tile(d,static_cast<int>(i),observed && observed->current==hotkeys_model::from_tile(i));
+#else
             gdi_engine::paint_owner_item(d, [&](const DRAWITEMSTRUCT &item) {
                 gdi_engine::draw_profile_tile(item, static_cast<int>(i),
                                               observed && observed->current == hotkeys_model::from_tile(i));
             });
+#endif
             return true;
         }
         return false;

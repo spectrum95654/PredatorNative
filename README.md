@@ -131,3 +131,11 @@ Requiere GDIEngine v0.9.19. Reloj y luz nocturna integrados; ahorro de energía 
 
 ### v0.6.15
 Sonido espacial por capacidades de cada salida, sin identificador Realtek fijo. Bluetooth y USB pendientes de validación nativa. Véase `docs/SPATIAL_ENDPOINTS_v0.6.15.md`.
+
+## Ecosistema Nexus
+
+- Repositorio: [PredatorNative](https://github.com/spectrum95654/PredatorNative)
+- Dependencias directas: [GDIEngine](https://github.com/spectrum95654/GDIEngine)
+- Relacionados: [NexusEngine](https://github.com/spectrum95654/NexusEngine), [NexusUI](https://github.com/spectrum95654/NexusUI), [NexusControl](https://github.com/spectrum95654/NexusControl), [NexusSetup](https://github.com/spectrum95654/NexusSetup)
+
+Por defecto usa su propia implementación. Con `-DPREDATOR_USE_NEXUS_ENGINE=ON` (NexusEngine como carpeta hermana o `NEXUS_ENGINE_SOURCE_DIR`) enlaza el hardware de NexusEngine; pendiente de compilación y pruebas. Añada `-DPREDATOR_USE_NEXUS_UI=ON` con NexusUI como carpeta hermana para activar también los paneles compartidos, el OSD del cargador y el centrado del instalador. Actions genera un artefacto experimental separado. Las dos opciones están desactivadas por defecto.

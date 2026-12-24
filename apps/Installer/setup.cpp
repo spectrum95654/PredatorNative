@@ -1,4 +1,7 @@
 #include <GDINativeHost.hpp>
+#ifdef PREDATOR_NEXUS_SHARED
+#include <nexus/ui/placement.hpp>
+#endif
 #include "../common/ipc_names.hpp"
 #include <windows.h>
 #include <GDIRoundedCheckbox.hpp>
@@ -670,6 +673,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
         }
         win(h != nullptr, "Crear ventana");
         gdi_engine::apply_window_frame(h, false);
+#ifdef PREDATOR_NEXUS_SHARED
+        nexus::ui::center_on_cursor(h);
+#endif
         ShowWindow(h, SW_SHOW);
         MSG msg{};
         for (;;) {

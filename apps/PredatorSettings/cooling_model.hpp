@@ -1,4 +1,9 @@
 #pragma once
+#ifdef PREDATOR_NEXUS_SHARED
+#include <nexus/services/thermal/cooling_model.hpp>
+namespace predator { namespace cooling=::nexus::cooling; }
+#else
+#pragma once
 #include <optional>
 
 namespace predator::cooling {
@@ -87,3 +92,5 @@ inline constexpr bool thermal_exit_confirmed(bool running, unsigned status) noex
     return !running && status == 0;
 }
 }
+
+#endif

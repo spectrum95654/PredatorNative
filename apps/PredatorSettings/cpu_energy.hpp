@@ -1,4 +1,29 @@
 #pragma once
+#ifdef PREDATOR_NEXUS_SHARED
+#include "preferences_store.hpp"
+#include <nexus/services/cpu/energy.hpp>
+#include <nexus/ui/energy_panel.hpp>
+namespace cpu_energy {
+class Panel : public nexus::ui::energy::Panel {
+public:
+    Panel() {
+        source.presets=cpu_presets::presets;
+        std::copy_n(cpu_presets::names,9,source.names.begin());
+        source.load=[] {
+            auto c=preferences_store::load().cpu;
+            return Settings{c.selected,c.custom};
+        };
+        source.read=[](bool defaults){return nexus::energy::read(nexus::energy::active(),defaults);};
+        source.live=nexus::energy::live;
+        source.apply=[](const auto &v,const Settings &s){
+            nexus::energy::apply(v);
+            preferences_store::save_cpu(cpu_presets::Settings{s.selected,s.custom});
+        };
+    }
+};
+}
+#else
+#pragma once
 #include "cpu_power.hpp"
 #include "cpu_presets.hpp"
 #include "preferences_store.hpp"
@@ -474,3 +499,5 @@ public:
     }
 };
 }
+
+#endif

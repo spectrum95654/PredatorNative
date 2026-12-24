@@ -8,6 +8,11 @@
 #include "predator/wmi.hpp"
 #include "predator/activation.hpp"
 #include "predator/osd_protocol.hpp"
+#ifdef PREDATOR_NEXUS_SHARED
+#include <nexus/services/power_source.hpp>
+#include <nexus/core/power_events.hpp>
+#include <nexus/ui/battery_osd.hpp>
+#endif
 #include "predator/profiles.hpp"
 #include "predator/platform.hpp"
 #include "dark_ui.hpp"
@@ -98,6 +103,14 @@ bool launch(const wchar_t *args) {
 struct Host {
     std::unique_ptr<predator::Runtime> runtime;
     gdi_engine::TextToast indicator;
+#ifdef PREDATOR_NEXUS_SHARED
+    nexus::power::PowerSourceTracker source_tracker;
+    void observe_source(bool notify) noexcept {
+        auto event=nexus::power::poll(source_tracker);
+        if (notify && event && !session_locked && !suspended && !closing)
+            nexus::ui::show_battery_osd(indicator,window,{event->connected,event->percent});
+    }
+#endif
     hotkeys_model::Preferences prefs{};
     HWND window{};
     HICON icon{};
@@ -107,7 +120,11 @@ struct Host {
     bool closing = false, menu_query = false, auto_query = false, auto_pending = false, suspended = false,
          resume_rgb_pending = false, resume_rgb_armed = false, resume_seen = false, session_locked = false;
     ULONGLONG resume_rgb_due = 0;
+#ifdef PREDATOR_NEXUS_SHARED
+    nexus::power::PowerNotifications notifications;
+#else
     HPOWERNOTIFY source_notify{}, percent_notify{};
+#endif
     unsigned direct_result = 255;
     std::optional<predator::ProfileStatus> menu_status;
     POINT menu_point{};
@@ -298,19 +315,29 @@ struct Host {
         }
         if ((w == PBT_APMRESUMEAUTOMATIC || w == PBT_APMRESUMESUSPEND) && !resume_seen) {
             suspended = false;
+#ifdef PREDATOR_NEXUS_SHARED
+            observe_source(false);
+#endif
             resume_seen = true;
             resume_rgb_pending = true;
             arm_resume_rgb();
             schedule_auto(3000);
             return;
         }
+#ifdef PREDATOR_NEXUS_SHARED
+        const bool changed=nexus::power::is_power_change(w,l);
+#else
         bool changed = w == PBT_APMPOWERSTATUSCHANGE;
         if (w == PBT_POWERSETTINGCHANGE && l) {
             const auto *data = reinterpret_cast<const POWERBROADCAST_SETTING *>(l);
             changed = IsEqualGUID(data->PowerSetting, acdc_source) ||
                       IsEqualGUID(data->PowerSetting, battery_percent);
         }
+#endif
         if (changed) {
+#ifdef PREDATOR_NEXUS_SHARED
+            observe_source(true);
+#endif
             if (resume_rgb_pending)
                 arm_resume_rgb();
             schedule_auto();
@@ -640,6 +667,9 @@ int run(HINSTANCE instance) {
     ResetEvent(stop_event.h);
     predator::wmi::ComApartment com; // Core Audio and Task Scheduler
     Host host;
+#ifdef PREDATOR_NEXUS_SHARED
+    host.observe_source(false);
+#endif
     host.prefs = load();
     // One-time startup registration/repair. Installer registers this task unconditionally.
     try {
@@ -652,8 +682,12 @@ int run(HINSTANCE instance) {
     if (!h)
         return 2;
     host.window = h;
+#ifdef PREDATOR_NEXUS_SHARED
+    host.notifications.start(h);
+#else
     host.source_notify = RegisterPowerSettingNotification(h, &acdc_source, DEVICE_NOTIFY_WINDOW_HANDLE);
     host.percent_notify = RegisterPowerSettingNotification(h, &battery_percent, DEVICE_NOTIFY_WINDOW_HANDLE);
+#endif
     int result = 0;
     try {
         predator::RuntimeOptions options{};
@@ -742,10 +776,14 @@ int run(HINSTANCE instance) {
     host.runtime.reset();
     host.hide();
     host.remove_icon();
+#ifdef PREDATOR_NEXUS_SHARED
+    host.notifications.reset();
+#else
     if (host.source_notify)
         UnregisterPowerSettingNotification(host.source_notify);
     if (host.percent_notify)
         UnregisterPowerSettingNotification(host.percent_notify);
+#endif
     if (IsWindow(h))
         DestroyWindow(h);
     CloseHandle(gate.h);

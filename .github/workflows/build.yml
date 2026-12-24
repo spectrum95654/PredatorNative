@@ -65,3 +65,33 @@ jobs:
           name: PredatorNative-v${{ env.PREDATOR_VERSION }}-x64
           path: dist/*
           if-no-files-found: error
+
+  build-nexus-engine:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          repository: spectrum95654/NexusEngine
+          ref: ${{ vars.NEXUS_ENGINE_REF || 'main' }}
+          path: NexusEngine
+      - shell: pwsh
+        run: '"NexusEngine $(git -C NexusEngine rev-parse HEAD)" >> $env:GITHUB_STEP_SUMMARY'
+      - uses: actions/checkout@v6
+        with:
+          repository: spectrum95654/NexusUI
+          ref: ${{ vars.NEXUS_UI_REF || 'main' }}
+          path: NexusUI
+      - shell: pwsh
+        run: '"NexusUI $(git -C NexusUI rev-parse HEAD)" >> $env:GITHUB_STEP_SUMMARY'
+      - name: Configure with NexusEngine and NexusUI
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DPREDATOR_USE_NEXUS_ENGINE=ON -DPREDATOR_USE_NEXUS_UI=ON -DNEXUS_UI_SOURCE_DIR="${{ github.workspace }}/NexusUI" -DNEXUS_ENGINE_SOURCE_DIR="${{ github.workspace }}/NexusEngine"
+      - name: Compile
+        run: cmake --build build --config Release --parallel
+      - uses: actions/upload-artifact@v6
+        with:
+          name: PredatorNative-Nexus-experimental-x64
+          path: |
+            build/Release/PredatorNative.exe
+            build/Release/PredatorNative_Setup_x64.exe
+          if-no-files-found: error

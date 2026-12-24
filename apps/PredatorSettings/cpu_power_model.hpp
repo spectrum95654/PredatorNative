@@ -1,4 +1,8 @@
 #pragma once
+#ifdef PREDATOR_NEXUS_SHARED
+#include <nexus/services/cpu/cpu_power_model.hpp>
+#else
+#pragma once
 #include <array>
 #include <optional>
 #include <string_view>
@@ -41,3 +45,5 @@ constexpr std::array<unsigned, 26> order(const Values &before, const Values &des
     return out;
 }
 }
+
+#endif

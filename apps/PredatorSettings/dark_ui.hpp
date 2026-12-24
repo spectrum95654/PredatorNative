@@ -1,4 +1,8 @@
 #pragma once
+#ifdef PREDATOR_NEXUS_SHARED
+#include <nexus/ui/dark_ui.hpp>
+#else
+#pragma once
 // Compatibility layer for existing PredatorNative HWNDs, not an independent renderer.
 #include <windows.h>
 #include <commctrl.h>
@@ -85,3 +89,5 @@ inline void rgb_tabs(HWND h) {
     set_tab_icon(h, 2, predator_action_icon<PG::RgbDeviceLid>);
 }
 }
+
+#endif
