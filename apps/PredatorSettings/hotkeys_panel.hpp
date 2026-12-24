@@ -5,8 +5,8 @@
 #include "dark_ui.hpp"
 #include <GDIPredatorActiveCard.hpp>
 #include "ui_status.hpp"
-#include "predator/profiles.hpp"
-#include "predator/wmi.hpp"
+#include "nexus/providers/acer/profiles.hpp"
+#include "nexus/core/wmi.hpp"
 #include <thread>
 #include <vector>
 #include <array>
@@ -14,7 +14,7 @@
 #include <stdexcept>
 
 namespace hotkeys_panel {
-inline constexpr int gap = predator::settings::layout::vertical_gap;
+inline constexpr int gap = nexus::settings::layout::vertical_gap;
 inline constexpr int card_y = 19 + gap, select_y = card_y + hotkeys_model::layout::card_height + gap,
                      tiles_y = select_y + 17 + gap, cycle_y = tiles_y + 60 + gap,
                      checks_y = cycle_y + 23 + gap, eco_y = checks_y + 24 + gap;
@@ -33,15 +33,15 @@ class Panel {
     int dpi = 96, top = 0;
     bool shown = false, loaded = false, window_visible = true;
     hotkeys_model::Preferences prefs{};
-    std::optional<predator::ProfileStatus> observed;
+    std::optional<nexus::ProfileStatus> observed;
     HPOWERNOTIFY source_notify{}, percent_notify{};
     std::thread worker;
     bool pending = false;
 
     struct Result {
-        std::optional<predator::ProfileStatus> profile;
+        std::optional<nexus::ProfileStatus> profile;
         bool failed = false;
-        std::optional<predator::Profile> changed;
+        std::optional<nexus::Profile> changed;
     };
 
     Result result;
@@ -78,7 +78,7 @@ class Panel {
             return;
         for (unsigned i = 0; i < 5; ++i) {
             auto p = hotkeys_model::from_tile(i);
-            auto bit = predator::profile_bit(p);
+            auto bit = nexus::profile_bit(p);
             enable(tiles[i], observed && (observed->available & bit) && !worker.joinable());
             const auto checked = (prefs.profiles & bit) ? BST_CHECKED : BST_UNCHECKED;
             if (SendMessageW(cycles[i], BM_GETCHECK, 0, 0) != checked)
@@ -96,7 +96,7 @@ class Panel {
         InvalidateRect(current, nullptr, FALSE);
     }
 
-    void start_work(std::optional<predator::Profile> target = {}) {
+    void start_work(std::optional<nexus::Profile> target = {}) {
         if (worker.joinable()) {
             pending = true;
             return;
@@ -106,7 +106,7 @@ class Panel {
             Result r;
             try {
                 if (target) {
-                    const bool changed = predator::set_profile(*target);
+                    const bool changed = nexus::set_profile(*target);
                     r.profile = previous;
                     if (r.profile) {
                         r.profile->current = *target;
@@ -114,7 +114,7 @@ class Panel {
                     if (changed)
                         r.changed = *target;
                 } else
-                    r.profile = predator::profile_status();
+                    r.profile = nexus::profile_status();
             } catch (...) {
                 if (target) {
                     r.failed = true;
@@ -240,10 +240,10 @@ public:
             if (observed) {
                 data.profile = 4 - static_cast<int>(observed->current);
                 auto source = observed->source;
-                data.source = source == predator::PowerSource::Battery ? gdi_engine::CardPowerSource::Battery
-                              : source == predator::PowerSource::UsbPd ? gdi_engine::CardPowerSource::UsbPd
+                data.source = source == nexus::PowerSource::Battery ? gdi_engine::CardPowerSource::Battery
+                              : source == nexus::PowerSource::UsbPd ? gdi_engine::CardPowerSource::UsbPd
                                                                        : gdi_engine::CardPowerSource::AC;
-                data.source_name = predator::power_source_name(source);
+                data.source_name = nexus::power_source_name(source);
                 data.battery_percent = observed->battery;
                 const auto power = hotkeys_model::power_card(observed->current, source);
                 if (power.pl1)
@@ -304,7 +304,7 @@ public:
             return true;
         if (id >= tile && id < tile + 5 && observed && !worker.joinable()) {
             auto p = hotkeys_model::from_tile(id - tile);
-            if (p != observed->current && (observed->available & predator::profile_bit(p)))
+            if (p != observed->current && (observed->available & nexus::profile_bit(p)))
                 start_work(p);
             return true;
         }
@@ -312,7 +312,7 @@ public:
             return true;
         auto p = prefs;
         if (id >= cycle && id < cycle + 5) {
-            p.profiles ^= predator::profile_bit(hotkeys_model::from_tile(id - cycle));
+            p.profiles ^= nexus::profile_bit(hotkeys_model::from_tile(id - cycle));
             if (!p.profiles) {
                 sync();
                 return true;

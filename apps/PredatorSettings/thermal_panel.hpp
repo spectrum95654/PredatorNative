@@ -41,7 +41,7 @@ struct Panel {
     std::vector<HWND> options;
     thermal_model::Settings draft{};
     thermal_model::Telemetry readings{};
-    predator::wmi::Task monitor;
+    nexus::wmi::Task monitor;
     std::shared_ptr<thermal_model::Telemetry> monitor_result;
     uint64_t next_monitor = 0;
     static constexpr UINT_PTR monitor_timer = 749;
@@ -50,14 +50,14 @@ struct Panel {
         return MulDiv(n, dpi, 96);
     }
 
-    static constexpr int base_height = predator::settings::layout::thermal_base_height;
+    static constexpr int base_height = nexus::settings::layout::thermal_base_height;
 
     int graph_top() const {
-        return predator::settings::layout::thermal_graph_top(expanded);
+        return nexus::settings::layout::thermal_graph_top(expanded);
     }
 
     int graph_height() const {
-        return predator::settings::layout::thermal_graph_height(expanded);
+        return nexus::settings::layout::thermal_graph_height(expanded);
     }
 
     void update_hint(bool running) {
@@ -91,8 +91,8 @@ struct Panel {
         GetClientRect(panel, &client);
         SetWindowPos(
             graph, nullptr, px(16), px(graph_top()), (std::max)(1, static_cast<int>(client.right) - px(32)),
-            predator::settings::layout::graph_extent(static_cast<int>(client.bottom), px(graph_top()),
-                                                     px(predator::settings::layout::vertical_gap)),
+            nexus::settings::layout::graph_extent(static_cast<int>(client.bottom), px(graph_top()),
+                                                     px(nexus::settings::layout::vertical_gap)),
             SWP_NOZORDER | SWP_NOACTIVATE);
         InvalidateRect(graph, nullptr, FALSE);
         InvalidateRect(gear, nullptr, FALSE);
@@ -113,7 +113,7 @@ struct Panel {
     }
 
     int height() const {
-        return base_height + predator::settings::layout::thermal_status_height;
+        return base_height + nexus::settings::layout::thermal_status_height;
     }
 
     std::wstring last_status;
@@ -300,10 +300,10 @@ struct Panel {
         try {
             monitor_result = std::make_shared<thermal_model::Telemetry>();
             // Captures no panel state, so the panel may be destroyed while it runs.
-            monitor = predator::wmi::post(predator::wmi::TaskQueue::Telemetry, [view = panel,
+            monitor = nexus::wmi::post(nexus::wmi::TaskQueue::Telemetry, [view = panel,
                                                                               result = monitor_result] {
                 try {
-                    predator::OperationLock lock;
+                    nexus::OperationLock lock;
                     if (active() || !IsWindowVisible(view) || IsIconic(GetParent(view)))
                         return;
                     result->cpu = thermal_runtime::optional_temperature(0x101);
@@ -698,7 +698,7 @@ struct Panel {
         if (!RegisterClassW(&wc))
             throw std::runtime_error("Thermal panel class");
         panel = CreateWindowExW(WS_EX_CONTROLPARENT, wc.lpszClassName, L"", WS_CHILD | WS_CLIPCHILDREN, 0,
-                                px(top), px(predator::settings::layout::width), px(height()), parent, nullptr,
+                                px(top), px(nexus::settings::layout::width), px(height()), parent, nullptr,
                                 inst, this);
         if (!panel)
             throw std::runtime_error("Thermal panel");

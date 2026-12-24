@@ -6,7 +6,7 @@
 #include <GDIResources.hpp>
 #include "audio_visual_model.hpp"
 #include "spatial_audio.hpp"
-#include "audio_display_model.hpp"
+#include "controls/audio_display_model.hpp"
 #include <GDIDialog.hpp>
 #include <GDIPopup.hpp>
 #include <GDIScrollBar.hpp>

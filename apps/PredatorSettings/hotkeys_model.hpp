@@ -1,8 +1,8 @@
 #pragma once
-#include "predator/profile_cycle.hpp"
-#include "predator/osd_protocol.hpp"
-#include "predator/profile_reference.hpp"
-#include "predator/power_protocol.hpp"
+#include "nexus/providers/acer/profile_cycle.hpp"
+#include "nexus/providers/acer/osd_protocol.hpp"
+#include "nexus/providers/acer/profile_reference.hpp"
+#include "nexus/providers/acer/power_protocol.hpp"
 #include <cwchar>
 #include <string>
 #include <string_view>
@@ -19,11 +19,11 @@ struct PowerCard {
     std::optional<double> gpu_min, gpu_max;
 };
 
-inline constexpr PowerCard power_card(predator::Profile p, predator::PowerSource source) noexcept {
-    using predator::PowerSource;
-    using predator::Profile;
+inline constexpr PowerCard power_card(nexus::Profile p, nexus::PowerSource source) noexcept {
+    using nexus::PowerSource;
+    using nexus::Profile;
     if (source == PowerSource::AC) {
-        if (auto r = predator::profile_reference(p))
+        if (auto r = nexus::profile_reference(p))
             return {r->pl1_dynamic_w, r->pl2_dynamic_w, r->gpu_min_w(), r->gpu_max_w()};
     } else if (source == PowerSource::Battery || source == PowerSource::UsbPd) {
         if (p == Profile::Eco)
@@ -35,12 +35,12 @@ inline constexpr PowerCard power_card(predator::Profile p, predator::PowerSource
 }
 
 struct Preferences {
-    unsigned profiles = predator::all_profiles_mask;
-    unsigned eco_threshold = predator::default_eco_threshold;
+    unsigned profiles = nexus::all_profiles_mask;
+    unsigned eco_threshold = nexus::default_eco_threshold;
 };
 
 constexpr bool valid(Preferences p) noexcept {
-    return predator::valid_profile_mask(p.profiles) && predator::valid_eco_threshold(p.eco_threshold);
+    return nexus::valid_profile_mask(p.profiles) && nexus::valid_eco_threshold(p.eco_threshold);
 }
 
 inline std::string encode(Preferences p) {
@@ -84,7 +84,7 @@ inline Preferences decode(std::string_view content) {
 
 inline constexpr const wchar_t *names[] = {L"Eco", L"Silencioso", L"Equilibrado", L"Rendimiento", L"Turbo"};
 
-constexpr predator::Profile from_tile(unsigned i) noexcept {
-    return static_cast<predator::Profile>(4 - i);
+constexpr nexus::Profile from_tile(unsigned i) noexcept {
+    return static_cast<nexus::Profile>(4 - i);
 }
 }

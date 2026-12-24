@@ -1,8 +1,8 @@
-#include "predator/profile_cycle.hpp"
+#include "nexus/providers/acer/profile_cycle.hpp"
 #include <stdexcept>
 #include <set>
 #include <iostream>
-using namespace predator;
+using namespace nexus;
 
 void check(bool b) {
     if (!b)

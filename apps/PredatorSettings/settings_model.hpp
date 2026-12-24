@@ -1,11 +1,11 @@
 #pragma once
-#include "predator/config_protocol.hpp"
-#include "predator/battery.hpp"
+#include "nexus/providers/acer/config_protocol.hpp"
+#include "nexus/providers/acer/battery.hpp"
 #include <optional>
 #include <array>
 #include <stdexcept>
 
-namespace predator::settings {
+namespace nexus::settings {
 enum class Field : unsigned { Mux, Battery, Usb, Overdrive, PostAnimation, WindowsLock };
 constexpr unsigned count = 6;
 

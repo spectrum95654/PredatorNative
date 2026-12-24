@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <optional>
-#include "predator/lighting_protocol.hpp"
+#include "nexus/providers/acer/lighting_protocol.hpp"
 
 namespace rgb {
 struct BrightnessRoute {
@@ -9,8 +9,8 @@ struct BrightnessRoute {
 };
 
 // A0 controls only the keyboard; A4 still configures colors/effects.
-constexpr BrightnessRoute brightness_route(predator::LedTarget target, bool brightness_only) noexcept {
-    return target == predator::LedTarget::Keyboard ? BrightnessRoute{!brightness_only, true}
+constexpr BrightnessRoute brightness_route(nexus::LedTarget target, bool brightness_only) noexcept {
+    return target == nexus::LedTarget::Keyboard ? BrightnessRoute{!brightness_only, true}
                                                    : BrightnessRoute{true, false};
 }
 

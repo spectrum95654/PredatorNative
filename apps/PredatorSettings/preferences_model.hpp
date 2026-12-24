@@ -18,12 +18,12 @@ struct Settings {
     hotkeys_model::Preferences hotkeys;
     thermal_model::Settings thermal{};
     cpu_presets::Settings cpu{};
-    predator::cooling::Preferences cooling{};
+    nexus::cooling::Preferences cooling{};
     bool cooling_close_on_blur = false;
 };
 
 inline std::string encode(const Settings &s) {
-    if (!predator::cooling::valid(s.cooling))
+    if (!nexus::cooling::valid(s.cooling))
         throw std::runtime_error("Invalid cooling preferences");
     return "[General]\nSchemaVersion=2\n[RGB]\n" + rgb::encode(s.lighting) + "[Hotkeys]\n" +
            hotkeys_model::encode(s.hotkeys) + "[Thermal]\n" + thermal_model::encode(s.thermal) +

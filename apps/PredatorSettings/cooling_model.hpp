@@ -1,7 +1,7 @@
 #pragma once
 #include <optional>
 
-namespace predator::cooling {
+namespace nexus::cooling {
 enum class Mode { Auto, Maximum, Manual };
 
 inline constexpr std::optional<Mode> mode(unsigned b) noexcept {

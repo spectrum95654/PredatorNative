@@ -1,4 +1,4 @@
-#include "audio_display_model.hpp"
+#include "controls/audio_display_model.hpp"
 #include <array>
 #include <iostream>
 using namespace audio_display;

@@ -1,5 +1,5 @@
 #include "hotkeys_host.hpp"
-#include "predator/wmi.hpp"
+#include "nexus/core/wmi.hpp"
 #include "../common/task_scheduler.hpp"
 #include <stdexcept>
 #include <string>
@@ -17,12 +17,12 @@ std::wstring executable() {
 }
 
 bool startup_enabled() {
-    predator::wmi::ComApartment com; // Task Scheduler
+    nexus::wmi::ComApartment com; // Task Scheduler
     return native_tasks::enabled(native_tasks::Kind::Hotkeys);
 }
 
 void startup_enabled(bool enabled) {
-    predator::wmi::ComApartment com; // Task Scheduler
+    nexus::wmi::ComApartment com; // Task Scheduler
     native_tasks::configure(native_tasks::Kind::Hotkeys, enabled, executable());
 }
 }

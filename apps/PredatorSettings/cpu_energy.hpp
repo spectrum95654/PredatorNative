@@ -342,7 +342,7 @@ class Panel {
 
 public:
     HWND panel{};
-    static constexpr int gap = predator::settings::layout::vertical_gap,
+    static constexpr int gap = nexus::settings::layout::vertical_gap,
                          first_row = 30 + gap + 18 + gap + 18 + gap, row_step = 23 + gap,
                          buttons_y = first_row + 8 * row_step;
     static constexpr int height = buttons_y + 26 + gap;
@@ -359,7 +359,7 @@ public:
         if (!RegisterClassW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
             throw std::runtime_error("CPU panel class");
         panel = CreateWindowExW(WS_EX_CONTROLPARENT, wc.lpszClassName, L"", WS_CHILD | WS_CLIPCHILDREN, 0,
-                                px(top), px(predator::settings::layout::width), px(height), parent, nullptr,
+                                px(top), px(nexus::settings::layout::width), px(height), parent, nullptr,
                                 wc.hInstance, this);
         if (!panel)
             throw std::runtime_error("CPU panel");

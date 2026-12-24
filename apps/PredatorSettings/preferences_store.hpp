@@ -157,10 +157,10 @@ inline void save_all(const Settings &s) {
     write_changed(before, next);
 }
 
-inline void save_cooling(predator::cooling::Request r) {
+inline void save_cooling(nexus::cooling::Request r) {
     Lock l;
     auto s = load_unlocked();
-    auto next = predator::cooling::remember(s.cooling, r);
+    auto next = nexus::cooling::remember(s.cooling, r);
     if (next == s.cooling)
         return;
     s.cooling = next;

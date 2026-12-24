@@ -1,11 +1,11 @@
-#include "predator/controller.hpp"
+#include "nexus/providers/acer/controller.hpp"
 #include <vector>
-#include "predator/touchpad.hpp"
-#include "predator/keyboard.hpp"
+#include "nexus/providers/acer/touchpad.hpp"
+#include "nexus/providers/acer/keyboard.hpp"
 #include <cstdlib>
 #include <iostream>
 #include <set>
-using namespace predator;
+using namespace nexus;
 
 void check(bool v) {
     if (!v) {

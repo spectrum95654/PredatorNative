@@ -1,8 +1,8 @@
-#include "predator/power_protocol.hpp"
-#include "predator/osd_protocol.hpp"
+#include "nexus/providers/acer/power_protocol.hpp"
+#include "nexus/providers/acer/osd_protocol.hpp"
 #include <stdexcept>
 #include <set>
-using namespace predator;
+using namespace nexus;
 
 void verify(bool x) {
     if (!x)

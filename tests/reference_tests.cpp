@@ -1,7 +1,7 @@
-#include "predator/profile_reference.hpp"
-#include "predator/osd_protocol.hpp"
+#include "nexus/providers/acer/profile_reference.hpp"
+#include "nexus/providers/acer/osd_protocol.hpp"
 #include <stdexcept>
-using namespace predator;
+using namespace nexus;
 
 void verify(bool b) {
     if (!b)

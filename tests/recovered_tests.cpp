@@ -1,8 +1,8 @@
-#include "predator/input_protocol.hpp"
-#include "predator/lighting_protocol.hpp"
-#include "predator/config_protocol.hpp"
+#include "nexus/providers/acer/input_protocol.hpp"
+#include "nexus/providers/acer/lighting_protocol.hpp"
+#include "nexus/providers/acer/config_protocol.hpp"
 #include <stdexcept>
-using namespace predator;
+using namespace nexus;
 
 void ck(bool b) {
     if (!b)

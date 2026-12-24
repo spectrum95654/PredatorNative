@@ -1,7 +1,7 @@
-#include "predator/lighting_protocol.hpp"
+#include "nexus/providers/acer/lighting_protocol.hpp"
 #include <stdexcept>
 #include <cstdlib>
-using namespace predator;
+using namespace nexus;
 
 void check(bool ok) {
     if (!ok)

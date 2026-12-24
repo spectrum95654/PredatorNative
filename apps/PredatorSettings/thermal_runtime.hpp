@@ -7,9 +7,9 @@
 #include "thermal_model.hpp"
 #include "preferences_store.hpp"
 #include "../common/ipc_names.hpp"
-#include "predator/acer.hpp"
-#include "predator/platform.hpp"
-#include "predator/config_protocol.hpp"
+#include "nexus/providers/acer/acer.hpp"
+#include "nexus/core/platform.hpp"
+#include "nexus/providers/acer/config_protocol.hpp"
 
 namespace thermal_runtime {
 inline constexpr auto &stop_name = predator_ipc::thermal_stop;
@@ -71,7 +71,7 @@ inline bool launch() {
 }
 
 inline uint64_t call(const wchar_t *m, uint64_t v, bool write = false) {
-    return predator::acer::gaming(predator::wmi::Lane::Cooling, m, v, write);
+    return nexus::acer::gaming(nexus::wmi::Lane::Cooling, m, v, write);
 }
 
 inline bool restore_auto() {
@@ -82,13 +82,13 @@ inline bool restore_auto() {
 // Forces a fresh connection for the next thermal operation.
 inline void reconnect() noexcept {
     try {
-        predator::wmi::reset(predator::wmi::Lane::Cooling);
+        nexus::wmi::reset(nexus::wmi::Lane::Cooling);
     } catch (...) {}
 }
 
 inline bool emergency_auto() noexcept {
     try {
-        predator::OperationLock lock;
+        nexus::OperationLock lock;
         reconnect(); // never restore AUTO through a possibly stale proxy
         return restore_auto();
     } catch (...) {
@@ -135,7 +135,7 @@ inline thermal_model::Telemetry current_telemetry(uint64_t *stamp = nullptr) noe
 }
 
 inline unsigned temperature(unsigned selector) {
-    return predator::sensor_value(call(L"GetGamingSysInfo", selector), true).value_or(0);
+    return nexus::sensor_value(call(L"GetGamingSysInfo", selector), true).value_or(0);
 }
 
 inline unsigned optional_temperature(unsigned selector) noexcept {
@@ -153,19 +153,19 @@ class Controller {
     unsigned target, mask = 0;
     bool modified = false, waiting = false, auto_attempt_failed = false, mode_known = false;
 
-    static predator::ManualFan fan(unsigned channels) {
-        return channels == 1   ? predator::ManualFan::Cpu
-               : channels == 2 ? predator::ManualFan::Gpu
-                               : predator::ManualFan::Both;
+    static nexus::ManualFan fan(unsigned channels) {
+        return channels == 1   ? nexus::ManualFan::Cpu
+               : channels == 2 ? nexus::ManualFan::Gpu
+                               : nexus::ManualFan::Both;
     }
 
     unsigned behavior() {
         return static_cast<unsigned>(call(L"GetGamingFanBehavior", 9) >> 8);
     }
 
-    void write(predator::ManualFan channel, unsigned v, std::optional<unsigned> &sent) {
+    void write(nexus::ManualFan channel, unsigned v, std::optional<unsigned> &sent) {
         modified = true;
-        call(L"SetGamingFanSpeed", predator::fan_speed_command(channel, v), true);
+        call(L"SetGamingFanSpeed", nexus::fan_speed_command(channel, v), true);
         sent = v;
     }
 
@@ -209,7 +209,7 @@ public:
         telemetry = {};
         if (!target && mode_known && !mask && !visible)
             return 7;
-        predator::OperationLock lock;
+        nexus::OperationLock lock;
         if (!target && mode_known && !mask) {
             if (visible) {
                 telemetry.cpu = optional_temperature(0x101);
@@ -253,12 +253,12 @@ public:
             mode_known = true;
         }
         if (change_cpu)
-            write(predator::ManualFan::Cpu, c, sent_cpu);
+            write(nexus::ManualFan::Cpu, c, sent_cpu);
         if (change_gpu)
-            write(predator::ManualFan::Gpu, g, sent_gpu);
+            write(nexus::ManualFan::Gpu, g, sent_gpu);
         if (transition && wanted) {
             modified = true;
-            call(L"SetGamingFanBehavior", predator::fan_manual_command(fan(wanted)), true);
+            call(L"SetGamingFanBehavior", nexus::fan_manual_command(fan(wanted)), true);
             mask = wanted;
         }
         if (sent_cpu) {
@@ -300,7 +300,7 @@ public:
         if (!modified)
             return true;
         try {
-            predator::OperationLock lock;
+            nexus::OperationLock lock;
             reconnect();
             request_auto();
             clear();

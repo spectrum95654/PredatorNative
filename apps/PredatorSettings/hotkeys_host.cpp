@@ -3,15 +3,18 @@
 #include "thermal_runtime.hpp"
 #include "predator_version.hpp"
 #include "hotkeys_host.hpp"
-#include "predator/runtime.hpp"
-#include "predator/touchpad.hpp"
-#include "predator/wmi.hpp"
-#include "predator/activation.hpp"
-#include "predator/osd_protocol.hpp"
-#include "predator/profiles.hpp"
-#include "predator/platform.hpp"
+#include "nexus/providers/acer/runtime.hpp"
+#include "nexus/providers/acer/touchpad.hpp"
+#include "nexus/core/wmi.hpp"
+#include "nexus/core/activation.hpp"
+#include "nexus/providers/acer/osd_protocol.hpp"
+#include "nexus/providers/acer/profiles.hpp"
+#include "nexus/core/platform.hpp"
 #include "dark_ui.hpp"
 #include <GDIToast.hpp>
+#include "nexus/core/power_events.hpp"
+#include "nexus/services/power_source.hpp"
+#include "nexus/ui/battery_osd.hpp"
 #include <GDIPopup.hpp>
 #include <shellapi.h>
 #include <thread>
@@ -35,9 +38,6 @@ constexpr UINT tray_id = 1;
 constexpr UINT_PTR resume_rgb_timer = 8, auto_profile_timer = 9;
 // Match the logon task's 10-second hardware settling time.
 constexpr UINT resume_rgb_delay_ms = 10000, unlock_rgb_delay_ms = 3000;
-constexpr GUID acdc_source = {0x5d3e9a59, 0xe9D5, 0x4b00, {0xa6, 0xbd, 0xff, 0x34, 0xff, 0x51, 0x65, 0x48}};
-constexpr GUID battery_percent = {
-    0xa7ad8041, 0xb45a, 0x4cae, {0x87, 0xa3, 0xee, 0xcb, 0xb4, 0x68, 0xa9, 0xe1}};
 
 void gui_notify(UINT message, WPARAM w = 0, LPARAM l = 0) noexcept {
     if (auto h = FindWindowW(predator_ipc::gui_window, nullptr))
@@ -96,7 +96,7 @@ bool launch(const wchar_t *args) {
 }
 
 struct Host {
-    std::unique_ptr<predator::Runtime> runtime;
+    std::unique_ptr<nexus::Runtime> runtime;
     gdi_engine::TextToast indicator;
     hotkeys_model::Preferences prefs{};
     HWND window{};
@@ -107,9 +107,10 @@ struct Host {
     bool closing = false, menu_query = false, auto_query = false, auto_pending = false, suspended = false,
          resume_rgb_pending = false, resume_rgb_armed = false, resume_seen = false, session_locked = false;
     ULONGLONG resume_rgb_due = 0;
-    HPOWERNOTIFY source_notify{}, percent_notify{};
+    nexus::power::PowerNotifications power_notifications;
+    nexus::power::PowerSourceTracker power_source;
     unsigned direct_result = 255;
-    std::optional<predator::ProfileStatus> menu_status;
+    std::optional<nexus::ProfileStatus> menu_status;
     POINT menu_point{};
     thermal_runtime::Handle thermal_process, thermal_gate, thermal_clean, thermal_stop_event;
     bool thermal_warned = false;
@@ -119,7 +120,7 @@ struct Host {
     }
 
     std::optional<bool> effective_touch() const noexcept {
-        return predator::effective_touchpad(predator::windows_touchpad_enabled(), physical_touch());
+        return nexus::effective_touchpad(nexus::windows_touchpad_enabled(), physical_touch());
     }
 
     static unsigned touch_code(std::optional<bool> state) noexcept {
@@ -245,7 +246,7 @@ struct Host {
         try {
             direct = std::thread([this, threshold] {
                 try {
-                    auto change = predator::apply_automatic_profile(threshold);
+                    auto change = nexus::apply_automatic_profile(threshold);
                     if (change)
                         direct_result = static_cast<unsigned>(change->after);
                 } catch (...) {
@@ -304,35 +305,39 @@ struct Host {
             schedule_auto(3000);
             return;
         }
-        bool changed = w == PBT_APMPOWERSTATUSCHANGE;
-        if (w == PBT_POWERSETTINGCHANGE && l) {
-            const auto *data = reinterpret_cast<const POWERBROADCAST_SETTING *>(l);
-            changed = IsEqualGUID(data->PowerSetting, acdc_source) ||
-                      IsEqualGUID(data->PowerSetting, battery_percent);
-        }
-        if (changed) {
+        if (nexus::power::is_power_change(w, l)) {
+            show_power_source_change();
             if (resume_rgb_pending)
                 arm_resume_rgb();
             schedule_auto();
         }
     }
 
-    void session_changed(predator::SessionChange s) {
-        if (s == predator::SessionChange::Suspend || s == predator::SessionChange::Lock)
+    // The tracker always advances; the OSD is skipped while locked or suspended.
+    void show_power_source_change() {
+        const auto event = nexus::power::poll(power_source);
+        if (!event || session_locked || suspended || closing)
+            return;
+        apply_osd_theme();
+        nexus::ui::show_battery_osd(indicator, window, {event->connected, event->percent});
+    }
+
+    void session_changed(nexus::SessionChange s) {
+        if (s == nexus::SessionChange::Suspend || s == nexus::SessionChange::Lock)
             hide();
-        if (s == predator::SessionChange::Lock) {
+        if (s == nexus::SessionChange::Lock) {
             session_locked = true;
             KillTimer(window, resume_rgb_timer);
             resume_rgb_armed = false;
         }
-        if (s == predator::SessionChange::Unlock) {
+        if (s == nexus::SessionChange::Unlock) {
             session_locked = false;
             KillTimer(window, resume_rgb_timer);
             resume_rgb_armed = false;
             resume_rgb_pending = true;
             arm_resume_rgb(unlock_rgb_delay_ms);
         }
-        if (s == predator::SessionChange::Logoff) {
+        if (s == nexus::SessionChange::Logoff) {
             cancel_resume_rgb();
         }
     }
@@ -350,14 +355,14 @@ struct Host {
         } catch (...) {}
     }
 
-    void change_profile(predator::Profile p) {
+    void change_profile(nexus::Profile p) {
         if (closing || direct.joinable())
             return;
         menu_query = false;
         direct_result = 255;
         direct = std::thread([this, p] {
             try {
-                const bool changed = predator::set_profile(p);
+                const bool changed = nexus::set_profile(p);
                 direct_result = static_cast<unsigned>(p) + (changed ? 0u : 10u);
             } catch (...) {}
         });
@@ -371,7 +376,7 @@ struct Host {
         menu_status.reset();
         direct = std::thread([this] {
             try {
-                menu_status = predator::profile_status();
+                menu_status = nexus::profile_status();
             } catch (...) {}
         });
     }
@@ -392,7 +397,7 @@ struct Host {
         if (auto_query) {
             auto_query = false;
             if (direct_result <= 4 && !suspended) {
-                show(predator::profile_osd(static_cast<predator::Profile>(direct_result)));
+                show(nexus::profile_osd(static_cast<nexus::Profile>(direct_result)));
                 gui_notify(profile_message);
             } else if (direct_result == 255 && !suspended)
                 gui_notify(profile_error_message);
@@ -403,7 +408,7 @@ struct Host {
         if (auto_pending)
             schedule_auto();
         if (direct_result <= 4)
-            show(predator::profile_osd(static_cast<predator::Profile>(direct_result)));
+            show(nexus::profile_osd(static_cast<nexus::Profile>(direct_result)));
         gui_notify(profile_message);
         if (direct_result == 255) {
             if (auto h = FindWindowW(predator_ipc::gui_window, nullptr))
@@ -454,7 +459,7 @@ struct Host {
         return pt;
     }
 
-    void menu(const std::optional<predator::ProfileStatus> &status, POINT pt) {
+    void menu(const std::optional<nexus::ProfileStatus> &status, POINT pt) {
         const gdi_engine::PopupIconPainter icons[] = {
             gdi_engine::predator_action_icon<gdi_engine::PredatorGlyph::ProfileEco>,
             gdi_engine::predator_action_icon<gdi_engine::PredatorGlyph::ProfileSilent>,
@@ -466,7 +471,7 @@ struct Host {
         for (unsigned i = 0; i < 5; ++i) {
             auto p = hotkeys_model::from_tile(i);
             rows[i + 2] = {10 + i, hotkeys_model::names[i],
-                           status && bool(status->available & predator::profile_bit(p)),
+                           status && bool(status->available & nexus::profile_bit(p)),
                            status && status->current == p, icons[i]};
         }
         const POINT anchor = tray_anchor(pt);
@@ -485,14 +490,17 @@ struct Host {
         indicator.close();
     }
 
-    void show(predator::OsdState state) {
-
+    void apply_osd_theme() noexcept {
         DWORD light = 1, size = sizeof(light);
         RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
                      L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size);
         gdi_engine::set_window_theme(window, light == 0);
+    }
+
+    void show(nexus::OsdState state) {
+        apply_osd_theme();
         indicator.show_osd(window, static_cast<gdi_engine::OsdState>(state), 0,
-                           predator::osd_reference_duration_ms);
+                           nexus::osd_reference_duration_ms);
     }
 };
 
@@ -562,7 +570,7 @@ LRESULT CALLBACK receiver(HWND h, UINT m, WPARAM w, LPARAM l) {
                 return 0;
             }
             if (m == show_profile_message && w <= 4) {
-                host->show(predator::profile_osd(static_cast<predator::Profile>(w)));
+                host->show(nexus::profile_osd(static_cast<nexus::Profile>(w)));
                 return 0;
             }
             if (m == WM_POWERBROADCAST)
@@ -612,7 +620,7 @@ bool running() noexcept {
     return FindWindowW(receiver_class, nullptr) != nullptr;
 }
 
-void notify_profile(predator::Profile p) noexcept {
+void notify_profile(nexus::Profile p) noexcept {
     if (auto h = FindWindowW(receiver_class, nullptr))
         PostMessageW(h, show_profile_message, static_cast<WPARAM>(p), 0);
 }
@@ -638,7 +646,7 @@ int run(HINSTANCE instance) {
     if (last == ERROR_ALREADY_EXISTS)
         return 0;
     ResetEvent(stop_event.h);
-    predator::wmi::ComApartment com; // Core Audio and Task Scheduler
+    nexus::wmi::ComApartment com; // Core Audio and Task Scheduler
     Host host;
     host.prefs = load();
     // One-time startup registration/repair. Installer registers this task unconditionally.
@@ -652,19 +660,19 @@ int run(HINSTANCE instance) {
     if (!h)
         return 2;
     host.window = h;
-    host.source_notify = RegisterPowerSettingNotification(h, &acdc_source, DEVICE_NOTIFY_WINDOW_HANDLE);
-    host.percent_notify = RegisterPowerSettingNotification(h, &battery_percent, DEVICE_NOTIFY_WINDOW_HANDLE);
+    nexus::power::poll(host.power_source); // baseline: no OSD at startup
+    host.power_notifications.start(h);
     int result = 0;
     try {
-        predator::RuntimeOptions options{};
+        nexus::RuntimeOptions options{};
         options.profile_button = true;
         options.profile_mask = host.prefs.profiles;
-        predator::ControllerCallbacks cb;
+        nexus::ControllerCallbacks cb;
         cb.activate = [&]() { host.activate(); };
-        cb.show_osd = [&](predator::OsdState s) { host.show(s); };
-        cb.session = [&](predator::SessionChange s) { host.session_changed(s); };
-        host.runtime = std::make_unique<predator::Runtime>(h, WM_APP + 100, std::move(cb),
-                                                           predator::Preferences{}, options);
+        cb.show_osd = [&](nexus::OsdState s) { host.show(s); };
+        cb.session = [&](nexus::SessionChange s) { host.session_changed(s); };
+        host.runtime = std::make_unique<nexus::Runtime>(h, WM_APP + 100, std::move(cb),
+                                                           nexus::Preferences{}, options);
         host.reload();
         host.schedule_auto(3000);
         gui_notify(state_message);
@@ -742,10 +750,7 @@ int run(HINSTANCE instance) {
     host.runtime.reset();
     host.hide();
     host.remove_icon();
-    if (host.source_notify)
-        UnregisterPowerSettingNotification(host.source_notify);
-    if (host.percent_notify)
-        UnregisterPowerSettingNotification(host.percent_notify);
+    host.power_notifications.reset();
     if (IsWindow(h))
         DestroyWindow(h);
     CloseHandle(gate.h);

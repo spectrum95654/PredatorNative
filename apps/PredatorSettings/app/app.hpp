@@ -47,12 +47,13 @@
 #include <GDIToast.hpp>
 #include <GDIList.hpp>
 #include <GDIWidgets.hpp>
-#include "predator/activation.hpp"
-#include "predator/lighting.hpp"
-#include "predator/keyboard.hpp"
-#include "predator/platform.hpp"
-#include "predator/wmi.hpp"
-using namespace predator;
+#include "nexus/core/activation.hpp"
+#include "nexus/providers/acer/lighting.hpp"
+#include "nexus/providers/acer/keyboard.hpp"
+#include "nexus/core/platform.hpp"
+#include "nexus/core/power_events.hpp"
+#include "nexus/core/wmi.hpp"
+using namespace nexus;
 
 namespace app {
 inline constexpr int TIMER_SWITCH = settings_panel::timer_switch_id, DEVICES = 102;
@@ -65,11 +66,8 @@ inline constexpr int MODULE = 800;
 inline constexpr UINT refresh_visible_message = WM_APP + 30, focus_close_message = WM_APP + 31;
 
 // Power source and remaining-charge notifications, using documented Windows GUIDs.
-inline constexpr GUID acdc_source = {
-    0x5d3e9a59, 0xe9D5, 0x4b00, {0xa6, 0xbd, 0xff, 0x34, 0xff, 0x51, 0x65, 0x48}};
-
-inline constexpr GUID battery_percent = {
-    0xa7ad8041, 0xb45a, 0x4cae, {0x87, 0xa3, 0xee, 0xcb, 0xb4, 0x68, 0xa9, 0xe1}};
+inline constexpr GUID acdc_source = nexus::power::acdc_power_source;
+inline constexpr GUID battery_percent = nexus::power::battery_percentage_remaining;
 
 inline constexpr int PICK_ZONE = 310, PICK_AUX = 320, RGB_POWER = 330, RGB_PREVIEW = 331;
 
