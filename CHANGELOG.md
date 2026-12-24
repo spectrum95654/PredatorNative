@@ -1,3 +1,15 @@
+# v0.6.22 — Componentes compartidos en apps/common
+
+- Controles, audio, Energía CPU, tema y créditos pasan a apps/common/ (ui, audio, cpu, controls).
+- Controles ya no depende de preferencias ni del panel Sistema de Acer; Energía CPU guarda mediante cpu_store.
+- Sin cambios de comportamiento. Compilación MSVC pendiente.
+
+# v0.6.21 — main.cpp modular
+
+- La interfaz se separa en apps/PredatorSettings/app/: ventana, navegación, iluminación, refrigeración, preferencias, restauración y utilidades.
+- app/app.hpp contiene el estado compartido y las declaraciones. main.cpp solo elige el modo de ejecución.
+- Sin cambios de lógica. Compilación MSVC pendiente.
+
 # v0.6.20 — Unified WMI Core
 
 - Una sola infraestructura y API WMI (`predator/wmi.hpp`); protocolo Acer separado en `predator/acer.hpp`.

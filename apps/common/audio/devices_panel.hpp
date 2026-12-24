@@ -4,7 +4,7 @@
 #include <ws2tcpip.h>
 #include <iphlpapi.h>
 #include "dark_ui.hpp"
-#include "controls/Audio.h"
+#include "Audio.h"
 #include <GDIPopup.hpp>
 #include <GDIGrid.hpp>
 #include <setupapi.h>

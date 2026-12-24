@@ -1,5 +1,5 @@
 #include <GDINativeHost.hpp>
-#include "../common/ipc_names.hpp"
+#include "ipc_names.hpp"
 #include <windows.h>
 #include <GDIRoundedCheckbox.hpp>
 #include <GDIWindow.hpp>

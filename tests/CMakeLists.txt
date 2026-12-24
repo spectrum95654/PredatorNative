@@ -1,3 +1,6 @@
+include_directories(${PROJECT_SOURCE_DIR}/apps/common ${PROJECT_SOURCE_DIR}/apps/common/ui
+                    ${PROJECT_SOURCE_DIR}/apps/common/audio ${PROJECT_SOURCE_DIR}/apps/common/cpu
+                    ${PROJECT_SOURCE_DIR}/apps/common/controls)
 add_executable(protocol_tests protocol_tests.cpp)
 target_link_libraries(protocol_tests PRIVATE predator_protocol)
 add_test(NAME protocols COMMAND protocol_tests)

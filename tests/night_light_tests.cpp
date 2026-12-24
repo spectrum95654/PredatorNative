@@ -1,4 +1,4 @@
-#include "controls/night_light_model.hpp"
+#include "night_light_model.hpp"
 #include <cassert>
 using namespace night_light_model;
 

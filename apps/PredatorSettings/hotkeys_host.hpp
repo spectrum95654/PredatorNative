@@ -2,7 +2,7 @@
 #include <windows.h>
 #include <filesystem>
 #include "hotkeys_model.hpp"
-#include "../common/ipc_names.hpp"
+#include "ipc_names.hpp"
 
 namespace hotkeys_host {
 inline constexpr UINT state_message = predator_ipc::hotkeys_state_message,

@@ -15,7 +15,7 @@
 #include <GDIPopup.hpp>
 #include "history_graph.hpp"
 #include "settings_model.hpp"
-#include "../common/ipc_names.hpp"
+#include "ipc_names.hpp"
 
 namespace thermal_panel {
 // Presence means exclusive control. No handle or polling is retained by the GUI.

@@ -1,4 +1,4 @@
-#include "controls/energy_saver_model.hpp"
+#include "energy_saver_model.hpp"
 using namespace energy_saver_model;
 static_assert(preference(1) == 1 && preference(2) == 0 && preference(0) == -1 && preference(3) == -1);
 static_assert(next(preference(1)) == 0 && next(preference(2)) == 1 && next(-1) == -1);
