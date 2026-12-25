@@ -13,7 +13,7 @@ public:
             auto c=preferences_store::load().cpu;
             return Settings{c.selected,c.custom};
         };
-        source.read=[](bool defaults){return nexus::energy::read(nexus::energy::active(),defaults);};
+        source.read=[](bool use_defaults){return nexus::energy::read(nexus::energy::active(),use_defaults);};
         source.live=nexus::energy::live;
         source.apply=[](const auto &v,const Settings &s){
             nexus::energy::apply(v);
