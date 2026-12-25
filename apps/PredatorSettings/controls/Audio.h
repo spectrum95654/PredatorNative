@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PREDATOR_NEXUS_SHARED
+#include <nexus/services/audio_session.hpp>
+#else
 #include "Platform.h"
 #include "../audio_display_model.hpp"
 #include <memory>
@@ -42,3 +45,5 @@ public:
     HRESULT Select(int index);
 };
 }
+
+#endif

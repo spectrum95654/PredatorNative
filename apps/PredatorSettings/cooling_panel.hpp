@@ -6,6 +6,9 @@
 #include <optional>
 #include <stdexcept>
 #include "dark_ui.hpp"
+#ifdef PREDATOR_NEXUS_SHARED
+#include <nexus/ui/cooling_builder.hpp>
+#endif
 #include "history_graph.hpp"
 #include "ui_status.hpp"
 #include "cooling_model.hpp"
@@ -194,6 +197,9 @@ struct Panel {
             px(top), px(predator::settings::layout::width), px(height()), p, nullptr, wc.hInstance, this);
         if (!panel)
             throw std::runtime_error("Cooling panel");
+#ifdef PREDATOR_NEXUS_SHARED
+        nexus::ui::build_cooling(*this,values);
+#else
         const wchar_t *mode_names[] = {L"Automático", L"Máximo", L"Personalizado", L"Térmico"};
         for (int i = 0; i < 4; ++i) {
             auto c = mode_buttons[i] =
@@ -224,6 +230,7 @@ struct Panel {
         }
         range = add(L"BUTTON", L"Intervalo del historial y cierre", BS_OWNERDRAW | WS_TABSTOP, 566, 0, 36, 30,
                     range_id);
+#endif
         (void)help;
         sync();
     }

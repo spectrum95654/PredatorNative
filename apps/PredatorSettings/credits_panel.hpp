@@ -1,6 +1,9 @@
 #pragma once
 #include "predator_version.hpp"
 #include <GDIComposite.hpp>
+#ifdef PREDATOR_NEXUS_SHARED
+#include <nexus/ui/about.hpp>
+#endif
 #include <GDIPredator.hpp>
 
 namespace credits_panel {
@@ -24,6 +27,10 @@ inline void show(HWND anchor) {
     c.count = 5;
     c.width = 373;
     c.emblem = emblem;
+#ifdef PREDATOR_NEXUS_SHARED
+    nexus::ui::show_about(anchor,c);
+#else
     gdi_engine::show_about_popup(anchor, c);
+#endif
 }
 }

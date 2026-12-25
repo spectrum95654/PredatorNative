@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PREDATOR_NEXUS_SHARED
+#include <nexus/services/audio_display_model.hpp>
+#else
 #include <cstdint>
 #include <cstddef>
 #include <string>
@@ -118,3 +121,5 @@ std::vector<Value> reconcile(const std::vector<Value> &previous, std::vector<Val
     return out;
 }
 }
+
+#endif

@@ -13,6 +13,7 @@
 #include "dark_ui.hpp"
 #ifdef PREDATOR_NEXUS_SHARED
 #include <nexus/ui/cards.hpp>
+#include <nexus/ui/thermal_builder.hpp>
 #endif
 #include <GDICurve.hpp>
 #include <GDIPopup.hpp>
@@ -705,6 +706,9 @@ struct Panel {
                                 inst, this);
         if (!panel)
             throw std::runtime_error("Thermal panel");
+#ifdef PREDATOR_NEXUS_SHARED
+        nexus::ui::build_thermal(*this);
+#else
         profile_label = add(L"STATIC", L"", SS_ENDELLIPSIS, 16, 0, 98, 28);
         SendMessageW(profile_label, WM_SETFONT, reinterpret_cast<WPARAM>(heading), TRUE);
         add(L"STATIC", L"CPU AUTO", 0, 118, 0, 70, 28);
@@ -756,6 +760,7 @@ struct Panel {
         quant = param(L"Cuantización", 410, 192, quant_id, 150);
         for (auto v : thermal_model::quantizers)
             append(quant, std::to_wstring(v) + L" %");
+#endif
 #ifdef PREDATOR_NEXUS_SHARED
         graph=nexus::ui::thermal_editor(panel,graph_id,font,graphic_curve(profile().cpu),graphic_curve(profile().gpu));
         if(!graph) throw std::runtime_error("Thermal graph");

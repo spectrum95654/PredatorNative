@@ -2,6 +2,7 @@
 #include "dark_ui.hpp"
 #ifdef PREDATOR_NEXUS_SHARED
 #include <nexus/ui/controls_view.hpp>
+#include <nexus/ui/controls_builder.hpp>
 #include <nexus/services/brightness.hpp>
 #endif
 #include "preferences_store.hpp"
@@ -330,6 +331,9 @@ struct Panel {
                                 px(height()), p, nullptr, wc.hInstance, this);
         if (!panel)
             throw std::runtime_error("Controls panel");
+#ifdef PREDATOR_NEXUS_SHARED
+        nexus::ui::build_controls(*this);
+#else
         // Approved design: one battery surface with eight icon-only buttons,
         // two compact display/audio columns, expandable two-by-two performance.
         battery = label(L"—", 83, 9, 121, 30);
@@ -395,6 +399,7 @@ struct Panel {
             temperatures[i] = label(L"—", i == 0 ? 50 : i == 1 ? 241 : 430, temps_y, 155, 24);
             ShowWindow(temperatures[i], SW_HIDE);
         }
+#endif
         layout();
     }
 

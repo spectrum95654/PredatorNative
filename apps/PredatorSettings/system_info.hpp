@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PREDATOR_NEXUS_SHARED
+#include <nexus/services/inventory.hpp>
+#else
 // Read-only inventory; queried only when the System page is first opened.
 #include <windows.h>
 #include <setupapi.h>
@@ -279,3 +282,5 @@ inline Info read() {
     return s;
 }
 }
+
+#endif
