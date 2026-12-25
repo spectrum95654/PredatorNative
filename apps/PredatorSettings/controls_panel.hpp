@@ -1,7 +1,4 @@
 #pragma once
-#ifdef PREDATOR_NEXUS_SHARED
-#include <nexus/services/windows_touchpad.hpp>
-#endif
 #include "dark_ui.hpp"
 #ifdef PREDATOR_NEXUS_SHARED
 #include <nexus/ui/controls_view.hpp>
@@ -50,7 +47,7 @@ inline constexpr UINT audio_message = WM_APP + 110, radio_message = WM_APP + 111
 inline constexpr UINT_PTR energy_verify_timer = 2;
 inline constexpr GUID brightness_event_guid = {
     0x8ffee2c6, 0x2d01, 0x46be, {0xad, 0xb9, 0x39, 0x8a, 0xdd, 0xc5, 0xb4, 0xff}};
-inline constexpr int wifi_id = 1101, bt_id = 1102, touch_id = 1103, mic_id = 1104, brightness_id = 1105,
+inline constexpr int wifi_id = 1101, bt_id = 1102, mic_id = 1104, brightness_id = 1105,
                      power_id = 1106, project_id = 1107, hz_id = 1108, volume_id = 1109, mute_id = 1110,
                      output_id = 1111, input_id = 1112, performance_id = 1113, drr_id = 1114,
                      devices_id = 1115, audio_advanced_id = 1116, taskbar_id = 1117, night_id = 1118,
@@ -156,7 +153,7 @@ struct Panel {
     HWND panel{}, parent{};
     HFONT font{}, values{};
     int dpi = 96;
-    bool shown = false, expanded = false, updating = false, touch_pending = false, display_busy = false,
+    bool shown = false, expanded = false, updating = false, display_busy = false,
          reopening_frequency = false;
     WPARAM generation = 0;
     unsigned perf_serial = 0;
@@ -167,14 +164,13 @@ struct Panel {
     Performance::Meter meter;
     std::shared_ptr<gpu_telemetry::Meter> gpu_meter;
     HWND battery{}, battery_flow{}, battery_detail{}, battery_rate{}, battery_time{}, bar{}, wifi{}, bt{},
-        touchpad{}, mic{}, taskbar{}, night{}, energy{}, bright{}, bright_value{}, power{}, projection{},
+        mic{}, taskbar{}, night{}, energy{}, bright{}, bright_value{}, power{}, projection{},
         frequency{}, frequency_loading{}, volume{}, volume_value{}, audio_format{}, mute{}, output{}, input{},
         performance{}, devices{}, audio_advanced{};
     std::array<HWND, 4> metric_values{}, metric_bars{};
     std::array<HWND, 3> temperatures{};
     std::vector<unsigned> rates;
     std::wstring display_name;
-    std::optional<bool> touch_enabled;
     SystemActions::DynamicRefresh dynamic_refresh{};
 
     struct DisplayResult {
@@ -340,7 +336,7 @@ struct Panel {
 #ifdef PREDATOR_NEXUS_SHARED
         nexus::ui::build_controls(*this);
 #else
-        // Approved design: one battery surface with eight icon-only buttons,
+        // Approved design: one battery surface with seven icon-only buttons,
         // two compact display/audio columns, expandable two-by-two performance.
         battery = label(L"—", 83, 9, 121, 30);
         SendMessageW(battery, WM_SETFONT, reinterpret_cast<WPARAM>(values), TRUE);
@@ -349,10 +345,8 @@ struct Panel {
         battery_detail = label(L"—", 44, 72, 290, 20);
         battery_rate = label(L"—", 347, 72, 85, 20, SS_RIGHT);
         battery_time = label(L"—", 440, 72, 150, 20, SS_RIGHT);
-        wifi = button(L"Wi-Fi", wifi_id, 210, 10, 42, gdi_engine::Glyph::Wifi, nullptr, 42, true);
-        bt = button(L"Bluetooth", bt_id, 258, 10, 42, gdi_engine::Glyph::Bluetooth, nullptr, 42, true);
-        touchpad = button(L"Touchpad", touch_id, 306, 10, 42, gdi_engine::Glyph::Count,
-                          gdi_engine::predator_action_icon<dark_ui::PG::OsdTouchpadEnabled>, 42, true);
+        wifi = button(L"Wi-Fi", wifi_id, 258, 10, 42, gdi_engine::Glyph::Wifi, nullptr, 42, true);
+        bt = button(L"Bluetooth", bt_id, 306, 10, 42, gdi_engine::Glyph::Bluetooth, nullptr, 42, true);
         mic = button(L"Micrófono", mic_id, 354, 10, 42, gdi_engine::Glyph::Count,
                      gdi_engine::predator_action_icon<dark_ui::PG::OsdMicActive>, 42, true);
         taskbar = button(L"Ocultar automáticamente la barra de tareas", taskbar_id, 402, 10, 42,
@@ -922,25 +916,6 @@ struct Panel {
         }
     }
 
-    void touch_state(unsigned state) {
-        touch_enabled = state == 0 ? std::nullopt : std::optional<bool>(state == 2);
-        set(touchpad, state == 2   ? L"Touchpad activo"
-                      : state == 1 ? L"Touchpad bloqueado"
-                                   : L"Touchpad sin confirmar");
-        state_button(touchpad, gdi_engine::Glyph::Count,
-                     state == 0   ? -1
-                     : state == 2 ? 1
-                                  : 0,
-                     state == 1 ? gdi_engine::predator_action_icon<dark_ui::PG::OsdTouchpadDisabled>
-                                : gdi_engine::predator_action_icon<dark_ui::PG::OsdTouchpadEnabled>);
-#ifdef PREDATOR_NEXUS_SHARED
-        EnableWindow(touchpad,TRUE);
-        gdi_engine::set_gdi_engine_tooltip(touchpad,L"Touchpad con mouse externo");
-#else
-        gdi_engine::set_gdi_engine_tooltip(touchpad, L"Indicador de touchpad · Fn+F10");
-#endif
-    }
-
     void initialize() {
         if (!shown)
             return;
@@ -957,11 +932,6 @@ struct Panel {
         refresh_radios();
         refresh_taskbar();
         start_windows_toggles();
-        DWORD_PTR observed = 0;
-        if (auto host = FindWindowW(predator_ipc::hotkeys_window, nullptr))
-            SendMessageTimeoutW(host, predator_ipc::touchpad_get_message, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK,
-                                150, &observed);
-        touch_state(static_cast<unsigned>(observed));
         meter.Reset();
         updating = false;
         request_brightness(true);
@@ -1165,14 +1135,6 @@ struct Panel {
                 if (v.mic >= 0 && FAILED(audio.Mic(v.mic == 0)))
                     ui_status::show(parent, L"No se pudo cambiar el micrófono");
                 refresh_audio(false);
-            } else if (id == touch_id) {
-#ifdef PREDATOR_NEXUS_SHARED
-                auto result=nexus::touchpad::toggle();
-                if(result==nexus::touchpad::Result::Enabled)touch_state(2);
-                if(result==nexus::touchpad::Result::Disabled)touch_state(1);
-                ui_status::show(parent,nexus::touchpad::message(result));
-#endif
-                return;
             }
             else if (id == taskbar_id)
                 toggle_taskbar();
@@ -1362,8 +1324,6 @@ struct Panel {
                     self->request();
                     if (!FindWindowW(predator_ipc::hotkeys_window, nullptr)) {
                         self->refresh_audio(false);
-                        self->touch_pending = false;
-                        self->touch_state(0);
                     }
                 } else if (w == energy_verify_timer) {
                     if (self->shown && self->energy_pending >= 0 &&

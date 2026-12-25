@@ -4,13 +4,13 @@
 #include "predator_version.hpp"
 #include "hotkeys_host.hpp"
 #include "predator/runtime.hpp"
-#include "predator/touchpad.hpp"
+#include "predator/power_protocol.hpp"
+#include <cwchar>
 #include "predator/wmi.hpp"
 #include "predator/activation.hpp"
 #include "predator/osd_protocol.hpp"
 #ifdef PREDATOR_NEXUS_SHARED
 #include <nexus/services/power_source.hpp>
-#include <nexus/services/osd_preference.hpp>
 #include <nexus/core/power_events.hpp>
 #include <nexus/ui/battery_osd.hpp>
 #endif
@@ -106,13 +106,41 @@ struct Host {
     gdi_engine::TextToast indicator;
 #ifdef PREDATOR_NEXUS_SHARED
     nexus::power::PowerSourceTracker source_tracker;
-    void observe_source(bool notify) noexcept {
-        auto event=nexus::power::poll(source_tracker);
-        if (notify && event && !session_locked && !suspended && !closing &&
-            nexus::preferences::charger_osd(nexus::preferences::predator_key))
-            nexus::ui::show_battery_osd(indicator,window,{event->connected,event->percent});
-    }
+#else
+    int last_source = -1;
 #endif
+    void observe_source(bool notify) noexcept {
+#ifdef PREDATOR_NEXUS_SHARED
+        auto event=nexus::power::poll(source_tracker);
+        if (!event) return;
+        const bool connected=event->connected;
+        const int percent=event->percent;
+#else
+        SYSTEM_POWER_STATUS status{};
+        if (!GetSystemPowerStatus(&status) || status.ACLineStatus>1) return;
+        const int previous=last_source;
+        last_source=status.ACLineStatus;
+        if (previous<0 || previous==last_source || status.BatteryLifePercent>100) return;
+        const bool connected=last_source==1;
+        const int percent=status.BatteryLifePercent;
+#endif
+        if (!notify || session_locked || suspended || closing) return;
+        const wchar_t *source=connected ? L"Alimentación externa" : L"Batería";
+        if (connected) {
+            try {
+                const auto kind=predator::profile_status().source;
+                if (kind!=predator::PowerSource::Battery)
+                    source=predator::power_source_name(kind);
+            } catch (...) {} // Windows confirms external power, but not the connector.
+        }
+#ifdef PREDATOR_NEXUS_SHARED
+        nexus::ui::show_battery_osd(indicator,window,{connected,percent,source});
+#else
+        wchar_t label[96]{};
+        if (std::swprintf(label,96,L"%ls · %d %%",source,percent)>=0)
+            indicator.show(window,label,1500);
+#endif
+    }
     hotkeys_model::Preferences prefs{};
     HWND window{};
     HICON icon{};
@@ -132,18 +160,6 @@ struct Host {
     POINT menu_point{};
     thermal_runtime::Handle thermal_process, thermal_gate, thermal_clean, thermal_stop_event;
     bool thermal_warned = false;
-
-    std::optional<bool> physical_touch() const noexcept {
-        return runtime ? runtime->touchpad_state() : std::nullopt;
-    }
-
-    std::optional<bool> effective_touch() const noexcept {
-        return predator::effective_touchpad(predator::windows_touchpad_enabled(), physical_touch());
-    }
-
-    static unsigned touch_code(std::optional<bool> state) noexcept {
-        return state ? (*state ? 2 : 1) : 0;
-    }
 
     bool watch_thermal(DWORD pid, HWND worker) {
         if (closing || thermal_process.h || thermal_gate.h || !pid || !worker)
@@ -317,9 +333,7 @@ struct Host {
         }
         if ((w == PBT_APMRESUMEAUTOMATIC || w == PBT_APMRESUMESUSPEND) && !resume_seen) {
             suspended = false;
-#ifdef PREDATOR_NEXUS_SHARED
             observe_source(false);
-#endif
             resume_seen = true;
             resume_rgb_pending = true;
             arm_resume_rgb();
@@ -337,9 +351,7 @@ struct Host {
         }
 #endif
         if (changed) {
-#ifdef PREDATOR_NEXUS_SHARED
             observe_source(true);
-#endif
             if (resume_rgb_pending)
                 arm_resume_rgb();
             schedule_auto();
@@ -356,6 +368,7 @@ struct Host {
         }
         if (s == predator::SessionChange::Unlock) {
             session_locked = false;
+            observe_source(false);
             KillTimer(window, resume_rgb_timer);
             resume_rgb_armed = false;
             resume_rgb_pending = true;
@@ -552,10 +565,6 @@ LRESULT CALLBACK receiver(HWND h, UINT m, WPARAM w, LPARAM l) {
             if (host->closing)
                 return DefWindowProcW(h, m, w, l);
             static unsigned last_page = 5; // host process lifetime, never persisted
-            if (m == predator_ipc::touchpad_get_message)
-                return Host::touch_code(host->effective_touch());
-            if (m == predator_ipc::touchpad_set_message)
-                return 0; // Legacy write IPC deliberately rejected.
             if (m == predator_ipc::page_get_message)
                 return last_page + 1;
             if (m == predator_ipc::page_set_message) {
@@ -601,10 +610,6 @@ LRESULT CALLBACK receiver(HWND h, UINT m, WPARAM w, LPARAM l) {
             if (host->runtime && host->runtime->process(m, w, l)) {
                 if (m == WM_APP + 100 || m == WM_APP + 101)
                     gui_notify(predator_ipc::mic_state_message);
-                if (m == WM_APP + 102 || m == WM_POWERBROADCAST) {
-                    gui_notify(predator_ipc::touchpad_state_message,
-                               Host::touch_code(host->effective_touch()));
-                }
                 return m == WM_POWERBROADCAST ? TRUE : 0;
             }
         } catch (...) {}
@@ -669,9 +674,7 @@ int run(HINSTANCE instance) {
     ResetEvent(stop_event.h);
     predator::wmi::ComApartment com; // Core Audio and Task Scheduler
     Host host;
-#ifdef PREDATOR_NEXUS_SHARED
     host.observe_source(false);
-#endif
     host.prefs = load();
     // One-time startup registration/repair. Installer registers this task unconditionally.
     try {

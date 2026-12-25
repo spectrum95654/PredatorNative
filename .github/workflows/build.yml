@@ -100,22 +100,21 @@ jobs:
           repository: spectrum95654/NexusSetup
           ref: ${{ vars.NEXUS_SETUP_REF || 'main' }}
           path: NexusSetup
-      - name: Build NexusSetup independently
-        run: cmake -S NexusSetup -B setup-build -G "Visual Studio 17 2022" -A x64
-      - run: cmake --build setup-build --config Release --target NexusSetup --parallel
-      - name: Assemble PredatorNative with manifest
+      - name: Embed PredatorNative and manifest
         shell: pwsh
         run: |
           "NexusSetup $(git -C NexusSetup rev-parse HEAD)" >> $env:GITHUB_STEP_SUMMARY
           New-Item -ItemType Directory -Path nexus-package -Force | Out-Null
           Copy-Item build/Release/PredatorNative.exe nexus-package/
-          Copy-Item setup-build/Release/NexusSetup.exe nexus-package/
-          ./NexusSetup/tools/make-package.ps1 -Template NexusSetup/manifests/predatornative.nxm -Payload nexus-package
-          if (!(Test-Path nexus-package/package.nxm)) { throw "Missing manifest" }
+          ./NexusSetup/tools/make-package.ps1 -Template NexusSetup/manifests/predatornative.nxm -Payload nexus-package -Embed
+          if (!(Test-Path nexus-package/package.rc)) { throw "Missing resource script" }
           if (Select-String -Path nexus-package/package.nxm -SimpleMatch '@SHA256@') { throw "Missing hash" }
-          "Instalador experimental sin tareas Acer ni migración. No instalar junto a la versión clásica." | Set-Content nexus-package/LEEME.txt
+          cmake -S NexusSetup -B setup-build -G "Visual Studio 17 2022" -A x64 "-DNEXUS_SETUP_PACKAGE_RC=$PWD/nexus-package/package.rc"
+      - run: cmake --build setup-build --config Release --target NexusSetup --parallel
+      - shell: pwsh
+        run: Copy-Item setup-build/Release/NexusSetup.exe PredatorNative_NexusSetup_experimental_x64.exe
       - uses: actions/upload-artifact@v6
         with:
           name: PredatorNative-NexusSetup-experimental-x64
-          path: nexus-package/
+          path: PredatorNative_NexusSetup_experimental_x64.exe
           if-no-files-found: error

@@ -138,19 +138,6 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
             if (ui.controls_page && ui.controls.panel)
                 ui.controls.refresh_audio(false);
             return 0;
-        case predator_ipc::touchpad_state_message:
-            if (ui.controls_page && ui.controls.panel)
-                ui.controls.touch_state(static_cast<unsigned>(w));
-            return 0;
-        case predator_ipc::touchpad_result_message:
-            if (ui.controls.panel) {
-                ui.controls.touch_pending = false;
-                ui.controls.touch_state(static_cast<unsigned>(l));
-                if (ui.controls_page && w != 1)
-                    ui_status::show(h,
-                                    w == 2 ? L"Bloqueo físico; usa Fn" : L"No se pudo cambiar el touchpad");
-            }
-            return 0;
         case hotkeys_host::state_message:
             ui.hotkeys.state_changed();
             return 0;
