@@ -95,3 +95,27 @@ jobs:
             build/Release/PredatorNative.exe
             build/Release/PredatorNative_Setup_x64.exe
           if-no-files-found: error
+      - uses: actions/checkout@v6
+        with:
+          repository: spectrum95654/NexusSetup
+          ref: ${{ vars.NEXUS_SETUP_REF || 'main' }}
+          path: NexusSetup
+      - name: Build NexusSetup independently
+        run: cmake -S NexusSetup -B setup-build -G "Visual Studio 17 2022" -A x64
+      - run: cmake --build setup-build --config Release --target NexusSetup --parallel
+      - name: Assemble PredatorNative with manifest
+        shell: pwsh
+        run: |
+          "NexusSetup $(git -C NexusSetup rev-parse HEAD)" >> $env:GITHUB_STEP_SUMMARY
+          New-Item -ItemType Directory -Path nexus-package -Force | Out-Null
+          Copy-Item build/Release/PredatorNative.exe nexus-package/
+          Copy-Item setup-build/Release/NexusSetup.exe nexus-package/
+          ./NexusSetup/tools/make-package.ps1 -Template NexusSetup/manifests/predatornative.nxm -Payload nexus-package
+          if (!(Test-Path nexus-package/package.nxm)) { throw "Missing manifest" }
+          if (Select-String -Path nexus-package/package.nxm -SimpleMatch '@SHA256@') { throw "Missing hash" }
+          "Instalador experimental sin tareas Acer ni migración. No instalar junto a la versión clásica." | Set-Content nexus-package/LEEME.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: PredatorNative-NexusSetup-experimental-x64
+          path: nexus-package/
+          if-no-files-found: error

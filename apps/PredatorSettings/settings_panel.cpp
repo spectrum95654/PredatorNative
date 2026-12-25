@@ -20,6 +20,7 @@
 #include "dark_ui.hpp"
 #ifdef PREDATOR_NEXUS_SHARED
 #include <nexus/ui/cards.hpp>
+#include <nexus/services/osd_preference.hpp>
 #endif
 #include "ui_status.hpp"
 #include "predator/mux.hpp"
@@ -93,6 +94,9 @@ struct Ui {
     system_info::Info hardware;
     int battery_children_offset = 0;
     HWND prefs_header{};
+#ifdef PREDATOR_NEXUS_SHARED
+    HWND osd_label{},osd_toggle{};
+#endif
     std::array<HWND, 3> prefs_buttons{};
     int cal_confirm = 0;
     HWND cal_note{}, cal_yes{}, cal_no{};
@@ -506,7 +510,11 @@ int hardware_extra() {
 }
 
 int extra_height() {
-    return hardware_extra() + settings::layout::system_extra(ui.prefs_open, ui.expanded && ui.cal_confirm);
+    int osd_height=0;
+#ifdef PREDATOR_NEXUS_SHARED
+    if(ui.prefs_open)osd_height=36;
+#endif
+    return osd_height + hardware_extra() + settings::layout::system_extra(ui.prefs_open, ui.expanded && ui.cal_confirm);
 }
 
 void draw_hardware(const DRAWITEMSTRUCT &d) {
@@ -578,6 +586,12 @@ void layout_sections(HWND h) {
         ui.battery_children_offset = offset;
     }
     place(ui.prefs_header, 312, pref);
+#ifdef PREDATOR_NEXUS_SHARED
+    place(ui.osd_label,16,pref+108);
+    place(ui.osd_toggle,562,pref+110);
+    ShowWindow(ui.osd_label,ui.prefs_open?SW_SHOW:SW_HIDE);
+    ShowWindow(ui.osd_toggle,ui.prefs_open?SW_SHOW:SW_HIDE);
+#endif
     update_section_icons();
     for (unsigned i = 0; i < 3; ++i) {
         place(ui.prefs_buttons[i], i == 1 ? 315 : 16,
@@ -723,6 +737,10 @@ void make_ui(HWND h) {
     ui.battery_button = control(h, L"BUTTON", L"Batería", WS_TABSTOP, 16, settings::layout::battery_header_y,
                                 290, settings::layout::battery_header_height, BATTERY_EXPAND);
     ui.prefs_header = control(h, L"BUTTON", L"Preferencias", WS_TABSTOP, 312, 0, 290, 30, PREFS_EXPAND);
+#ifdef PREDATOR_NEXUS_SHARED
+    ui.osd_label=control(h,L"STATIC",L"Mostrar OSD al conectar o quitar el cargador",SS_CENTERIMAGE,16,0,530,26);
+    ui.osd_toggle=control(h,L"BUTTON",L"OSD de alimentación",BS_OWNERDRAW|WS_TABSTOP,562,0,40,20,4081);
+#endif
     ui.prefs_buttons[0] =
         control(h, L"BUTTON", L"Exportar configuración", WS_TABSTOP, 16, 0, 287, 30, prefs_export_id);
     ui.prefs_buttons[1] =
@@ -758,6 +776,15 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
         case WM_COMMAND: {
             if (ui.ready && !ui.closing && ui.active) {
                 int id = LOWORD(w);
+#ifdef PREDATOR_NEXUS_SHARED
+                if(id==4081 && HIWORD(w)==BN_CLICKED && ui.prefs_open){
+                    const auto key=nexus::preferences::predator_key;
+                    if(!nexus::preferences::save_charger_osd(key,!nexus::preferences::charger_osd(key)))
+                        ui_status::show(h,L"No se pudo guardar la preferencia del OSD");
+                    InvalidateRect(ui.osd_toggle,nullptr,FALSE);
+                    return 0;
+                }
+#endif
                 if (id == HARDWARE_INFO && HIWORD(w) == BN_CLICKED) {
                     ui.hardware_open = !ui.hardware_open;
                     layout_sections(h);
@@ -859,6 +886,12 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
         }
         case WM_DRAWITEM: {
             auto &d = *reinterpret_cast<DRAWITEMSTRUCT *>(l);
+#ifdef PREDATOR_NEXUS_SHARED
+            if(d.CtlID==4081){
+                gdi_engine::paint_host_toggle(d,nexus::preferences::charger_osd(nexus::preferences::predator_key));
+                return TRUE;
+            }
+#endif
             if (d.CtlID == HARDWARE_INFO) {
                 draw_hardware(d);
                 return TRUE;

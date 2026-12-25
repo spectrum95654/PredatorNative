@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PREDATOR_NEXUS_SHARED
+#include <nexus/services/windows_touchpad.hpp>
+#endif
 #include "dark_ui.hpp"
 #ifdef PREDATOR_NEXUS_SHARED
 #include <nexus/ui/controls_view.hpp>
@@ -225,6 +228,9 @@ struct Panel {
                          temps_y = metrics2_y + 52 + gap;
 
     int height() const {
+#ifdef PREDATOR_NEXUS_SHARED
+        if(expanded)return temps_y+48;
+#endif
         return expanded ? temps_y + 24 + 2 * gap : perf_y + 30 + 2 * gap;
     }
 
@@ -407,6 +413,9 @@ struct Panel {
         if (!panel)
             return;
         SetWindowPos(panel, nullptr, 0, 0, px(618), px(height()), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+#ifdef PREDATOR_NEXUS_SHARED
+        nexus::ui::place_performance_buttons(*this);
+#endif
         set(performance, L"Rendimiento");
         state_button(performance, gdi_engine::Glyph::Activity, expanded ? 1 : 0, nullptr, false);
         for (auto h : metric_values)
@@ -924,7 +933,12 @@ struct Panel {
                                   : 0,
                      state == 1 ? gdi_engine::predator_action_icon<dark_ui::PG::OsdTouchpadDisabled>
                                 : gdi_engine::predator_action_icon<dark_ui::PG::OsdTouchpadEnabled>);
+#ifdef PREDATOR_NEXUS_SHARED
+        EnableWindow(touchpad,TRUE);
+        gdi_engine::set_gdi_engine_tooltip(touchpad,L"Touchpad con mouse externo");
+#else
         gdi_engine::set_gdi_engine_tooltip(touchpad, L"Indicador de touchpad · Fn+F10");
+#endif
     }
 
     void initialize() {
@@ -1152,8 +1166,14 @@ struct Panel {
                     ui_status::show(parent, L"No se pudo cambiar el micrófono");
                 refresh_audio(false);
             } else if (id == touch_id) {
+#ifdef PREDATOR_NEXUS_SHARED
+                auto result=nexus::touchpad::toggle();
+                if(result==nexus::touchpad::Result::Enabled)touch_state(2);
+                if(result==nexus::touchpad::Result::Disabled)touch_state(1);
+                ui_status::show(parent,nexus::touchpad::message(result));
+#endif
                 return;
-            } // Indicator only; Fn+F10 owns the hardware state.
+            }
             else if (id == taskbar_id)
                 toggle_taskbar();
             else if (id == night_id) {

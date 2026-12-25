@@ -10,6 +10,7 @@
 #include "predator/osd_protocol.hpp"
 #ifdef PREDATOR_NEXUS_SHARED
 #include <nexus/services/power_source.hpp>
+#include <nexus/services/osd_preference.hpp>
 #include <nexus/core/power_events.hpp>
 #include <nexus/ui/battery_osd.hpp>
 #endif
@@ -107,7 +108,8 @@ struct Host {
     nexus::power::PowerSourceTracker source_tracker;
     void observe_source(bool notify) noexcept {
         auto event=nexus::power::poll(source_tracker);
-        if (notify && event && !session_locked && !suspended && !closing)
+        if (notify && event && !session_locked && !suspended && !closing &&
+            nexus::preferences::charger_osd(nexus::preferences::predator_key))
             nexus::ui::show_battery_osd(indicator,window,{event->connected,event->percent});
     }
 #endif
