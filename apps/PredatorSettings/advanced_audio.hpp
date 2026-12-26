@@ -1,11 +1,4 @@
 #pragma once
-#ifdef PREDATOR_NEXUS_SHARED
-#include <controls/AdvancedAudio.hpp>
-#include <nexus/ui/advanced_audio.hpp>
-namespace advanced_audio {
-inline void show(HWND anchor,HFONT font){nexus::ui::advanced_audio::show<Provider>(anchor,font);}
-}
-#else
 // MTA session lifetime is scoped to the popup. The UI never uses a COM session
 // pointer; callbacks post changes to the worker, which publishes immutable values.
 #include <GDINativeHost.hpp>
@@ -1037,5 +1030,3 @@ inline void show(HWND anchor, HFONT font) {
     gdi_engine::show_popup_panel(anchor, c);
 }
 }
-
-#endif

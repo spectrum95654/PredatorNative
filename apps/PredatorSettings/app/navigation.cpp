@@ -1,8 +1,5 @@
 // Cambio de página, iconos de módulo y tema.
 #include "app.hpp"
-#ifdef PREDATOR_NEXUS_SHARED
-#include <nexus/ui/module_tile.hpp>
-#endif
 
 namespace app {
 void draw_module(const DRAWITEMSTRUCT &d) {
@@ -13,12 +10,8 @@ void draw_module(const DRAWITEMSTRUCT &d) {
                         : ui.controls_page ? 5
                         : ui.cooling_page  ? 1
                                            : 0);
-#ifdef PREDATOR_NEXUS_SHARED
-    nexus::ui::draw_module_tile(d,i==5 ? 6 : i,active);
-#else
     gdi_engine::paint_owner_item(
         d, [&](const DRAWITEMSTRUCT &item) { gdi_engine::draw_module_tile(item, i == 5 ? 6 : i, active); });
-#endif
 }
 
 void show_page(HWND h, int module, int page, bool initial) {

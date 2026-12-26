@@ -1,6 +1,6 @@
 # PredatorNative
 
-**v0.6.21 · Windows x64 · C++17 / Win32**
+**v0.6.22 · Windows x64 · C++17 / Win32**
 
 Aplicación nativa de control de hardware Acer Predator, desarrollada por **Abel Elias Ledo Amachi**. Sustituye las funciones de control investigadas sin depender de PredatorSense original, sus servicios ni sus recursos gráficos. No es una herramienta de inventario del sistema.
 
@@ -74,14 +74,14 @@ PredatorNative v0.5.96 continúa v0.5.95 (base funcional v0.5.85) y enlaza está
 
 - GDIEngine requiere la revisión v0.8.41 o posterior compatible en `main`. No se copia el motor en el repositorio.
 - Controles es la primera pestaña; Térmico se conserva exclusivamente dentro de Refrigeración. El residente conserva la última pestaña en RAM.
-- Wi-Fi/Bluetooth mediante radios de Windows; brillo mediante WMI de monitor; audio mediante endpoints de Windows; la sesión GUI no registra otro monitor de micrófono. El touchpad solo se muestra en el OSD de la tecla física de Acer.
+- Wi-Fi/Bluetooth mediante radios de Windows; brillo mediante WMI de monitor; audio mediante endpoints de Windows; la sesión GUI no registra otro monitor de micrófono. Touchpad solicita al residente el cambio del interruptor nativo de Windows, comprueba el resultado y conserva el evento físico Fn existente. Si el bloqueo físico impide activarlo, indica usar Fn. Falta verificar la escritura y la compatibilidad DRR en el PHN16-73.
 - El rendimiento solo se obtiene al expandir el apartado visible. DXGI identifica la GPU NVIDIA por LUID; PDH obtiene uso y memoria, y WDDM consulta temperatura. WMI queda como respaldo de temperatura GPU si falla WDDM; CPU/sistema mantienen las lecturas Acer. Sin NVML, MSR, estimaciones de vatios CPU/GPU ni controladores adicionales. Los valores no disponibles se muestran como —. La pantalla incluye frecuencia dinámica cuando Windows valida la configuración.
 - El instalador usa cabecera, botones, barra de progreso y log de GDIEngine. Conserva tareas, propietario, restauración RGB y desinstalador protegido.
 
 - Tema claro: fondo blanco original de PredatorNative, incluido el encabezado mediante el fondo de contenedor GDIEngine. Se conserva el tema oscuro, tarjetas, botones e instalador.
 
 ### v0.5.97 — primera integración
-GDIEngine fijado a v0.8.43 (la etiqueta remota debe existir); se admite copia local con FETCHCONTENT_SOURCE_DIR_GDIENGINE. Temperaturas Acer WMI, corrección de habilitación y tipo WMI del brillo. Consulta inicial de frecuencias diferida. Pendientes: ComboBox único DRR asíncrono, eventos de brillo y restantes ajustes específicos de interfaz.
+GDIEngine fijado a v0.8.43 (la etiqueta remota debe existir); se admite copia local con FETCHCONTENT_SOURCE_DIR_GDIENGINE. Touchpad de solo lectura, temperaturas Acer WMI, corrección de habilitación y tipo WMI del brillo. Consulta inicial de frecuencias diferida. Pendientes: ComboBox único DRR asíncrono, eventos de brillo y restantes ajustes específicos de interfaz.
 
 ### v0.5.98 — integración para depuración
 GDIEngine desde `main`, selector de frecuencia/DRR asíncrono, brillo por eventos, estados de radio y ajustes de Refrigeración y encabezado. Véase [informe de integración](docs/INTEGRATION_0.5.98.md).
@@ -131,13 +131,3 @@ Requiere GDIEngine v0.9.19. Reloj y luz nocturna integrados; ahorro de energía 
 
 ### v0.6.15
 Sonido espacial por capacidades de cada salida, sin identificador Realtek fijo. Bluetooth y USB pendientes de validación nativa. Véase `docs/SPATIAL_ENDPOINTS_v0.6.15.md`.
-
-## Ecosistema Nexus
-
-- Repositorio: [PredatorNative](https://github.com/spectrum95654/PredatorNative)
-- Dependencias directas: [GDIEngine](https://github.com/spectrum95654/GDIEngine)
-- Relacionados: [NexusEngine](https://github.com/spectrum95654/NexusEngine), [NexusUI](https://github.com/spectrum95654/NexusUI), [NexusControl](https://github.com/spectrum95654/NexusControl), [NexusSetup](https://github.com/spectrum95654/NexusSetup)
-
-Por defecto usa su propia implementación. Con `-DPREDATOR_USE_NEXUS_ENGINE=ON` (NexusEngine como carpeta hermana o `NEXUS_ENGINE_SOURCE_DIR`) enlaza el hardware de NexusEngine; pendiente de compilación y pruebas. Añada `-DPREDATOR_USE_NEXUS_UI=ON` con NexusUI como carpeta hermana para activar también los paneles compartidos y el centrado del instalador. Ambas variantes muestran automáticamente la fuente y el porcentaje de batería al conectar o desconectar. Actions genera un artefacto experimental separado. Las dos opciones están desactivadas por defecto.
-
-[Revisión 2](REVISION2.md) describe los cambios de esta entrega.

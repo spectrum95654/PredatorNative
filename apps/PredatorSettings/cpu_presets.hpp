@@ -1,8 +1,4 @@
 #pragma once
-#ifdef PREDATOR_NEXUS_SHARED
-#include <nexus/services/cpu/cpu_presets.hpp>
-#else
-#pragma once
 #include <array>
 #include <string>
 #include <string_view>
@@ -138,5 +134,3 @@ inline std::string encode(const Settings &s) {
            "\nCustom2=" + serialize_owned(s.custom[1]) + "\n";
 }
 }
-
-#endif

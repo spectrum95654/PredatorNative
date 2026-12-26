@@ -55,6 +55,12 @@ bool set_profile(Profile p) {
     return true;
 }
 
+PowerSource read_power_source() {
+    OperationLock lock;
+    HidCollection h;
+    return source(h).kind;
+}
+
 ProfileStatus profile_status() {
     OperationLock lock;
     HidCollection h;

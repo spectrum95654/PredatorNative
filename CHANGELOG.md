@@ -1,3 +1,10 @@
+# v0.6.22 — OSD de cargador, touchpad e instalador centrado
+
+- OSD de batería al conectar/desconectar: porcentaje y tipo (Cargador CA, USB-C PD, En batería) con marco, iconos y métricas OSD de GDIEngine. El OSD del perfil automático aparece después.
+- Controles: el botón de touchpad activa/desactiva con el atajo de Windows (Ctrl+Win+F24) y confirma el resultado; para desactivar exige un mouse externo, consultado solo al hacer clic.
+- Instalador centrado en el monitor donde está el cursor.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.21 — main.cpp modular
 
 - La interfaz se separa en apps/PredatorSettings/app/: ventana, navegación, iluminación, refrigeración, preferencias, restauración y utilidades.

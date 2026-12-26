@@ -1,8 +1,4 @@
 #pragma once
-#ifdef PREDATOR_NEXUS_SHARED
-#include <nexus/ui/calibration_dialog.hpp>
-namespace calibration_dialog {using nexus::ui::calibration_dialog::confirm;}
-#else
 #include "calibration_confirm.hpp"
 #include "dark_ui.hpp"
 #include <GDIPopup.hpp>
@@ -166,5 +162,3 @@ inline bool confirm(HWND anchor, HFONT font) {
     return gdi_engine::show_popup_panel(anchor, cfg) && d.confirmed && d.seq.complete();
 }
 }
-
-#endif

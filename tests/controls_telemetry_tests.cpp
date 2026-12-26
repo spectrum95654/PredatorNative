@@ -40,6 +40,12 @@ int main() {
     CHECK(!temperature_tenths(425, false));
     CHECK(!temperature_tenths(0, true));
     CHECK(!temperature_tenths(1500, true));
+    using predator::TouchpadClick;
+    CHECK(predator::touchpad_click(std::nullopt, false) == TouchpadClick::Unavailable);
+    CHECK(predator::touchpad_click(predator::TouchpadSnapshot{false, false}, false) == TouchpadClick::Enable);
+    CHECK(predator::touchpad_click(predator::TouchpadSnapshot{true, false}, false) == TouchpadClick::NeedsMouse);
+    CHECK(predator::touchpad_click(predator::TouchpadSnapshot{true, true}, false) == TouchpadClick::Disable);
+    CHECK(predator::touchpad_click(predator::TouchpadSnapshot{true, true}, true) == TouchpadClick::PhysicalBlock);
     CHECK(predator::effective_touchpad(false, true) == false);
     CHECK(predator::effective_touchpad(true, false) == false);
     CHECK(predator::effective_touchpad(true, true) == true);

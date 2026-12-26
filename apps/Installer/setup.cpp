@@ -1,7 +1,4 @@
 #include <GDINativeHost.hpp>
-#ifdef PREDATOR_NEXUS_SHARED
-#include <nexus/ui/placement.hpp>
-#endif
 #include "../common/ipc_names.hpp"
 #include <windows.h>
 #include <GDIRoundedCheckbox.hpp>
@@ -661,11 +658,21 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
         wc.hIcon = LoadIconW(inst, MAKEINTRESOURCEW(101));
         wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
         win(RegisterClassW(&wc) != 0, "Ventana instalador");
+        // Siempre centrado en el área de trabajo del monitor donde está el cursor.
+        const int width = MulDiv(720, GetDpiForSystem(), 96), height = MulDiv(466, GetDpiForSystem(), 96);
+        POINT cursor{};
+        GetCursorPos(&cursor);
+        MONITORINFO monitor{};
+        monitor.cbSize = sizeof(monitor);
+        win(GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY), &monitor) != FALSE,
+            "Información del monitor");
+        const RECT &work = monitor.rcWork;
+        const int left = work.left + (work.right - work.left - width) / 2;
+        const int top = work.top + (work.bottom - work.top - height) / 2;
         auto h = CreateWindowW(wc.lpszClassName,
                                removing ? L"Desinstalar PredatorNative" : L"Instalar PredatorNative",
                                WS_POPUP | WS_BORDER | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN,
-                               CW_USEDEFAULT, CW_USEDEFAULT, MulDiv(720, GetDpiForSystem(), 96),
-                               MulDiv(466, GetDpiForSystem(), 96), nullptr, nullptr, inst, nullptr);
+                               left, top, width, height, nullptr, nullptr, inst, nullptr);
         if (!h && owns_font) {
             DeleteObject(font);
             font = nullptr;
@@ -673,9 +680,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
         }
         win(h != nullptr, "Crear ventana");
         gdi_engine::apply_window_frame(h, false);
-#ifdef PREDATOR_NEXUS_SHARED
-        nexus::ui::center_on_cursor(h);
-#endif
         ShowWindow(h, SW_SHOW);
         MSG msg{};
         for (;;) {

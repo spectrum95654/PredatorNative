@@ -2,7 +2,7 @@
 #include <windows.h>
 
 namespace predator {
-std::optional<bool> windows_touchpad_enabled() noexcept {
+std::optional<TouchpadSnapshot> windows_touchpad_snapshot() noexcept {
     // Win11 24H2 SPI_GETTOUCHPADPARAMETERS, documented V1 layout (11 DWORDs).
     // Using the explicit fixed-width ABI keeps older SDKs compatible.
     struct Parameters {
@@ -15,7 +15,26 @@ std::optional<bool> windows_touchpad_enabled() noexcept {
     p.version = 1;
     if (!SystemParametersInfoW(0x00AE, sizeof(p), &p, 0) || !(p.system_flags & 1u))
         return {};
-    return (p.system_flags & 8u) != 0;
+    // Bit 2: external mouse present. Bit 3: touchpad enabled.
+    return TouchpadSnapshot{(p.system_flags & 8u) != 0, (p.system_flags & 4u) != 0};
+}
+
+std::optional<bool> windows_touchpad_enabled() noexcept {
+    const auto snapshot = windows_touchpad_snapshot();
+    if (!snapshot)
+        return {};
+    return snapshot->enabled;
+}
+
+bool send_windows_touchpad_toggle() noexcept {
+    constexpr WORD keys[] = {VK_LCONTROL, VK_LWIN, VK_F24};
+    INPUT input[6]{};
+    for (unsigned i = 0; i < 6; ++i) {
+        input[i].type = INPUT_KEYBOARD;
+        input[i].ki.wVk = keys[i < 3 ? i : 5 - i];
+        input[i].ki.dwFlags = i < 3 ? 0 : KEYEVENTF_KEYUP;
+    }
+    return SendInput(6, input, sizeof(INPUT)) == 6;
 }
 
 std::optional<bool> touchpad_registry_reference() {

@@ -1,8 +1,4 @@
 #pragma once
-#ifdef PREDATOR_NEXUS_SHARED
-#include <nexus/services/thermal/thermal_model.hpp>
-#else
-#pragma once
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -314,5 +310,3 @@ inline Settings decode(std::string_view s) {
     return out;
 }
 }
-
-#endif

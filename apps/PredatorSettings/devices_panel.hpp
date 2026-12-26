@@ -1,11 +1,4 @@
 #pragma once
-#ifdef PREDATOR_NEXUS_SHARED
-#include <controls/DeviceInventory.hpp>
-#include <nexus/ui/devices_panel.hpp>
-namespace devices_panel {
-inline void show(HWND anchor,Audio::Session &audio,HFONT font){device_inventory::Provider provider(audio);nexus::ui::devices::show(anchor,provider,font);}
-}
-#else
 // Only instantiated while the user opens the floating Devices panel.
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -621,5 +614,3 @@ inline void show(HWND anchor, Audio::Session &audio, HFONT font) {
     gdi_engine::show_popup_panel(anchor, cfg);
 }
 }
-
-#endif

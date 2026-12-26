@@ -1,8 +1,5 @@
 // Iluminación: colores, valores numéricos y vista previa.
 #include "app.hpp"
-#ifdef PREDATOR_NEXUS_SHARED
-#include <nexus/ui/cards.hpp>
-#endif
 
 namespace app {
 int color_index(HWND edit) {
@@ -224,13 +221,9 @@ void draw_rgb_preview(const DRAWITEMSTRUCT &d) {
         std::array<COLORREF, 4> colors{};
         for (int i = 0; i < 4; ++i)
             colors[i] = count ? color(count == 4 ? i : 0) : shade(samples[i]);
-#ifdef PREDATOR_NEXUS_SHARED
-        nexus::ui::keyboard_preview(d,colors,count ? ui.rgb_zone : -1);
-#else
         gdi_engine::paint_owner_item(d, [&](const DRAWITEMSTRUCT &item) {
             gdi_engine::draw_rgb_preview(item.hDC, item.rcItem, colors, count ? ui.rgb_zone : -1);
         });
-#endif
     } else {
         const auto rgb_color = rgb::color_count(target_for_page(ui.page), current_row().mode)
                                    ? color(ui.page + 3)

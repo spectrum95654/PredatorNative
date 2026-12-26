@@ -3,10 +3,6 @@
 #include "hotkeys_host.hpp"
 #include "settings_panel.hpp"
 #include "dark_ui.hpp"
-#ifdef PREDATOR_NEXUS_SHARED
-#include <nexus/ui/cards.hpp>
-#include <nexus/ui/profiles_builder.hpp>
-#endif
 #include <GDIPredatorActiveCard.hpp>
 #include "ui_status.hpp"
 #include "predator/profiles.hpp"
@@ -30,9 +26,6 @@ inline constexpr GUID percent_guid = {
     0xa7ad8041, 0xb45a, 0x4cae, {0x87, 0xa3, 0xee, 0xcb, 0xb4, 0x68, 0xa9, 0xe1}};
 
 class Panel {
-#ifdef PREDATOR_NEXUS_SHARED
-    template<class T> friend void nexus::ui::build_profiles(T&);
-#endif
     HWND parent{}, current{}, eco_threshold{};
     std::array<HWND, 5> tiles{}, cycles{};
     std::vector<HWND> controls;
@@ -174,9 +167,6 @@ public:
         battery_font = battery;
         dpi = d;
         top = y;
-#ifdef PREDATOR_NEXUS_SHARED
-        nexus::ui::build_profiles(*this);
-#else
         control(L"STATIC", L"Perfiles de rendimiento", 0, 16, 0, 586, 19, 0, true);
         current = control(L"BUTTON", L"Perfil actual", BS_OWNERDRAW, 16, card_y, 586,
                           hotkeys_model::layout::card_height, profile_card);
@@ -196,7 +186,6 @@ public:
             auto label = i ? std::to_wstring(i) + L" %" : std::wstring(L"Desactivado");
             SendMessageW(eco_threshold, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
         }
-#endif
     }
 
     int height() const {
@@ -286,14 +275,10 @@ public:
         }
         if (id >= tile && id < tile + 5) {
             unsigned i = static_cast<unsigned>(id - tile);
-#ifdef PREDATOR_NEXUS_SHARED
-            nexus::ui::profile_tile(d,static_cast<int>(i),observed && observed->current==hotkeys_model::from_tile(i));
-#else
             gdi_engine::paint_owner_item(d, [&](const DRAWITEMSTRUCT &item) {
                 gdi_engine::draw_profile_tile(item, static_cast<int>(i),
                                               observed && observed->current == hotkeys_model::from_tile(i));
             });
-#endif
             return true;
         }
         return false;

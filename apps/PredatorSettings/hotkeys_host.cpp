@@ -4,19 +4,14 @@
 #include "predator_version.hpp"
 #include "hotkeys_host.hpp"
 #include "predator/runtime.hpp"
-#include "predator/power_protocol.hpp"
-#include <cwchar>
+#include "predator/touchpad.hpp"
 #include "predator/wmi.hpp"
 #include "predator/activation.hpp"
 #include "predator/osd_protocol.hpp"
-#ifdef PREDATOR_NEXUS_SHARED
-#include <nexus/services/power_source.hpp>
-#include <nexus/core/power_events.hpp>
-#include <nexus/ui/battery_osd.hpp>
-#endif
 #include "predator/profiles.hpp"
 #include "predator/platform.hpp"
 #include "dark_ui.hpp"
+#include "battery_osd.hpp"
 #include <GDIToast.hpp>
 #include <GDIPopup.hpp>
 #include <shellapi.h>
@@ -25,6 +20,7 @@
 #include <sstream>
 #include <filesystem>
 #include <memory>
+#include <cstring>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -36,9 +32,12 @@ constexpr auto &stop_name = predator_ipc::hotkeys_stop;
 constexpr auto &receiver_class = predator_ipc::hotkeys_window;
 
 constexpr UINT tray_message = WM_APP + 205, reload_message = WM_APP + 206,
-               show_profile_message = WM_APP + 207;
+               show_profile_message = WM_APP + 207, power_source_message = WM_APP + 214;
 constexpr UINT tray_id = 1;
-constexpr UINT_PTR resume_rgb_timer = 8, auto_profile_timer = 9;
+constexpr UINT_PTR resume_rgb_timer = 8, auto_profile_timer = 9, battery_osd_timer = 10,
+                   deferred_osd_timer = 11;
+// The EC needs a moment to identify the charger after it is plugged in.
+constexpr UINT charger_settle_ms = 1200, unplug_settle_ms = 250;
 // Match the logon task's 10-second hardware settling time.
 constexpr UINT resume_rgb_delay_ms = 10000, unlock_rgb_delay_ms = 3000;
 constexpr GUID acdc_source = {0x5d3e9a59, 0xe9D5, 0x4b00, {0xa6, 0xbd, 0xff, 0x34, 0xff, 0x51, 0x65, 0x48}};
@@ -104,43 +103,6 @@ bool launch(const wchar_t *args) {
 struct Host {
     std::unique_ptr<predator::Runtime> runtime;
     gdi_engine::TextToast indicator;
-#ifdef PREDATOR_NEXUS_SHARED
-    nexus::power::PowerSourceTracker source_tracker;
-#else
-    int last_source = -1;
-#endif
-    void observe_source(bool notify) noexcept {
-#ifdef PREDATOR_NEXUS_SHARED
-        auto event=nexus::power::poll(source_tracker);
-        if (!event) return;
-        const bool connected=event->connected;
-        const int percent=event->percent;
-#else
-        SYSTEM_POWER_STATUS status{};
-        if (!GetSystemPowerStatus(&status) || status.ACLineStatus>1) return;
-        const int previous=last_source;
-        last_source=status.ACLineStatus;
-        if (previous<0 || previous==last_source || status.BatteryLifePercent>100) return;
-        const bool connected=last_source==1;
-        const int percent=status.BatteryLifePercent;
-#endif
-        if (!notify || session_locked || suspended || closing) return;
-        const wchar_t *source=connected ? L"Alimentación externa" : L"Batería";
-        if (connected) {
-            try {
-                const auto kind=predator::profile_status().source;
-                if (kind!=predator::PowerSource::Battery)
-                    source=predator::power_source_name(kind);
-            } catch (...) {} // Windows confirms external power, but not the connector.
-        }
-#ifdef PREDATOR_NEXUS_SHARED
-        nexus::ui::show_battery_osd(indicator,window,{connected,percent,source});
-#else
-        wchar_t label[96]{};
-        if (std::swprintf(label,96,L"%ls · %d %%",source,percent)>=0)
-            indicator.show(window,label,1500);
-#endif
-    }
     hotkeys_model::Preferences prefs{};
     HWND window{};
     HICON icon{};
@@ -150,16 +112,29 @@ struct Host {
     bool closing = false, menu_query = false, auto_query = false, auto_pending = false, suspended = false,
          resume_rgb_pending = false, resume_rgb_armed = false, resume_seen = false, session_locked = false;
     ULONGLONG resume_rgb_due = 0;
-#ifdef PREDATOR_NEXUS_SHARED
-    nexus::power::PowerNotifications notifications;
-#else
     HPOWERNOTIFY source_notify{}, percent_notify{};
-#endif
     unsigned direct_result = 255;
     std::optional<predator::ProfileStatus> menu_status;
     POINT menu_point{};
+    std::optional<DWORD> power_condition; // GUID_ACDC_POWER_SOURCE: 0 mains, 1 battery
+    std::thread power_reader;
+    bool power_reading = false, battery_pending = false;
+    ULONGLONG battery_osd_until = 0;
+    std::optional<predator::OsdState> deferred_osd;
     thermal_runtime::Handle thermal_process, thermal_gate, thermal_clean, thermal_stop_event;
     bool thermal_warned = false;
+
+    std::optional<bool> physical_touch() const noexcept {
+        return runtime ? runtime->touchpad_state() : std::nullopt;
+    }
+
+    std::optional<bool> effective_touch() const noexcept {
+        return predator::effective_touchpad(predator::windows_touchpad_enabled(), physical_touch());
+    }
+
+    static unsigned touch_code(std::optional<bool> state) noexcept {
+        return state ? (*state ? 2 : 1) : 0;
+    }
 
     bool watch_thermal(DWORD pid, HWND worker) {
         if (closing || thermal_process.h || thermal_gate.h || !pid || !worker)
@@ -220,6 +195,8 @@ struct Host {
     ~Host() {
         if (direct.joinable())
             direct.join();
+        if (power_reader.joinable())
+            power_reader.join();
         remove_icon();
         if (icon)
             DestroyIcon(icon);
@@ -322,36 +299,131 @@ struct Host {
 
     // Resume without a locked session uses the existing settling delay. When locked,
     // the unlock event is authoritative; cancel stale timers and coalesce events.
+    // Windows reports the current value on registration: only real changes show the OSD.
+    void power_condition_changed(DWORD value) {
+        const bool changed = power_condition && *power_condition != value;
+        power_condition = value;
+        if (changed && !closing && !suspended)
+            battery_pending = SetTimer(window, battery_osd_timer,
+                                       value == 0 ? charger_settle_ms : unplug_settle_ms, nullptr) != 0;
+    }
+
+    void query_charger() {
+        KillTimer(window, battery_osd_timer);
+        if (closing || !battery_pending || !power_condition)
+            return;
+        if (*power_condition != 0) {
+            show_battery(battery_osd::Source::Battery);
+            return;
+        }
+        if (power_reading) { // previous EC read still running
+            SetTimer(window, battery_osd_timer, unplug_settle_ms, nullptr);
+            return;
+        }
+        if (power_reader.joinable())
+            power_reader.join();
+        power_reading = true;
+        const HWND target = window;
+        try {
+            // HID exchange off the UI thread: it may wait for another hardware transaction.
+            power_reader = std::thread([target] {
+                auto source = battery_osd::Source::Plugged;
+                try {
+                    const auto kind = predator::read_power_source();
+                    if (kind == predator::PowerSource::AC)
+                        source = battery_osd::Source::Charger;
+                    else if (kind == predator::PowerSource::UsbPd)
+                        source = battery_osd::Source::UsbPd;
+                } catch (...) {}
+                PostMessageW(target, power_source_message, static_cast<WPARAM>(source), 0);
+            });
+        } catch (...) {
+            power_reading = false;
+            show_battery(battery_osd::Source::Plugged);
+        }
+    }
+
+    void charger_read(battery_osd::Source source) {
+        power_reading = false;
+        // Unplugged while reading: that change already shows its own OSD.
+        if (power_condition && *power_condition == 0)
+            show_battery(source);
+    }
+
+    void show_battery(battery_osd::Source source) {
+        battery_pending = false;
+        SYSTEM_POWER_STATUS status{};
+        if (!closing && !suspended && !session_locked && GetSystemPowerStatus(&status) &&
+            status.BatteryLifePercent <= 100) {
+            const bool dark = apply_system_theme();
+            if (indicator.show_icon(window, battery_osd::name(source), battery_osd::paint,
+                                    battery_osd::pack(status.BatteryLifePercent, source, dark),
+                                    battery_osd::duration_ms))
+                battery_osd_until = GetTickCount64() + battery_osd::duration_ms;
+        }
+        if (deferred_osd) {
+            const auto now = GetTickCount64();
+            const UINT delay = battery_osd_until > now ? static_cast<UINT>(battery_osd_until - now) : 1;
+            SetTimer(window, deferred_osd_timer, delay, nullptr);
+        }
+    }
+
+    // The automatic profile change follows the charger: queue it behind the battery OSD.
+    void show_after_battery(predator::OsdState state) {
+        const auto now = GetTickCount64();
+        if (!battery_pending && now >= battery_osd_until) {
+            show(state);
+            return;
+        }
+        deferred_osd = state;
+        if (!battery_pending)
+            SetTimer(window, deferred_osd_timer, static_cast<UINT>(battery_osd_until - now), nullptr);
+    }
+
+    void show_deferred() {
+        KillTimer(window, deferred_osd_timer);
+        if (deferred_osd && !closing && !session_locked)
+            show(*deferred_osd);
+        deferred_osd.reset();
+    }
+
+    void cancel_battery_osd() noexcept {
+        KillTimer(window, battery_osd_timer);
+        KillTimer(window, deferred_osd_timer);
+        battery_pending = false;
+        deferred_osd.reset();
+    }
+
     void power_event(WPARAM w, LPARAM l) {
         if (w == PBT_APMSUSPEND) {
             suspended = true;
             auto_pending = false;
             KillTimer(window, auto_profile_timer);
+            cancel_battery_osd();
             cancel_resume_rgb();
             resume_seen = false;
             return;
         }
         if ((w == PBT_APMRESUMEAUTOMATIC || w == PBT_APMRESUMESUSPEND) && !resume_seen) {
             suspended = false;
-            observe_source(false);
             resume_seen = true;
             resume_rgb_pending = true;
             arm_resume_rgb();
             schedule_auto(3000);
             return;
         }
-#ifdef PREDATOR_NEXUS_SHARED
-        const bool changed=nexus::power::is_power_change(w,l);
-#else
         bool changed = w == PBT_APMPOWERSTATUSCHANGE;
         if (w == PBT_POWERSETTINGCHANGE && l) {
             const auto *data = reinterpret_cast<const POWERBROADCAST_SETTING *>(l);
             changed = IsEqualGUID(data->PowerSetting, acdc_source) ||
                       IsEqualGUID(data->PowerSetting, battery_percent);
+            if (IsEqualGUID(data->PowerSetting, acdc_source) && data->DataLength >= sizeof(DWORD)) {
+                DWORD value = 0;
+                std::memcpy(&value, data->Data, sizeof(value));
+                power_condition_changed(value);
+            }
         }
-#endif
         if (changed) {
-            observe_source(true);
             if (resume_rgb_pending)
                 arm_resume_rgb();
             schedule_auto();
@@ -368,7 +440,6 @@ struct Host {
         }
         if (s == predator::SessionChange::Unlock) {
             session_locked = false;
-            observe_source(false);
             KillTimer(window, resume_rgb_timer);
             resume_rgb_armed = false;
             resume_rgb_pending = true;
@@ -434,7 +505,7 @@ struct Host {
         if (auto_query) {
             auto_query = false;
             if (direct_result <= 4 && !suspended) {
-                show(predator::profile_osd(static_cast<predator::Profile>(direct_result)));
+                show_after_battery(predator::profile_osd(static_cast<predator::Profile>(direct_result)));
                 gui_notify(profile_message);
             } else if (direct_result == 255 && !suspended)
                 gui_notify(profile_error_message);
@@ -527,12 +598,16 @@ struct Host {
         indicator.close();
     }
 
-    void show(predator::OsdState state) {
-
+    bool apply_system_theme() noexcept {
         DWORD light = 1, size = sizeof(light);
         RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
                      L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size);
         gdi_engine::set_window_theme(window, light == 0);
+        return light == 0;
+    }
+
+    void show(predator::OsdState state) {
+        apply_system_theme();
         indicator.show_osd(window, static_cast<gdi_engine::OsdState>(state), 0,
                            predator::osd_reference_duration_ms);
     }
@@ -565,6 +640,26 @@ LRESULT CALLBACK receiver(HWND h, UINT m, WPARAM w, LPARAM l) {
             if (host->closing)
                 return DefWindowProcW(h, m, w, l);
             static unsigned last_page = 5; // host process lifetime, never persisted
+            if (m == predator_ipc::touchpad_get_message)
+                return Host::touch_code(host->effective_touch());
+            if (m == predator_ipc::touchpad_set_message)
+                return 0; // Legacy write IPC deliberately rejected.
+            if (m == predator_ipc::touchpad_osd_message && w <= 1) {
+                host->show(predator::touchpad_osd(w == 1));
+                return 0;
+            }
+            if (m == WM_TIMER && w == battery_osd_timer) {
+                host->query_charger();
+                return 0;
+            }
+            if (m == WM_TIMER && w == deferred_osd_timer) {
+                host->show_deferred();
+                return 0;
+            }
+            if (m == power_source_message && w <= 3) {
+                host->charger_read(static_cast<battery_osd::Source>(w));
+                return 0;
+            }
             if (m == predator_ipc::page_get_message)
                 return last_page + 1;
             if (m == predator_ipc::page_set_message) {
@@ -610,6 +705,10 @@ LRESULT CALLBACK receiver(HWND h, UINT m, WPARAM w, LPARAM l) {
             if (host->runtime && host->runtime->process(m, w, l)) {
                 if (m == WM_APP + 100 || m == WM_APP + 101)
                     gui_notify(predator_ipc::mic_state_message);
+                if (m == WM_APP + 102 || m == WM_POWERBROADCAST) {
+                    gui_notify(predator_ipc::touchpad_state_message,
+                               Host::touch_code(host->effective_touch()));
+                }
                 return m == WM_POWERBROADCAST ? TRUE : 0;
             }
         } catch (...) {}
@@ -674,7 +773,6 @@ int run(HINSTANCE instance) {
     ResetEvent(stop_event.h);
     predator::wmi::ComApartment com; // Core Audio and Task Scheduler
     Host host;
-    host.observe_source(false);
     host.prefs = load();
     // One-time startup registration/repair. Installer registers this task unconditionally.
     try {
@@ -687,12 +785,8 @@ int run(HINSTANCE instance) {
     if (!h)
         return 2;
     host.window = h;
-#ifdef PREDATOR_NEXUS_SHARED
-    host.notifications.start(h);
-#else
     host.source_notify = RegisterPowerSettingNotification(h, &acdc_source, DEVICE_NOTIFY_WINDOW_HANDLE);
     host.percent_notify = RegisterPowerSettingNotification(h, &battery_percent, DEVICE_NOTIFY_WINDOW_HANDLE);
-#endif
     int result = 0;
     try {
         predator::RuntimeOptions options{};
@@ -713,6 +807,7 @@ int run(HINSTANCE instance) {
             host.release_thermal();
             host.closing = true;
             KillTimer(h, auto_profile_timer);
+            host.cancel_battery_osd();
             host.cancel_resume_rgb();
             host.hide();
             host.remove_icon();
@@ -778,17 +873,15 @@ int run(HINSTANCE instance) {
     }
     if (host.direct.joinable())
         host.direct.join();
+    if (host.power_reader.joinable())
+        host.power_reader.join();
     host.runtime.reset();
     host.hide();
     host.remove_icon();
-#ifdef PREDATOR_NEXUS_SHARED
-    host.notifications.reset();
-#else
     if (host.source_notify)
         UnregisterPowerSettingNotification(host.source_notify);
     if (host.percent_notify)
         UnregisterPowerSettingNotification(host.percent_notify);
-#endif
     if (IsWindow(h))
         DestroyWindow(h);
     CloseHandle(gate.h);

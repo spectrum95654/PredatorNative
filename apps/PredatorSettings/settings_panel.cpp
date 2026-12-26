@@ -18,9 +18,6 @@
 #include "system_info.hpp"
 #include "settings_panel.hpp"
 #include "dark_ui.hpp"
-#ifdef PREDATOR_NEXUS_SHARED
-#include <nexus/ui/cards.hpp>
-#endif
 #include "ui_status.hpp"
 #include "predator/mux.hpp"
 #include "predator/battery.hpp"
@@ -537,14 +534,10 @@ void draw_hardware(const DRAWITEMSTRUCT &d) {
                    {Glyph::System, L"Sistema operativo", values[3].c_str()},
                    {Glyph::Graphics, L"Gráficos 1", values[4].c_str()},
                    {Glyph::Graphics, L"Gráficos 2", values[5].c_str()}}};
-#ifdef PREDATOR_NEXUS_SHARED
-    nexus::ui::hardware_card(d,ui.dpi,ui.font,data);
-#else
     paint_owner_item(d, [&](const DRAWITEMSTRUCT &item) {
         paint_hardware_summary(item.hDC, item.rcItem, ui.dpi, control_theme_for_window(item.hwndItem),
                                ui.font, data);
     });
-#endif
 }
 
 void update_section_icons() {

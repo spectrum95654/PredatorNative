@@ -1,7 +1,4 @@
 #pragma once
-#ifdef PREDATOR_NEXUS_SHARED
-#include <nexus/ui/page_layout.hpp>
-#endif
 #include "predator/config_protocol.hpp"
 #include "predator/battery.hpp"
 #include <optional>
@@ -65,9 +62,6 @@ struct BatteryRefresh {
 };
 
 // Logical client geometry at 96 DPI. Combo dropdown lists are not part of the closed page height.
-#ifdef PREDATOR_NEXUS_SHARED
-namespace layout=nexus::ui::layout;
-#else
 namespace layout {
 inline constexpr int vertical_gap = 6;
 inline constexpr int navigation_top = 32, navigation_height = 66;
@@ -192,7 +186,6 @@ constexpr int clamp_scroll(int pos, int content_height, int viewport) noexcept {
                                                           : pos;
 }
 }
-#endif
 
 constexpr bool valid(Field f, int i) noexcept {
     switch (f) {

@@ -1,8 +1,4 @@
 #pragma once
-#ifdef PREDATOR_NEXUS_SHARED
-#include <nexus/services/cpu/cpu_power.hpp>
-#else
-#pragma once
 #include <windows.h>
 #include <powrprof.h>
 #include <array>
@@ -22,5 +18,3 @@ inline bool same(const GUID &a, const GUID &b) {
     return InlineIsEqualGUID(a, b) != FALSE;
 }
 }
-
-#endif
