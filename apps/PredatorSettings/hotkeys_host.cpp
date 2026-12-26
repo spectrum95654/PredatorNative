@@ -32,12 +32,12 @@ constexpr auto &stop_name = predator_ipc::hotkeys_stop;
 constexpr auto &receiver_class = predator_ipc::hotkeys_window;
 
 constexpr UINT tray_message = WM_APP + 205, reload_message = WM_APP + 206,
-               show_profile_message = WM_APP + 207, power_source_message = WM_APP + 214;
+               show_profile_message = WM_APP + 207;
 constexpr UINT tray_id = 1;
 constexpr UINT_PTR resume_rgb_timer = 8, auto_profile_timer = 9, battery_osd_timer = 10,
-                   deferred_osd_timer = 11;
+                   deferred_osd_timer = 11, touch_refresh_timer = 12;
 // The EC needs a moment to identify the charger after it is plugged in.
-constexpr UINT charger_settle_ms = 1200, unplug_settle_ms = 250;
+constexpr UINT auto_delay_ms = 750, charger_settle_ms = 1200, unplug_osd_ms = 250;
 // Match the logon task's 10-second hardware settling time.
 constexpr UINT resume_rgb_delay_ms = 10000, unlock_rgb_delay_ms = 3000;
 constexpr GUID acdc_source = {0x5d3e9a59, 0xe9D5, 0x4b00, {0xa6, 0xbd, 0xff, 0x34, 0xff, 0x51, 0x65, 0x48}};
@@ -117,9 +117,9 @@ struct Host {
     std::optional<predator::ProfileStatus> menu_status;
     POINT menu_point{};
     std::optional<DWORD> power_condition; // GUID_ACDC_POWER_SOURCE: 0 mains, 1 battery
-    std::thread power_reader;
-    bool power_reading = false, battery_pending = false;
-    ULONGLONG battery_osd_until = 0;
+    std::optional<predator::PowerSource> auto_source; // written by `direct`, read after join
+    bool battery_pending = false;
+    ULONGLONG auto_due = 0, battery_osd_until = 0, touch_recover_until = 0;
     std::optional<predator::OsdState> deferred_osd;
     thermal_runtime::Handle thermal_process, thermal_gate, thermal_clean, thermal_stop_event;
     bool thermal_warned = false;
@@ -195,8 +195,6 @@ struct Host {
     ~Host() {
         if (direct.joinable())
             direct.join();
-        if (power_reader.joinable())
-            power_reader.join();
         remove_icon();
         if (icon)
             DestroyIcon(icon);
@@ -238,10 +236,16 @@ struct Host {
         }
     }
 
-    void schedule_auto(UINT delay = 750) {
+    // Later events coalesce and never shorten a pending settling wait.
+    void schedule_auto(UINT delay = auto_delay_ms) {
         if (!closing && !suspended) {
+            const auto now = GetTickCount64();
+            const auto due = now + delay;
+            if (!auto_pending || due > auto_due)
+                auto_due = due;
             auto_pending = true;
-            SetTimer(window, auto_profile_timer, delay, nullptr);
+            SetTimer(window, auto_profile_timer,
+                     auto_due > now ? static_cast<UINT>(auto_due - now) : 1, nullptr);
         }
     }
 
@@ -253,11 +257,12 @@ struct Host {
         auto_query = true;
         menu_query = false;
         direct_result = 254;
+        auto_source.reset();
         const auto threshold = prefs.eco_threshold;
         try {
             direct = std::thread([this, threshold] {
                 try {
-                    auto change = predator::apply_automatic_profile(threshold);
+                    auto change = predator::apply_automatic_profile(threshold, &auto_source);
                     if (change)
                         direct_result = static_cast<unsigned>(change->after);
                 } catch (...) {
@@ -266,6 +271,7 @@ struct Host {
             });
         } catch (...) {
             auto_query = false;
+            charger_known();
         }
     }
 
@@ -300,54 +306,47 @@ struct Host {
     // Resume without a locked session uses the existing settling delay. When locked,
     // the unlock event is authoritative; cancel stale timers and coalesce events.
     // Windows reports the current value on registration: only real changes show the OSD.
+    // Unplug needs no EC; on plug the automatic profile's single query also feeds the OSD.
     void power_condition_changed(DWORD value) {
         const bool changed = power_condition && *power_condition != value;
         power_condition = value;
-        if (changed && !closing && !suspended)
-            battery_pending = SetTimer(window, battery_osd_timer,
-                                       value == 0 ? charger_settle_ms : unplug_settle_ms, nullptr) != 0;
-    }
-
-    void query_charger() {
+        if (!changed || closing || suspended)
+            return;
         KillTimer(window, battery_osd_timer);
-        if (closing || !battery_pending || !power_condition)
-            return;
-        if (*power_condition != 0) {
-            show_battery(battery_osd::Source::Battery);
-            return;
-        }
-        if (power_reading) { // previous EC read still running
-            SetTimer(window, battery_osd_timer, unplug_settle_ms, nullptr);
-            return;
-        }
-        if (power_reader.joinable())
-            power_reader.join();
-        power_reading = true;
-        const HWND target = window;
-        try {
-            // HID exchange off the UI thread: it may wait for another hardware transaction.
-            power_reader = std::thread([target] {
-                auto source = battery_osd::Source::Plugged;
-                try {
-                    const auto kind = predator::read_power_source();
-                    if (kind == predator::PowerSource::AC)
-                        source = battery_osd::Source::Charger;
-                    else if (kind == predator::PowerSource::UsbPd)
-                        source = battery_osd::Source::UsbPd;
-                } catch (...) {}
-                PostMessageW(target, power_source_message, static_cast<WPARAM>(source), 0);
-            });
-        } catch (...) {
-            power_reading = false;
-            show_battery(battery_osd::Source::Plugged);
-        }
+        battery_pending = true;
+        if (value != 0)
+            SetTimer(window, battery_osd_timer, unplug_osd_ms, nullptr);
+        schedule_auto(value == 0 ? charger_settle_ms : auto_delay_ms);
     }
 
-    void charger_read(battery_osd::Source source) {
-        power_reading = false;
-        // Unplugged while reading: that change already shows its own OSD.
-        if (power_condition && *power_condition == 0)
-            show_battery(source);
+    void show_unplugged() {
+        KillTimer(window, battery_osd_timer);
+        if (battery_pending && power_condition && *power_condition != 0)
+            show_battery(battery_osd::Source::Battery);
+    }
+
+    void charger_known() {
+        if (!battery_pending || !power_condition || *power_condition != 0)
+            return;
+        auto source = battery_osd::Source::Plugged;
+        if (auto_source == predator::PowerSource::AC)
+            source = battery_osd::Source::Charger;
+        else if (auto_source == predator::PowerSource::UsbPd)
+            source = battery_osd::Source::UsbPd;
+        show_battery(source);
+    }
+
+    // Fn+F10 reports "enabled" but Windows still has the touchpad off (turned off from
+    // the app, mouse removed): turn Windows back on. Event driven, no polling.
+    void recover_touchpad() {
+        const auto now = GetTickCount64();
+        if (now < touch_recover_until)
+            return;
+        if (predator::windows_touchpad_enabled() == std::optional<bool>(false) &&
+            predator::send_windows_touchpad_toggle()) {
+            touch_recover_until = now + 1000;
+            SetTimer(window, touch_refresh_timer, 400, nullptr);
+        }
     }
 
     void show_battery(battery_osd::Source source) {
@@ -504,6 +503,9 @@ struct Host {
         }
         if (auto_query) {
             auto_query = false;
+            // A newer power change is still settling: its own run will show the charger.
+            if (!auto_pending)
+                charger_known();
             if (direct_result <= 4 && !suspended) {
                 show_after_battery(predator::profile_osd(static_cast<predator::Profile>(direct_result)));
                 gui_notify(profile_message);
@@ -649,15 +651,18 @@ LRESULT CALLBACK receiver(HWND h, UINT m, WPARAM w, LPARAM l) {
                 return 0;
             }
             if (m == WM_TIMER && w == battery_osd_timer) {
-                host->query_charger();
+                host->show_unplugged();
                 return 0;
             }
+            if (m == WM_TIMER && w == touch_refresh_timer) {
+                KillTimer(h, touch_refresh_timer);
+                gui_notify(predator_ipc::touchpad_state_message, Host::touch_code(host->effective_touch()));
+                return 0;
+            }
+            if (m == WM_APP + 102 && w == 1)
+                host->recover_touchpad(); // the runtime still processes the event below
             if (m == WM_TIMER && w == deferred_osd_timer) {
                 host->show_deferred();
-                return 0;
-            }
-            if (m == power_source_message && w <= 3) {
-                host->charger_read(static_cast<battery_osd::Source>(w));
                 return 0;
             }
             if (m == predator_ipc::page_get_message)
@@ -873,8 +878,6 @@ int run(HINSTANCE instance) {
     }
     if (host.direct.joinable())
         host.direct.join();
-    if (host.power_reader.joinable())
-        host.power_reader.join();
     host.runtime.reset();
     host.hide();
     host.remove_icon();

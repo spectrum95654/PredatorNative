@@ -17,8 +17,8 @@ struct ProfileStatus {
 };
 
 ProfileStatus profile_status();
-// Charger type only (EC + Windows), without reading the profile.
-PowerSource read_power_source();
-std::optional<ProfileTransition> apply_automatic_profile(unsigned threshold);
+// `observed` receives the source used for the decision, so callers need no second EC query.
+std::optional<ProfileTransition> apply_automatic_profile(unsigned threshold,
+                                                         std::optional<PowerSource> *observed = nullptr);
 std::optional<ProfileTransition> cycle_profile(unsigned mask = all_profiles_mask);
 }

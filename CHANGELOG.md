@@ -1,3 +1,10 @@
+# v0.6.23 — Una consulta al EC, recuperación del touchpad y Sistema
+
+- Al enchufar, perfil automático y OSD comparten una sola consulta de fuente al EC (1,2 s). En batería no se consulta: basta Windows.
+- Fn+F10 en "activado" reactiva el touchpad si Windows lo tenía desactivado.
+- Sistema: la ficha de hardware empieza plegada; si CPUID no informa la máxima, muestra la frecuencia base de Windows.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.22 — OSD de cargador, touchpad e instalador centrado
 
 - OSD de batería al conectar/desconectar: porcentaje y tipo (Cargador CA, USB-C PD, En batería) con marco, iconos y métricas OSD de GDIEngine. El OSD del perfil automático aparece después.

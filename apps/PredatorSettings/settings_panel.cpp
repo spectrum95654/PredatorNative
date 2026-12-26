@@ -85,7 +85,7 @@ struct Ui {
     std::atomic<bool> read_initial{false};
     bool battery_created = false;
     HWND cal_label{}, cal_start{}, cal_cancel{};
-    bool prefs_open = false, hardware_open = true;
+    bool prefs_open = false, hardware_open = false;
     HWND hardware_card{};
     system_info::Info hardware;
     int battery_children_offset = 0;
@@ -512,7 +512,7 @@ void draw_hardware(const DRAWITEMSTRUCT &d) {
     const auto model = system_info::known(a.model), cpu = system_info::known(a.cpu),
                topology = system_info::known(a.topology),
                cache = L"Caché L1 + L2 + L3: " + system_info::known(a.cache),
-               frequency = L"Máx. CPUID: " + system_info::known(a.frequency);
+               frequency = a.frequency.empty() ? L"Frecuencia: —" : a.frequency;
     std::array<std::wstring, 6> values{system_info::known(a.ram),  system_info::known(a.display),
                                        system_info::known(a.bios), system_info::known(a.windows),
                                        system_info::known(a.gpu1), system_info::known(a.gpu2)};

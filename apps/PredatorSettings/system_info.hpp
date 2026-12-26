@@ -120,7 +120,16 @@ inline void processor(Info &s) {
         __cpuid(regs, 0x16);
         if (regs[1] > 0) {
             wchar_t b[48]{};
-            swprintf_s(b, L"%.2f GHz", double(regs[1]) / 1000.0);
+            swprintf_s(b, L"Máx. CPUID: %.2f GHz", double(regs[1]) / 1000.0);
+            s.frequency = b;
+        }
+    }
+    // Leaf 0x16 is often empty: show the base clock Windows records, labelled as such.
+    if (s.frequency.empty()) {
+        const DWORD mhz = reg_dword(L"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", L"~MHz");
+        if (mhz) {
+            wchar_t b[48]{};
+            swprintf_s(b, L"Base: %.2f GHz", double(mhz) / 1000.0);
             s.frequency = b;
         }
     }

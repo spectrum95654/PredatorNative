@@ -26,10 +26,13 @@ struct Source {
 };
 
 Source source(HidCollection &h) {
+    auto p = power_status();
+    // Windows offline is already conclusive: no EC query on battery.
+    if (p.ACLineStatus == 0)
+        return {PowerSource::Battery, p.BatteryLifePercent};
     auto raw = parse_ac_status(h.exchange(ac_status_request()));
     if (!raw)
         throw std::runtime_error("Unexpected GetACStatus response");
-    auto p = power_status();
     auto kind = confirmed_power_source(*raw, p.ACLineStatus);
     if (!kind)
         throw std::runtime_error("Power source read failed");
@@ -55,12 +58,6 @@ bool set_profile(Profile p) {
     return true;
 }
 
-PowerSource read_power_source() {
-    OperationLock lock;
-    HidCollection h;
-    return source(h).kind;
-}
-
 ProfileStatus profile_status() {
     OperationLock lock;
     HidCollection h;
@@ -80,13 +77,16 @@ std::optional<ProfileTransition> cycle_profile(unsigned mask) {
     return ProfileTransition{before, *next};
 }
 
-std::optional<ProfileTransition> apply_automatic_profile(unsigned threshold) {
+std::optional<ProfileTransition> apply_automatic_profile(unsigned threshold,
+                                                         std::optional<PowerSource> *observed) {
     if (!valid_eco_threshold(threshold))
         throw std::invalid_argument("Eco threshold");
     OperationLock lock;
     HidCollection h;
+    const auto power = source(h);
+    if (observed)
+        *observed = power.kind;
     const auto before = read(h);
-    auto power = source(h);
     auto target = automatic_profile(before, power.kind, power.battery, threshold);
     if (!target)
         return {};
