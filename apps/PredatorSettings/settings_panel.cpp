@@ -16,6 +16,7 @@
 #include <vector>
 #include "settings_model.hpp"
 #include "system_info.hpp"
+#include "hardware_card.hpp"
 #include "settings_panel.hpp"
 #include "dark_ui.hpp"
 #include "ui_status.hpp"
@@ -85,7 +86,7 @@ struct Ui {
     std::atomic<bool> read_initial{false};
     bool battery_created = false;
     HWND cal_label{}, cal_start{}, cal_cancel{};
-    bool prefs_open = false, hardware_open = false;
+    bool prefs_open = false;
     HWND hardware_card{};
     system_info::Info hardware;
     int battery_children_offset = 0;
@@ -492,14 +493,10 @@ void finish_impl() {
         enable_controls();
 }
 
-constexpr int hardware_collapsed = 30, hardware_expanded = 222;
-
-int hardware_height() {
-    return ui.hardware_open ? hardware_expanded : hardware_collapsed;
-}
+constexpr int hardware_height = 222; // fixed card, always visible
 
 int hardware_extra() {
-    return hardware_height() + settings::layout::vertical_gap;
+    return hardware_height + settings::layout::vertical_gap;
 }
 
 int extra_height() {
@@ -507,36 +504,9 @@ int extra_height() {
 }
 
 void draw_hardware(const DRAWITEMSTRUCT &d) {
-    const auto &a = ui.hardware;
-    using namespace gdi_engine;
-    const auto model = system_info::known(a.model), cpu = system_info::known(a.cpu),
-               topology = system_info::known(a.topology),
-               cache = L"Caché L1 + L2 + L3: " + system_info::known(a.cache),
-               frequency = a.frequency.empty() ? L"Frecuencia: —" : a.frequency;
-    std::array<std::wstring, 6> values{system_info::known(a.ram),  system_info::known(a.display),
-                                       system_info::known(a.bios), system_info::known(a.windows),
-                                       system_info::known(a.gpu1), system_info::known(a.gpu2)};
-    if (!a.board.empty())
-        values[2] += L" · " + a.board;
-    HardwareSummaryData data;
-    data.model = model.c_str();
-    data.cpu = cpu.c_str();
-    data.topology = topology.c_str();
-    data.cache = cache.c_str();
-    data.frequency = frequency.c_str();
-    data.cores = a.cores;
-    data.performance_cores = a.p;
-    data.efficiency_cores = a.e;
-    data.expanded = ui.hardware_open;
-    data.cells = {{{Glyph::Memory, L"Memoria RAM", values[0].c_str()},
-                   {Glyph::Monitor, L"Pantalla", values[1].c_str()},
-                   {Glyph::Report, L"BIOS / placa base", values[2].c_str()},
-                   {Glyph::System, L"Sistema operativo", values[3].c_str()},
-                   {Glyph::Graphics, L"Gráficos 1", values[4].c_str()},
-                   {Glyph::Graphics, L"Gráficos 2", values[5].c_str()}}};
-    paint_owner_item(d, [&](const DRAWITEMSTRUCT &item) {
-        paint_hardware_summary(item.hDC, item.rcItem, ui.dpi, control_theme_for_window(item.hwndItem),
-                               ui.font, data);
+    gdi_engine::paint_owner_item(d, [&](const DRAWITEMSTRUCT &item) {
+        hardware_card::paint(item.hDC, item.rcItem, ui.dpi,
+                             gdi_engine::control_theme_for_window(item.hwndItem), ui.font, ui.hardware);
     });
 }
 
@@ -558,7 +528,7 @@ void layout_sections(HWND h) {
         SetWindowPos(c, nullptr, px(x), px(y), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     };
     SetWindowPos(ui.hardware_card, nullptr, px(16), px(settings::layout::battery_header_y), px(586),
-                 px(hardware_height()), SWP_NOZORDER | SWP_NOACTIVATE);
+                 px(hardware_height), SWP_NOZORDER | SWP_NOACTIVATE);
     place(ui.battery_button, 16, settings::layout::battery_header_y + offset);
     if (ui.battery_created && ui.battery_children_offset != offset) {
         const int delta = px(offset) - px(ui.battery_children_offset);
@@ -711,8 +681,8 @@ void make_ui(HWND h) {
     } catch (...) {
         ui.hardware = {};
     }
-    ui.hardware_card = control(h, L"BUTTON", L"Información del sistema", BS_OWNERDRAW | WS_TABSTOP, 16,
-                               settings::layout::battery_header_y, 586, hardware_height(), HARDWARE_INFO);
+    ui.hardware_card = control(h, L"STATIC", L"Información del sistema", SS_OWNERDRAW, 16,
+                               settings::layout::battery_header_y, 586, hardware_height, HARDWARE_INFO);
     ui.battery_button = control(h, L"BUTTON", L"Batería", WS_TABSTOP, 16, settings::layout::battery_header_y,
                                 290, settings::layout::battery_header_height, BATTERY_EXPAND);
     ui.prefs_header = control(h, L"BUTTON", L"Preferencias", WS_TABSTOP, 312, 0, 290, 30, PREFS_EXPAND);
@@ -751,11 +721,6 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
         case WM_COMMAND: {
             if (ui.ready && !ui.closing && ui.active) {
                 int id = LOWORD(w);
-                if (id == HARDWARE_INFO && HIWORD(w) == BN_CLICKED) {
-                    ui.hardware_open = !ui.hardware_open;
-                    layout_sections(h);
-                    return 0;
-                }
                 if (id == PREFS_EXPAND && HIWORD(w) == BN_CLICKED) {
                     ui.prefs_open = !ui.prefs_open;
                     if (ui.prefs_open) {

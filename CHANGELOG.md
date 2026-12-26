@@ -1,3 +1,13 @@
+# v0.6.25 — Recuadro de sistema simple
+
+- Sistema: la ficha se dibuja en la aplicación (`hardware_card.hpp`) como un recuadro simple, sin flecha ni parche sobre ella.
+- Pendiente: compilación MSVC y validación en el equipo.
+
+# v0.6.24 — Ficha de hardware fija
+
+- Sistema: la información del equipo es un recuadro siempre visible, sin flecha, clic ni foco de teclado.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.23 — Una consulta al EC, recuperación del touchpad y Sistema
 
 - Al enchufar, perfil automático y OSD comparten una sola consulta de fuente al EC (1,2 s). En batería no se consulta: basta Windows.
