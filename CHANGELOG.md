@@ -268,6 +268,7 @@
 
 - Reorganización de carpetas: `src/`, `include/predator/` y `apps/PredatorSettings/` agrupados por función.
 - Rutas de `#include`, CMake y documentación actualizadas. Sin cambios de lógica.
+- Los seis archivos más largos se separan en módulos `.hpp`/`.cpp` con compilación propia.
 
 ## v0.5.85
 

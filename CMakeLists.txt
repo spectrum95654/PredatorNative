@@ -135,6 +135,31 @@ target_link_libraries(PredatorNative PRIVATE GDIEngine predator_controls predato
 
 gdi_engine_enable_color_picker(PredatorNative)
 
+# Módulos de las páginas, el host de atajos y los paneles.
+target_sources(PredatorNative PRIVATE
+  apps/PredatorSettings/audio/advanced_audio/audio_popup.cpp
+  apps/PredatorSettings/audio/advanced_audio/audio_session.cpp
+  apps/PredatorSettings/audio/advanced_audio/audio_worker.cpp
+  apps/PredatorSettings/controls/controls_panel.cpp
+  apps/PredatorSettings/controls/controls_panel/controls_display_brightness.cpp
+  apps/PredatorSettings/controls/controls_panel/controls_layout.cpp
+  apps/PredatorSettings/controls/controls_panel/controls_messages.cpp
+  apps/PredatorSettings/controls/controls_panel/controls_state.cpp
+  apps/PredatorSettings/controls/controls_panel/controls_taskbar_power.cpp
+  apps/PredatorSettings/controls/controls_panel/controls_windows_toggles.cpp
+  apps/PredatorSettings/cooling/thermal_panel.cpp
+  apps/PredatorSettings/cooling/thermal_panel/thermal_commands.cpp
+  apps/PredatorSettings/cooling/thermal_panel/thermal_layout.cpp
+  apps/PredatorSettings/cooling/thermal_panel/thermal_state.cpp
+  apps/PredatorSettings/cooling/thermal_panel/thermal_view.cpp
+  apps/PredatorSettings/hotkeys/hotkeys_host/hotkeys_menu.cpp
+  apps/PredatorSettings/hotkeys/hotkeys_host/hotkeys_power.cpp
+  apps/PredatorSettings/hotkeys/hotkeys_host/hotkeys_tray_thermal.cpp
+  apps/PredatorSettings/hotkeys/hotkeys_host/hotkeys_window_proc.cpp
+  apps/PredatorSettings/system/settings_panel/settings_hardware.cpp
+  apps/PredatorSettings/system/settings_panel/settings_layout.cpp
+  apps/PredatorSettings/system/settings_panel/settings_window_proc.cpp)
+
 # Require elevation for the Acer WMI configuration interface.
 if(MSVC)
   target_link_options(PredatorNative PRIVATE "/MANIFESTUAC:level='requireAdministrator' uiAccess='false'")
@@ -149,3 +174,7 @@ add_dependencies(PredatorNative_Setup_x64 PredatorNative)
 target_include_directories(PredatorNative_Setup_x64 PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(PredatorNative_Setup_x64 PRIVATE GDIEngine user32 gdi32 comctl32 shell32 ole32 oleaut32 taskschd advapi32 uuid)
 target_link_options(PredatorNative_Setup_x64 PRIVATE "/MANIFESTUAC:level='requireAdministrator' uiAccess='false'")
+target_sources(PredatorNative_Setup_x64 PRIVATE
+  apps/Installer/setup/setup_install.cpp
+  apps/Installer/setup/setup_system.cpp
+  apps/Installer/setup/setup_window.cpp)
