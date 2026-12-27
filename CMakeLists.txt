@@ -225,7 +225,12 @@ target_sources(PredatorNative PRIVATE
   apps/PredatorSettings/controls/performance/view/paint/processor_cards.cpp
   apps/PredatorSettings/controls/performance/view/window/popup_window.cpp
   apps/PredatorSettings/controls/windows/toggles/WindowsToggles.cpp
-  apps/PredatorSettings/cooling/cooling_panel.cpp
+  apps/PredatorSettings/cooling/panel/controls/cooling_controls.cpp
+  apps/PredatorSettings/cooling/panel/history/cooling_history.cpp
+  apps/PredatorSettings/cooling/panel/paint/cooling_paint.cpp
+  apps/PredatorSettings/cooling/panel/requests/cooling_requests.cpp
+  apps/PredatorSettings/cooling/panel/state/cooling_state.cpp
+  apps/PredatorSettings/cooling/panel/window/cooling_window.cpp
   apps/PredatorSettings/cooling/history_graph.cpp
   apps/PredatorSettings/cooling/thermal/thermal_commands.cpp
   apps/PredatorSettings/cooling/thermal/thermal_layout.cpp
@@ -233,7 +238,13 @@ target_sources(PredatorNative PRIVATE
   apps/PredatorSettings/cooling/thermal/thermal_runtime.cpp
   apps/PredatorSettings/cooling/thermal/thermal_state.cpp
   apps/PredatorSettings/cooling/thermal/thermal_view.cpp
-  apps/PredatorSettings/cpu/cpu_energy.cpp
+  apps/PredatorSettings/cpu/energy/panel/layout/energy_layout.cpp
+  apps/PredatorSettings/cpu/energy/panel/paint/energy_paint.cpp
+  apps/PredatorSettings/cpu/energy/panel/values/energy_values.cpp
+  apps/PredatorSettings/cpu/energy/panel/window/energy_window.cpp
+  apps/PredatorSettings/cpu/energy/plan/apply/plan_apply.cpp
+  apps/PredatorSettings/cpu/energy/plan/identifiers/plan_ids.cpp
+  apps/PredatorSettings/cpu/energy/plan/read/plan_read.cpp
   apps/PredatorSettings/cpu/cpu_power.cpp
   apps/PredatorSettings/hotkeys/battery_osd.cpp
   apps/PredatorSettings/hotkeys/hotkeys_panel.cpp
