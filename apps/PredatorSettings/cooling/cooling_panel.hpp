@@ -9,7 +9,7 @@
 #include "history_graph.hpp"
 #include "ui/ui_status.hpp"
 #include "cooling_model.hpp"
-#include "system/settings_model.hpp"
+#include "system/settings/settings_model.hpp"
 #include "preferences/preferences_store.hpp"
 #include "predator/power/fans.hpp"
 #include "predator/power/sensors.hpp"

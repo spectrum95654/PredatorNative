@@ -1,4 +1,4 @@
-#include "audio/spatial_audio_model.hpp"
+#include "audio/spatial/spatial_audio_model.hpp"
 #include <iostream>
 using namespace spatial_audio;
 

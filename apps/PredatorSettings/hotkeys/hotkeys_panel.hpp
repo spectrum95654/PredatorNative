@@ -1,7 +1,7 @@
 #pragma once
-#include "system/settings_model.hpp"
-#include "hotkeys_host.hpp"
-#include "system/settings_panel.hpp"
+#include "system/settings/settings_model.hpp"
+#include "hotkeys/host/hotkeys_host.hpp"
+#include "system/settings/settings_panel.hpp"
 #include "ui/dark_ui.hpp"
 #include <GDIPredatorActiveCard.hpp>
 #include "ui/ui_status.hpp"

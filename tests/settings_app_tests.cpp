@@ -1,5 +1,5 @@
-#include "system/calibration_confirm.hpp"
-#include "controls/brightness_model.hpp"
+#include "system/calibration/calibration_confirm.hpp"
+#include "controls/panel/brightness_model.hpp"
 #include "cpu/cpu_presets.hpp"
 #include "cooling/temperature_history.hpp"
 #include "hotkeys/hotkeys_model.hpp"
@@ -9,7 +9,7 @@ namespace predator_icons = gdi_engine::predator_geometry;
 #include <vector>
 #include <GDIColorModel.hpp>
 #include "cpu/cpu_power_model.hpp"
-#include "system/settings_model.hpp"
+#include "system/settings/settings_model.hpp"
 #include "cooling/cooling_model.hpp"
 #include "predator/power/battery.hpp"
 #include "predator/power/sensors.hpp"

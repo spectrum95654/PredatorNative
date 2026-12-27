@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include "hotkeys/hotkeys_model.hpp"
 #include "rgb_preferences.hpp"
-#include "cooling/thermal_model.hpp"
+#include "cooling/thermal/thermal_model.hpp"
 #include "cpu/cpu_presets.hpp"
 #include "cooling/cooling_model.hpp"
 

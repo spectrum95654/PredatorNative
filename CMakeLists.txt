@@ -76,16 +76,16 @@ add_library(predator_models STATIC
   apps/PredatorRGB/restore_plan.cpp
   apps/PredatorRGB/rgb_queue.cpp
   apps/PredatorSettings/audio/audio_display_model.cpp
-  apps/PredatorSettings/audio/spatial_audio_model.cpp
-  apps/PredatorSettings/controls/brightness_model.cpp
-  apps/PredatorSettings/controls/gpu_model.cpp
-  apps/PredatorSettings/controls/night_light_model.cpp
-  apps/PredatorSettings/cooling/thermal_model.cpp
+  apps/PredatorSettings/audio/spatial/spatial_audio_model.cpp
+  apps/PredatorSettings/controls/panel/brightness_model.cpp
+  apps/PredatorSettings/controls/performance/gpu_model.cpp
+  apps/PredatorSettings/controls/windows/night_light_model.cpp
+  apps/PredatorSettings/cooling/thermal/thermal_model.cpp
   apps/PredatorSettings/cpu/cpu_presets.cpp
   apps/PredatorSettings/hotkeys/hotkeys_model.cpp
   apps/PredatorSettings/preferences/preferences_model.cpp
-  apps/PredatorSettings/system/calibration_confirm.cpp
-  apps/PredatorSettings/system/settings_model.cpp)
+  apps/PredatorSettings/system/calibration/calibration_confirm.cpp
+  apps/PredatorSettings/system/settings/settings_model.cpp)
 target_include_directories(predator_models PUBLIC include apps/PredatorSettings apps/PredatorRGB
   PRIVATE "${PREDATOR_GDI_HEADER_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(predator_models PUBLIC predator_protocol predator_rgb_preferences)
@@ -143,11 +143,11 @@ target_sources(predator_controller PRIVATE src/core/runtime.cpp)
 enable_language(RC)
 configure_file(apps/common/version.rc.in generated/version.rc @ONLY)
 # On-demand UI sessions adapted from EliteHotkeys; the resident host never opens them.
-add_library(predator_controls STATIC apps/PredatorSettings/controls/Audio.cpp apps/PredatorSettings/controls/Radio.cpp apps/PredatorSettings/controls/Performance.cpp apps/PredatorSettings/controls/SystemActions.cpp apps/PredatorSettings/controls/gpu_telemetry.cpp)
+add_library(predator_controls STATIC apps/PredatorSettings/controls/connectivity/Audio.cpp apps/PredatorSettings/controls/connectivity/Radio.cpp apps/PredatorSettings/controls/performance/Performance.cpp apps/PredatorSettings/controls/windows/SystemActions.cpp apps/PredatorSettings/controls/performance/gpu_telemetry.cpp)
 target_compile_features(predator_controls PRIVATE cxx_std_20)
 target_include_directories(predator_controls PRIVATE apps/PredatorSettings)
 target_link_libraries(predator_controls PUBLIC ole32 oleaut32 propsys runtimeobject windowsapp user32 pdh dxgi gdi32 predator_audio)
-add_executable(PredatorNative WIN32 "${CMAKE_CURRENT_BINARY_DIR}/generated/version.rc" apps/PredatorSettings/app.rc apps/PredatorSettings/main.cpp apps/PredatorSettings/app/window.cpp apps/PredatorSettings/app/window_layout.cpp apps/PredatorSettings/app/window_proc.cpp apps/PredatorSettings/app/navigation.cpp apps/PredatorSettings/app/widgets.cpp apps/PredatorSettings/app/lighting_page.cpp apps/PredatorSettings/app/lighting_apply.cpp apps/PredatorSettings/app/lighting_color.cpp apps/PredatorSettings/app/keyboard_timer.cpp apps/PredatorSettings/app/cooling.cpp apps/PredatorSettings/app/preferences.cpp apps/PredatorSettings/app/restore.cpp apps/PredatorSettings/app/background.cpp apps/PredatorSettings/hotkeys/hotkeys_host.cpp apps/PredatorSettings/hotkeys/hotkeys_task.cpp apps/common/task_scheduler.cpp apps/PredatorSettings/system/settings_panel.cpp)
+add_executable(PredatorNative WIN32 "${CMAKE_CURRENT_BINARY_DIR}/generated/version.rc" apps/PredatorSettings/app.rc apps/PredatorSettings/main.cpp apps/PredatorSettings/app/window.cpp apps/PredatorSettings/app/window_layout.cpp apps/PredatorSettings/app/window_proc.cpp apps/PredatorSettings/app/navigation.cpp apps/PredatorSettings/app/widgets.cpp apps/PredatorSettings/app/lighting_page.cpp apps/PredatorSettings/app/lighting_apply.cpp apps/PredatorSettings/app/lighting_color.cpp apps/PredatorSettings/app/keyboard_timer.cpp apps/PredatorSettings/app/cooling.cpp apps/PredatorSettings/app/preferences.cpp apps/PredatorSettings/app/restore.cpp apps/PredatorSettings/app/background.cpp apps/PredatorSettings/hotkeys/host/hotkeys_host.cpp apps/PredatorSettings/hotkeys/hotkeys_task.cpp apps/common/task_scheduler.cpp apps/PredatorSettings/system/settings/settings_panel.cpp)
 target_include_directories(PredatorNative PRIVATE apps/PredatorRGB apps/PredatorSettings "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(PredatorNative PRIVATE GDIEngine predator_controls predator_rgb_preferences predator_controller predator_lighting predator_keyboard predator_mux predator_battery predator_usb predator_display predator_fans predator_sensors predator_platform predator_wmi user32 gdi32 shell32 comctl32 dwmapi taskschd advapi32 powrprof bcrypt uuid setupapi comdlg32 cfgmgr32 bthprops iphlpapi ws2_32)
 
@@ -155,51 +155,51 @@ gdi_engine_enable_color_picker(PredatorNative)
 
 # Módulos de las páginas, el host de atajos y los paneles.
 target_sources(PredatorNative PRIVATE
-  apps/PredatorSettings/audio/advanced_audio/audio_popup.cpp
-  apps/PredatorSettings/audio/advanced_audio/audio_session.cpp
-  apps/PredatorSettings/audio/advanced_audio/audio_worker.cpp
-  apps/PredatorSettings/controls/controls_panel.cpp
-  apps/PredatorSettings/controls/controls_panel/controls_display_brightness.cpp
-  apps/PredatorSettings/controls/controls_panel/controls_layout.cpp
-  apps/PredatorSettings/controls/controls_panel/controls_messages.cpp
-  apps/PredatorSettings/controls/controls_panel/controls_state.cpp
-  apps/PredatorSettings/controls/controls_panel/controls_taskbar_power.cpp
-  apps/PredatorSettings/controls/controls_panel/controls_windows_toggles.cpp
-  apps/PredatorSettings/cooling/thermal_panel.cpp
-  apps/PredatorSettings/cooling/thermal_panel/thermal_commands.cpp
-  apps/PredatorSettings/cooling/thermal_panel/thermal_layout.cpp
-  apps/PredatorSettings/cooling/thermal_panel/thermal_state.cpp
-  apps/PredatorSettings/cooling/thermal_panel/thermal_view.cpp
-  apps/PredatorSettings/hotkeys/hotkeys_host/hotkeys_menu.cpp
-  apps/PredatorSettings/hotkeys/hotkeys_host/hotkeys_power.cpp
-  apps/PredatorSettings/hotkeys/hotkeys_host/hotkeys_tray_thermal.cpp
-  apps/PredatorSettings/hotkeys/hotkeys_host/hotkeys_window_proc.cpp
-  apps/PredatorSettings/system/settings_panel/settings_hardware.cpp
-  apps/PredatorSettings/system/settings_panel/settings_layout.cpp
-  apps/PredatorSettings/system/settings_panel/settings_window_proc.cpp)
+  apps/PredatorSettings/audio/advanced/audio_popup.cpp
+  apps/PredatorSettings/audio/advanced/audio_session.cpp
+  apps/PredatorSettings/audio/advanced/audio_worker.cpp
+  apps/PredatorSettings/controls/panel/controls_panel.cpp
+  apps/PredatorSettings/controls/panel/controls_display_brightness.cpp
+  apps/PredatorSettings/controls/panel/controls_layout.cpp
+  apps/PredatorSettings/controls/panel/controls_messages.cpp
+  apps/PredatorSettings/controls/panel/controls_state.cpp
+  apps/PredatorSettings/controls/panel/controls_taskbar_power.cpp
+  apps/PredatorSettings/controls/panel/controls_windows_toggles.cpp
+  apps/PredatorSettings/cooling/thermal/thermal_panel.cpp
+  apps/PredatorSettings/cooling/thermal/thermal_commands.cpp
+  apps/PredatorSettings/cooling/thermal/thermal_layout.cpp
+  apps/PredatorSettings/cooling/thermal/thermal_state.cpp
+  apps/PredatorSettings/cooling/thermal/thermal_view.cpp
+  apps/PredatorSettings/hotkeys/host/hotkeys_menu.cpp
+  apps/PredatorSettings/hotkeys/host/hotkeys_power.cpp
+  apps/PredatorSettings/hotkeys/host/hotkeys_tray_thermal.cpp
+  apps/PredatorSettings/hotkeys/host/hotkeys_window_proc.cpp
+  apps/PredatorSettings/system/settings/settings_hardware.cpp
+  apps/PredatorSettings/system/settings/settings_layout.cpp
+  apps/PredatorSettings/system/settings/settings_window_proc.cpp)
 
 target_link_libraries(PredatorNative PRIVATE predator_models)
 target_link_libraries(predator_controls PUBLIC predator_models)
 target_sources(PredatorNative PRIVATE
   apps/PredatorSettings/app/app.cpp
-  apps/PredatorSettings/audio/advanced_audio.cpp
-  apps/PredatorSettings/audio/spatial_audio.cpp
-  apps/PredatorSettings/controls/WindowsToggles.cpp
-  apps/PredatorSettings/controls/devices_panel.cpp
-  apps/PredatorSettings/controls/performance_popup.cpp
+  apps/PredatorSettings/audio/advanced/advanced_audio.cpp
+  apps/PredatorSettings/audio/spatial/spatial_audio.cpp
+  apps/PredatorSettings/controls/windows/WindowsToggles.cpp
+  apps/PredatorSettings/controls/devices/devices_panel.cpp
+  apps/PredatorSettings/controls/performance/performance_popup.cpp
   apps/PredatorSettings/cooling/cooling_panel.cpp
   apps/PredatorSettings/cooling/history_graph.cpp
-  apps/PredatorSettings/cooling/thermal_runtime.cpp
+  apps/PredatorSettings/cooling/thermal/thermal_runtime.cpp
   apps/PredatorSettings/cpu/cpu_energy.cpp
   apps/PredatorSettings/cpu/cpu_power.cpp
   apps/PredatorSettings/hotkeys/battery_osd.cpp
-  apps/PredatorSettings/hotkeys/hotkeys_host/hotkeys_host_types.cpp
+  apps/PredatorSettings/hotkeys/host/hotkeys_host_types.cpp
   apps/PredatorSettings/hotkeys/hotkeys_panel.cpp
   apps/PredatorSettings/preferences/preferences_store.cpp
-  apps/PredatorSettings/system/calibration_dialog.cpp
+  apps/PredatorSettings/system/calibration/calibration_dialog.cpp
   apps/PredatorSettings/system/credits_panel.cpp
   apps/PredatorSettings/system/hardware_card.cpp
-  apps/PredatorSettings/system/settings_panel/settings_panel_types.cpp
+  apps/PredatorSettings/system/settings/settings_panel_types.cpp
   apps/PredatorSettings/system/system_info.cpp
   apps/PredatorSettings/ui/dark_ui.cpp
   apps/PredatorSettings/ui/ui_status.cpp
@@ -214,7 +214,7 @@ endif()
 add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/setup-$<CONFIG>.rc"
   COMMAND ${CMAKE_COMMAND} "-DAPP=$<TARGET_FILE:PredatorNative>" "-DICON=${CMAKE_CURRENT_SOURCE_DIR}/apps/PredatorSettings/app.ico" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/setup-$<CONFIG>.rc" -P "${CMAKE_CURRENT_SOURCE_DIR}/apps/Installer/embed.cmake"
   DEPENDS PredatorNative "${CMAKE_CURRENT_SOURCE_DIR}/apps/Installer/embed.cmake" "${CMAKE_CURRENT_SOURCE_DIR}/apps/PredatorSettings/app.ico" VERBATIM)
-add_executable(PredatorNative_Setup_x64 WIN32 "${CMAKE_CURRENT_BINARY_DIR}/generated/version.rc" apps/Installer/setup.cpp apps/common/task_scheduler.cpp "${CMAKE_CURRENT_BINARY_DIR}/setup-$<CONFIG>.rc")
+add_executable(PredatorNative_Setup_x64 WIN32 "${CMAKE_CURRENT_BINARY_DIR}/generated/version.rc" apps/Installer/setup/setup.cpp apps/common/task_scheduler.cpp "${CMAKE_CURRENT_BINARY_DIR}/setup-$<CONFIG>.rc")
 add_dependencies(PredatorNative_Setup_x64 PredatorNative)
 target_include_directories(PredatorNative_Setup_x64 PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(PredatorNative_Setup_x64 PRIVATE GDIEngine user32 gdi32 comctl32 shell32 ole32 oleaut32 taskschd advapi32 uuid)

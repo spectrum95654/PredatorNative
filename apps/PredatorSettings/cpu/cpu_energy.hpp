@@ -3,7 +3,7 @@
 #include "cpu_presets.hpp"
 #include "preferences/preferences_store.hpp"
 #include "ui/dark_ui.hpp"
-#include "system/settings_model.hpp"
+#include "system/settings/settings_model.hpp"
 #include "ui/ui_status.hpp"
 
 namespace cpu_energy {

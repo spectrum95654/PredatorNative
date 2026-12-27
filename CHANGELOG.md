@@ -268,6 +268,7 @@
 
 - Reorganización de carpetas: `src/`, `include/predator/` y `apps/PredatorSettings/` agrupados por función.
 - Rutas de `#include`, CMake y documentación actualizadas. Sin cambios de lógica.
+- Cada componente queda en su propia subcarpeta y se elimina `Panel::selected()`, que no se usaba.
 - Los seis archivos más largos se separan en módulos `.hpp`/`.cpp` con compilación propia.
 - El resto de cabeceras de `apps/` con código también se separa en `.hpp`/`.cpp`; la lógica portable forma `predator_models`.
 

@@ -1,4 +1,4 @@
-#include "hotkeys_host.hpp"
+#include "hotkeys/host/hotkeys_host.hpp"
 #include "predator/wmi/wmi.hpp"
 #include "../../common/task_scheduler.hpp"
 #include <stdexcept>

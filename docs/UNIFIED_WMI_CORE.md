@@ -66,7 +66,7 @@ tecla Windows, animación POST, carga USB y eventos del touchpad.
 
 ## COM que queda fuera del Core (no es WMI)
 
-Core Audio (`src/devices/audio.cpp`, `controls/Audio.cpp`, `advanced_audio.hpp`, `spatial_audio.hpp`),
+Core Audio (`src/devices/audio.cpp`, `controls/connectivity/Audio.cpp`, `advanced_audio.hpp`, `spatial_audio.hpp`),
 Programador de tareas (`apps/common/task_scheduler.cpp`) e instalador (`apps/Installer`).
 `--hotkeys` y el registro de tareas usan `wmi::ComApartment` en lugar del antiguo `ComSession`.
 

@@ -1,0 +1,110 @@
+#pragma once
+// Active only on demand. No mandatory Hotkeys dependency or periodic mode reads.
+#include <windows.h>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include "thermal_model.hpp"
+#include "preferences/preferences_store.hpp"
+#include "../../../common/ipc_names.hpp"
+#include "predator/wmi/acer.hpp"
+#include "predator/core/platform.hpp"
+#include "predator/protocol/config_protocol.hpp"
+
+namespace thermal_runtime {
+inline constexpr auto &stop_name = predator_ipc::thermal_stop;
+inline constexpr wchar_t window_name[] = L"PredatorNative.Thermal.Worker";
+inline constexpr wchar_t status_name[] = L"PredatorNative.Thermal.Status";
+
+WPARAM current_status() noexcept;
+
+struct Handle {
+    HANDLE h{};
+
+    ~Handle();
+
+    Handle() = default;
+    Handle(const Handle &) = delete;
+    Handle &operator=(const Handle &) = delete;
+
+    void reset(HANDLE next = nullptr) noexcept;
+};
+
+void notify(WPARAM status = 0) noexcept;
+
+bool stop() noexcept;
+
+bool launch();
+
+uint64_t call(const wchar_t *m, uint64_t v, bool write = false);
+
+bool restore_auto();
+
+// Forces a fresh connection for the next thermal operation.
+void reconnect() noexcept;
+
+bool emergency_auto() noexcept;
+
+inline constexpr wchar_t telemetry_name[] = L"PredatorNative.Thermal.Telemetry";
+inline constexpr wchar_t timestamp_name[] = L"PredatorNative.Thermal.Timestamp";
+inline constexpr wchar_t view_name[] = L"PredatorNative.Thermal.View";
+inline constexpr unsigned channel_message = WM_APP + 131, view_message = WM_APP + 132;
+
+bool set_channels(unsigned mask) noexcept;
+
+void request_view() noexcept;
+
+bool view_visible() noexcept;
+
+thermal_model::Telemetry current_telemetry(uint64_t *stamp = nullptr) noexcept;
+
+unsigned temperature(unsigned selector);
+
+unsigned optional_temperature(unsigned selector) noexcept;
+
+class Controller {
+    thermal_model::Control cpu, gpu;
+    std::optional<unsigned> sent_cpu, sent_gpu;
+    uint64_t next_curve = 0, interval;
+    unsigned target, mask = 0;
+    bool modified = false, waiting = false, auto_attempt_failed = false, mode_known = false;
+
+    static predator::ManualFan fan(unsigned channels);
+
+    unsigned behavior();
+
+    void write(predator::ManualFan channel, unsigned v, std::optional<unsigned> &sent);
+
+    void request_auto();
+
+    void clear();
+
+public:
+    thermal_model::Telemetry telemetry{};
+
+    explicit Controller(const thermal_model::Profile &p);
+
+    bool idle() const noexcept;
+
+    void channels(unsigned value) noexcept;
+
+    // 0 running, 4 no selected sensor, 6 partial, 7 both AUTO.
+    WPARAM sample(bool visible);
+
+    bool transient_failure() noexcept;
+
+    bool recover() noexcept;
+};
+
+struct Receiver {
+    HANDLE event{};
+    Controller *control{};
+    bool failed = false, wake = false;
+};
+
+LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l);
+
+bool wait_until(Receiver &receiver, DWORD delay);
+
+int run(HINSTANCE inst);
+}
