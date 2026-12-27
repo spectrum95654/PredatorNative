@@ -4,8 +4,8 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <iphlpapi.h>
-#include "gpu_model.hpp"
-#include "gpu_telemetry.hpp"
+#include "collector/gpu/gpu_model.hpp"
+#include "collector/gpu/gpu_telemetry.hpp"
 #include "ui/dark_ui.hpp"
 #include "predator/power/sensors.hpp"
 #include "predator/wmi/wmi.hpp"

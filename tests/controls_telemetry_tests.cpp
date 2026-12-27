@@ -1,4 +1,4 @@
-#include "controls/performance/gpu_model.hpp"
+#include "controls/performance/collector/gpu/gpu_model.hpp"
 #include "predator/input/touchpad.hpp"
 #include "../apps/common/ipc_names.hpp"
 #include <iostream>

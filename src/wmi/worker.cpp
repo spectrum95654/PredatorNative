@@ -1,4 +1,4 @@
-#include "internal.hpp"
+#include "wmi_internal.hpp"
 #include <algorithm>
 #include <chrono>
 #include <condition_variable>

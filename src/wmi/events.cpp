@@ -1,4 +1,4 @@
-#include "internal.hpp"
+#include "wmi_internal.hpp"
 #include <algorithm>
 
 namespace predator::wmi::detail {

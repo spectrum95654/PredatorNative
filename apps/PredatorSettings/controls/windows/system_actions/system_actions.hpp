@@ -1,5 +1,5 @@
 #pragma once
-#include "controls/Platform.h"
+#include "controls/platform.hpp"
 
 namespace SystemActions {
 int Projection();

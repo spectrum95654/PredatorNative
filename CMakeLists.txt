@@ -78,7 +78,7 @@ add_library(predator_models STATIC
   apps/PredatorSettings/audio/audio_display_model.cpp
   apps/PredatorSettings/audio/spatial/spatial_audio_model.cpp
   apps/PredatorSettings/controls/panel/brightness_model.cpp
-  apps/PredatorSettings/controls/performance/gpu_model.cpp
+  apps/PredatorSettings/controls/performance/collector/gpu/gpu_model.cpp
   apps/PredatorSettings/controls/windows/modes/night_light_model.cpp
   apps/PredatorSettings/cooling/thermal/thermal_model.cpp
   apps/PredatorSettings/cpu/cpu_presets.cpp
@@ -101,7 +101,7 @@ function(module group name)
   add_library(predator_${name} STATIC src/${group}/${name}.cpp)
   target_include_directories(predator_${name} PUBLIC include)
 endfunction()
-add_library(predator_wmi STATIC src/wmi/core.cpp src/wmi/session.cpp src/wmi/events.cpp src/wmi/acer.cpp)
+add_library(predator_wmi STATIC src/wmi/worker.cpp src/wmi/session.cpp src/wmi/events.cpp src/wmi/acer.cpp)
 target_include_directories(predator_wmi PUBLIC include)
 target_link_libraries(predator_wmi PUBLIC wbemuuid ole32 oleaut32)
 module(core platform)
@@ -171,14 +171,14 @@ target_sources(predator_controller PRIVATE
 # Fuentes de la aplicación y de sus controles, ordenadas por carpeta.
 target_sources(PredatorNative PRIVATE
   apps/PredatorSettings/app/app.cpp
-  apps/PredatorSettings/app/background.cpp
-  apps/PredatorSettings/app/cooling.cpp
-  apps/PredatorSettings/app/preferences.cpp
+  apps/PredatorSettings/app/shutdown.cpp
+  apps/PredatorSettings/app/cooling_actions.cpp
+  apps/PredatorSettings/app/preferences_transfer.cpp
   apps/PredatorSettings/app/lighting/keyboard_timer.cpp
   apps/PredatorSettings/app/lighting/lighting_apply.cpp
   apps/PredatorSettings/app/lighting/lighting_color.cpp
   apps/PredatorSettings/app/lighting/lighting_page.cpp
-  apps/PredatorSettings/app/lighting/restore.cpp
+  apps/PredatorSettings/app/lighting/lights_restore.cpp
   apps/PredatorSettings/app/messages/on_close.cpp
   apps/PredatorSettings/app/messages/on_commands.cpp
   apps/PredatorSettings/app/messages/on_drawing.cpp
@@ -224,7 +224,7 @@ target_sources(PredatorNative PRIVATE
   apps/PredatorSettings/controls/performance/view/paint/process_list.cpp
   apps/PredatorSettings/controls/performance/view/paint/processor_cards.cpp
   apps/PredatorSettings/controls/performance/view/window/popup_window.cpp
-  apps/PredatorSettings/controls/windows/toggles/WindowsToggles.cpp
+  apps/PredatorSettings/controls/windows/toggles/windows_toggles.cpp
   apps/PredatorSettings/cooling/panel/controls/cooling_controls.cpp
   apps/PredatorSettings/cooling/panel/history/cooling_history.cpp
   apps/PredatorSettings/cooling/panel/paint/cooling_paint.cpp
@@ -276,17 +276,16 @@ target_sources(PredatorNative PRIVATE
   apps/PredatorSettings/ui/windows_theme.cpp
   apps/common/task_scheduler.cpp)
 target_sources(predator_controls PRIVATE
-  apps/PredatorSettings/controls/connectivity/audio/Audio.cpp
+  apps/PredatorSettings/controls/connectivity/audio/audio.cpp
   apps/PredatorSettings/controls/connectivity/audio/audio_callback.cpp
   apps/PredatorSettings/controls/connectivity/audio/audio_device_info.cpp
   apps/PredatorSettings/controls/connectivity/audio/audio_refresh.cpp
   apps/PredatorSettings/controls/connectivity/audio/audio_selection.cpp
   apps/PredatorSettings/controls/connectivity/audio/audio_volume.cpp
-  apps/PredatorSettings/controls/connectivity/radio/Radio.cpp
+  apps/PredatorSettings/controls/connectivity/radio/radio.cpp
   apps/PredatorSettings/controls/connectivity/radio/radio_async.cpp
-  apps/PredatorSettings/controls/performance/Performance.cpp
-  apps/PredatorSettings/controls/performance/gpu_telemetry.cpp
-  apps/PredatorSettings/controls/windows/system_actions/SystemActions.cpp
+  apps/PredatorSettings/controls/performance/collector/gpu/gpu_telemetry.cpp
+  apps/PredatorSettings/controls/windows/system_actions/system_actions.cpp
   apps/PredatorSettings/controls/windows/system_actions/dynamic_refresh.cpp)
 
 # Require elevation for the Acer WMI configuration interface.

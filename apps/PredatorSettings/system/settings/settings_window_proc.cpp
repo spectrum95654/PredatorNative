@@ -1,4 +1,4 @@
-#include "internal.hpp"
+#include "settings_internal.hpp"
 
 namespace settings_panel {
 namespace detail {

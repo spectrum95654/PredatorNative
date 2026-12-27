@@ -1,4 +1,4 @@
-#include "WindowsToggles.hpp"
+#include "windows_toggles.hpp"
 
 namespace windows_toggles {
 

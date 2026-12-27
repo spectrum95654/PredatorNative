@@ -10,11 +10,11 @@ Versión 0.6.20. Estado: implementado y revisado estáticamente. **No se ha comp
         |                         |
     predator/wmi/wmi.hpp          única API pública WMI
         |
-    src/wmi/core.cpp          hilos, colas, apartamentos, ciclo de vida, métricas
+    src/wmi/worker.cpp          hilos, colas, apartamentos, ciclo de vida, métricas
     src/wmi/session.cpp       conexiones, WQL, métodos, caché, reconexión
     src/wmi/events.cpp        suscripciones y sinks
 
-`src/wmi/internal.hpp` es privado. Ningún módulo fuera de `src/wmi` ve un `IWbem*`.
+`src/wmi/wmi_internal.hpp` es privado. Ningún módulo fuera de `src/wmi` ve un `IWbem*`.
 
 ## Hilos
 
@@ -66,7 +66,7 @@ tecla Windows, animación POST, carga USB y eventos del touchpad.
 
 ## COM que queda fuera del Core (no es WMI)
 
-Core Audio (`src/devices/audio/audio.cpp`, `controls/connectivity/audio/Audio.cpp`, `advanced_audio.hpp`, `spatial_audio.hpp`),
+Core Audio (`src/devices/audio/audio.cpp`, `controls/connectivity/audio/audio.cpp`, `advanced_audio.hpp`, `spatial_audio.hpp`),
 Programador de tareas (`apps/common/task_scheduler.cpp`) e instalador (`apps/Installer`).
 `--hotkeys` y el registro de tareas usan `wmi::ComApartment` en lugar del antiguo `ComSession`.
 
@@ -85,7 +85,7 @@ Programador de tareas (`apps/common/task_scheduler.cpp`) e instalador (`apps/Ins
 
 ## Cambios en archivos
 
-Nuevos: `include/predator/wmi/acer.hpp`, `src/wmi/acer.cpp`, `src/wmi/{internal.hpp,core.cpp,session.cpp,events.cpp}`,
+Nuevos: `include/predator/wmi/acer.hpp`, `src/wmi/acer.cpp`, `src/wmi/{wmi_internal.hpp,worker.cpp,session.cpp,events.cpp}`,
 este documento.
 Reescrito: `include/predator/wmi/wmi.hpp`. Eliminado: `src/wmi.cpp`.
 Modificados: `CMakeLists.txt`, `README.md`, `CHANGELOG.md`; `src/{battery,display,fans,graphics,mux,runtime,sensors,touchpad,usb}.cpp`;

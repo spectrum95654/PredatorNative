@@ -1,4 +1,4 @@
-#include "internal.hpp"
+#include "host_internal.hpp"
 
 namespace hotkeys_host {
 namespace detail {

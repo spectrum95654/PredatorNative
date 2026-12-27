@@ -189,7 +189,7 @@ struct Handle {
     ~Handle();
 };
 
-// app/restore.cpp
+// app/lighting/lights_restore.cpp
 // Same global hardware mutex as the existing libraries; nested acquisition is recursive on Windows.
 void apply_lights(const rgb::Preferences &p, LedAvailability policy = LedAvailability::RequireAll);
 // Both logon and resume invoke this same full RGB restore path.
@@ -265,7 +265,7 @@ void sync_settings();
 void start_timer(HWND h, std::optional<unsigned> requested);
 void draw_timer(const DRAWITEMSTRUCT &d);
 
-// app/cooling.cpp
+// app/cooling_actions.cpp
 bool cooling_visible(HWND h);
 void stop_cooling(HWND h);
 void arm_cooling(HWND h, UINT delay = 0);
@@ -278,7 +278,7 @@ void show_thermal_mode(HWND h, bool on);
 void exit_thermal_mode(HWND h, cooling::Mode m, bool verify);
 void select_cooling_mode(HWND h);
 
-// app/preferences.cpp
+// app/preferences_transfer.cpp
 void transfer_preferences(HWND h, bool importing);
 void general_preferences(HWND h);
 
@@ -307,7 +307,7 @@ int gui(HINSTANCE inst);
 // app/window_proc.cpp
 LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM w, LPARAM l);
 
-// app/background.cpp
+// app/shutdown.cpp
 // Normal close drains pending edits and retries a failed persistence operation.
 void finish_close(HWND h);
 void finish_work(HWND h);

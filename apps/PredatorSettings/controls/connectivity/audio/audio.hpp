@@ -1,5 +1,5 @@
 #pragma once
-#include "controls/Platform.h"
+#include "controls/platform.hpp"
 #include "audio/audio_display_model.hpp"
 #include <memory>
 #include <string>

@@ -1,5 +1,5 @@
 #pragma once
-#include "controls/Platform.h"
+#include "controls/platform.hpp"
 #include <memory>
 
 namespace Radios {
