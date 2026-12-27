@@ -147,7 +147,7 @@ add_library(predator_controls STATIC apps/PredatorSettings/controls/connectivity
 target_compile_features(predator_controls PRIVATE cxx_std_20)
 target_include_directories(predator_controls PRIVATE apps/PredatorSettings)
 target_link_libraries(predator_controls PUBLIC ole32 oleaut32 propsys runtimeobject windowsapp user32 pdh dxgi gdi32 predator_audio)
-add_executable(PredatorNative WIN32 "${CMAKE_CURRENT_BINARY_DIR}/generated/version.rc" apps/PredatorSettings/app.rc apps/PredatorSettings/main.cpp apps/PredatorSettings/app/window.cpp apps/PredatorSettings/app/window_layout.cpp apps/PredatorSettings/app/window_proc.cpp apps/PredatorSettings/app/navigation.cpp apps/PredatorSettings/app/widgets.cpp apps/PredatorSettings/app/lighting_page.cpp apps/PredatorSettings/app/lighting_apply.cpp apps/PredatorSettings/app/lighting_color.cpp apps/PredatorSettings/app/keyboard_timer.cpp apps/PredatorSettings/app/cooling.cpp apps/PredatorSettings/app/preferences.cpp apps/PredatorSettings/app/restore.cpp apps/PredatorSettings/app/background.cpp apps/PredatorSettings/hotkeys/host/hotkeys_host.cpp apps/PredatorSettings/hotkeys/hotkeys_task.cpp apps/common/task_scheduler.cpp apps/PredatorSettings/system/settings/settings_panel.cpp)
+add_executable(PredatorNative WIN32 "${CMAKE_CURRENT_BINARY_DIR}/generated/version.rc" apps/PredatorSettings/app.rc apps/PredatorSettings/main.cpp apps/PredatorSettings/app/window.cpp apps/PredatorSettings/app/window_layout.cpp apps/PredatorSettings/app/messages/window_proc.cpp apps/PredatorSettings/app/navigation.cpp apps/PredatorSettings/app/widgets.cpp apps/PredatorSettings/app/lighting_page.cpp apps/PredatorSettings/app/lighting_apply.cpp apps/PredatorSettings/app/lighting_color.cpp apps/PredatorSettings/app/keyboard_timer.cpp apps/PredatorSettings/app/cooling.cpp apps/PredatorSettings/app/preferences.cpp apps/PredatorSettings/app/restore.cpp apps/PredatorSettings/app/background.cpp apps/PredatorSettings/hotkeys/host/hotkeys_host.cpp apps/PredatorSettings/hotkeys/hotkeys_task.cpp apps/common/task_scheduler.cpp apps/PredatorSettings/system/settings/settings_panel.cpp)
 target_include_directories(PredatorNative PRIVATE apps/PredatorRGB apps/PredatorSettings "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(PredatorNative PRIVATE GDIEngine predator_controls predator_rgb_preferences predator_controller predator_lighting predator_keyboard predator_mux predator_battery predator_usb predator_display predator_fans predator_sensors predator_platform predator_wmi user32 gdi32 shell32 comctl32 dwmapi taskschd advapi32 powrprof bcrypt uuid setupapi comdlg32 cfgmgr32 bthprops iphlpapi ws2_32)
 
@@ -224,6 +224,17 @@ target_sources(predator_controls PRIVATE
 target_sources(predator_controller PRIVATE
   src/core/runtime/runtime_listener.cpp
   src/core/runtime/runtime_messages.cpp)
+
+target_sources(PredatorNative PRIVATE
+  apps/PredatorSettings/app/messages/on_header.cpp
+  apps/PredatorSettings/app/messages/on_focus.cpp
+  apps/PredatorSettings/app/messages/on_visibility.cpp
+  apps/PredatorSettings/app/messages/on_services.cpp
+  apps/PredatorSettings/app/messages/on_power_timers.cpp
+  apps/PredatorSettings/app/messages/on_input.cpp
+  apps/PredatorSettings/app/messages/on_commands.cpp
+  apps/PredatorSettings/app/messages/on_drawing.cpp
+  apps/PredatorSettings/app/messages/on_close.cpp)
 
 # Require elevation for the Acer WMI configuration interface.
 if(MSVC)
