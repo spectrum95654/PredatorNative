@@ -1,3 +1,15 @@
+# v0.6.27 — Rendimiento en ventana flotante
+
+- Rendimiento se abre hacia arriba como Dispositivos: CPU y GPU, núcleos, memoria compartida, uso por tipo de GPU, procesos, red, disco y tiempo encendido.
+- Solo lee con la ventana abierta; se cierra al perder el primer plano. Sin ventiladores.
+- Pendiente: compilación MSVC y validación en el equipo.
+
+# v0.6.26 — Sistema en recuadros
+
+- Procesador arriba; debajo Equipo y Memoria y almacenamiento; luego Gráficos y Pantalla, con iconos de GDIEngine y emblema Predator.
+- Nuevos datos, leídos una sola vez: ranuras de RAM, discos y espacio libre, fecha de BIOS, número de serie, VRAM y controlador de GPU, panel y HDR.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.25 — Recuadro de sistema simple
 
 - Sistema: la ficha se dibuja en la aplicación (`hardware_card.hpp`) como un recuadro simple, sin flecha ni parche sobre ella.

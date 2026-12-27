@@ -2,6 +2,7 @@
 // Read-only inventory; queried only when the System page is first opened.
 #include <windows.h>
 #include <setupapi.h>
+#include <winioctl.h>
 #include <intrin.h>
 #include <array>
 #include <vector>
@@ -44,6 +45,7 @@ inline std::wstring size_text(std::uint64_t b) {
 
 struct Info {
     std::wstring model, cpu, topology, cache, frequency, ram, display, bios, board, windows, gpu1, gpu2;
+    std::wstring slots, serial, bios_date, gpu1_detail, gpu2_detail, panel, hdr, disk1, disk2, disk_kind, free;
     unsigned p = 0, e = 0, cores = 0, threads = 0;
 };
 
@@ -141,6 +143,19 @@ inline unsigned word(const unsigned char *p) {
     return unsigned(p[0]) | (unsigned(p[1]) << 8);
 }
 
+// SMBIOS string number `index` (1-based) of the structure whose strings start at `pos`.
+inline std::wstring smbios_text(const std::vector<unsigned char> &b, size_t pos, size_t end, unsigned index) {
+    for (unsigned i = 1; index && pos < end && b[pos]; ++i) {
+        std::wstring text;
+        while (pos < end && b[pos])
+            text += static_cast<wchar_t>(b[pos++]);
+        if (i == index)
+            return text;
+        ++pos;
+    }
+    return {};
+}
+
 inline void memory(Info &s) {
     ULONGLONG kb = 0;
     if (GetPhysicallyInstalledSystemMemory(&kb) && kb)
@@ -155,7 +170,8 @@ inline void memory(Info &s) {
     DWORD length = 0;
     std::memcpy(&length, b.data() + 4, 4);
     const size_t end = (std::min)(b.size(), size_t(length) + 8);
-    unsigned type = 0, rate = 0;
+    unsigned type = 0, rate = 0, slots = 0, used = 0;
+    std::wstring sizes;
     bool mixed = false;
     for (size_t pos = 8; pos + 4 <= end;) {
         auto *p = b.data() + pos;
@@ -167,6 +183,19 @@ inline void memory(Info &s) {
             ++next;
         if (next + 1 >= end)
             break;
+        if (p[0] == 1 && len >= 8)
+            s.serial = smbios_text(b, pos + len, end, p[7]);
+        if (p[0] == 17 && len >= 0x15) {
+            ++slots;
+            const unsigned raw = word(p + 0x0c);
+            if (raw && raw != 0xffff) {
+                std::uint64_t mib = (raw & 0x8000) ? (raw & 0x7fff) / 1024 : raw;
+                if (raw == 0x7fff && len >= 0x20)
+                    mib = (word(p + 0x1c) | (std::uint64_t(word(p + 0x1e)) << 16)) & 0x7fffffffu;
+                if (++used <= 4)
+                    sizes += (sizes.empty() ? L"" : L" + ") + std::to_wstring(mib / 1024);
+            }
+        }
         if (p[0] == 17 && len >= 0x15 && word(p + 0x0c) != 0) {
             unsigned t = p[0x12];
             if (type && type != t)
@@ -181,6 +210,8 @@ inline void memory(Info &s) {
             break;
         pos = next + 2;
     }
+    if (used)
+        s.slots = std::to_wstring(used) + L" de " + std::to_wstring(slots) + L" ranuras: " + sizes + L" GiB";
     const wchar_t *tech = type == 0x1a   ? L"DDR4"
                           : type == 0x22 ? L"DDR5"
                           : type == 0x18 ? L"DDR3"
@@ -233,6 +264,7 @@ inline void graphics(Info &s) {
             name = device_name(list.h, d, SPDRP_DEVICEDESC);
         if (name.empty() || name == s.gpu1)
             continue;
+        std::wstring detail;
         auto key = SetupDiOpenDevRegKey(list.h, &d, DICS_FLAG_GLOBAL, 0, DIREG_DRV, KEY_QUERY_VALUE);
         if (key != INVALID_HANDLE_VALUE) {
             ULONGLONG v = 0;
@@ -240,14 +272,124 @@ inline void graphics(Info &s) {
             if (RegQueryValueExW(key, L"HardwareInformation.qwMemorySize", nullptr, &t,
                                  reinterpret_cast<BYTE *>(&v), &n) == ERROR_SUCCESS &&
                 t == REG_QWORD && v && v < 128ull * 1024 * 1024 * 1024)
-                name += L" · " + size_text(v) + L" (mem. declarada)";
+                detail = L"VRAM " + size_text(v);
+            wchar_t driver[64]{};
+            n = sizeof(driver) - sizeof(wchar_t);
+            if (RegQueryValueExW(key, L"DriverVersion", nullptr, &t, reinterpret_cast<BYTE *>(driver), &n) ==
+                    ERROR_SUCCESS &&
+                t == REG_SZ)
+                detail += (detail.empty() ? L"" : L" · ") + std::wstring(L"Controlador ") + driver;
             RegCloseKey(key);
         }
-        if (s.gpu1.empty())
+        if (s.gpu1.empty()) {
             s.gpu1 = name;
-        else if (s.gpu2.empty())
+            s.gpu1_detail = detail;
+        } else if (s.gpu2.empty()) {
             s.gpu2 = name;
+            s.gpu2_detail = detail;
+        }
     }
+}
+
+inline std::wstring disk_size(std::uint64_t bytes) {
+    wchar_t s[32]{};
+    if (bytes >= 1000000000000ull)
+        swprintf_s(s, L"%.2f TB", double(bytes) / 1e12);
+    else
+        swprintf_s(s, L"%.0f GB", double(bytes) / 1e9);
+    return s;
+}
+
+// Up to two internal drives, queried without read or write access.
+inline void storage(Info &s) {
+    for (unsigned i = 0; i < 8 && s.disk2.empty(); ++i) {
+        const auto path = L"\\\\.\\PhysicalDrive" + std::to_wstring(i);
+        const HANDLE h = CreateFileW(path.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                                     OPEN_EXISTING, 0, nullptr);
+        if (h == INVALID_HANDLE_VALUE)
+            continue;
+        STORAGE_PROPERTY_QUERY query{};
+        query.PropertyId = StorageDeviceProperty;
+        query.QueryType = PropertyStandardQuery;
+        alignas(8) unsigned char b[1024]{}, g[256]{};
+        DWORD n = 0, gn = 0;
+        if (DeviceIoControl(h, IOCTL_STORAGE_QUERY_PROPERTY, &query, sizeof(query), b, sizeof(b) - 1, &n,
+                            nullptr) &&
+            n >= sizeof(STORAGE_DEVICE_DESCRIPTOR)) {
+            const auto *d = reinterpret_cast<const STORAGE_DEVICE_DESCRIPTOR *>(b);
+            if (!d->RemovableMedia && d->BusType != BusTypeUsb && d->ProductIdOffset && d->ProductIdOffset < n) {
+                std::wstring text;
+                for (size_t c = d->ProductIdOffset; c < n && b[c]; ++c)
+                    text += static_cast<wchar_t>(b[c]);
+                while (!text.empty() && text.back() == L' ')
+                    text.pop_back();
+                if (DeviceIoControl(h, IOCTL_DISK_GET_DRIVE_GEOMETRY_EX, nullptr, 0, g, sizeof(g), &gn, nullptr))
+                    text += L" · " + disk_size(static_cast<std::uint64_t>(
+                                        reinterpret_cast<const DISK_GEOMETRY_EX *>(g)->DiskSize.QuadPart));
+                if (s.disk1.empty()) {
+                    s.disk1 = text;
+                    s.disk_kind = d->BusType == BusTypeNvme ? L"SSD" : L"Disco";
+                } else
+                    s.disk2 = text;
+            }
+        }
+        CloseHandle(h);
+    }
+    wchar_t windows[MAX_PATH]{};
+    ULARGE_INTEGER available{};
+    if (GetWindowsDirectoryW(windows, MAX_PATH) >= 3) {
+        windows[3] = 0;
+        if (GetDiskFreeSpaceExW(windows, &available, nullptr, nullptr))
+            s.free = L"Libre en " + std::wstring(windows, 2) + L" " + disk_size(available.QuadPart);
+    }
+}
+
+// Panel name and HDR of the internal screen (first active one otherwise).
+// Returns its GDI device name so the resolution describes the same screen.
+inline std::wstring screen(Info &s) {
+    UINT32 paths = 0, modes = 0;
+    if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &paths, &modes) != ERROR_SUCCESS || !paths)
+        return {};
+    std::vector<DISPLAYCONFIG_PATH_INFO> path(paths);
+    std::vector<DISPLAYCONFIG_MODE_INFO> mode(modes);
+    if (QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &paths, path.data(), &modes, mode.data(), nullptr) !=
+            ERROR_SUCCESS ||
+        !paths)
+        return {};
+    size_t pick = 0;
+    for (size_t i = 0; i < paths; ++i) {
+        const auto tech = path[i].targetInfo.outputTechnology;
+        if (tech == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL ||
+            tech == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED)
+            pick = i;
+    }
+    const auto &p = path[pick];
+    DISPLAYCONFIG_TARGET_DEVICE_NAME target{};
+    target.header = {DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME, sizeof(target), p.targetInfo.adapterId,
+                     p.targetInfo.id};
+    if (DisplayConfigGetDeviceInfo(&target.header) == ERROR_SUCCESS) {
+        s.panel = target.monitorFriendlyDeviceName;
+        if (s.panel.empty() && target.flags.edidIdsValid) {
+            // EDID codes: byte-swapped three-letter PNP maker and a product number.
+            const unsigned id = target.edidManufactureId, m = ((id >> 8) | (id << 8)) & 0xffffu;
+            const wchar_t maker[4] = {wchar_t(L'A' - 1 + ((m >> 10) & 31)), wchar_t(L'A' - 1 + ((m >> 5) & 31)),
+                                      wchar_t(L'A' - 1 + (m & 31)), 0};
+            wchar_t code[16]{};
+            swprintf_s(code, L"%ls %04X", maker, unsigned(target.edidProductCodeId));
+            s.panel = code;
+        }
+    }
+    DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO color{};
+    color.header = {DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO, sizeof(color), p.targetInfo.adapterId,
+                    p.targetInfo.id};
+    if (DisplayConfigGetDeviceInfo(&color.header) == ERROR_SUCCESS)
+        s.hdr = (color.value & 1u) ? L"Compatible" : L"No compatible";
+    DISPLAYCONFIG_SOURCE_DEVICE_NAME source{};
+    source.header = {DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, sizeof(source), p.sourceInfo.adapterId,
+                     p.sourceInfo.id};
+    if (DisplayConfigGetDeviceInfo(&source.header) == ERROR_SUCCESS)
+        return source.viewGdiDeviceName;
+    return {};
 }
 
 inline Info read() {
@@ -266,17 +408,22 @@ inline Info read() {
         s.windows += L" · " + version;
     if (!build.empty())
         s.windows += L" · " + build + L"." + std::to_wstring(reg_dword(win, L"UBR"));
+    const auto date = reg_text(bios, L"BIOSReleaseDate"); // MM/DD/YYYY
+    s.bios_date = date.size() == 10 ? date.substr(3, 3) + date.substr(0, 3) + date.substr(6) : date;
     processor(s);
     memory(s);
     graphics(s);
+    storage(s);
+    const auto device = screen(s);
+    const wchar_t *monitor = device.empty() ? nullptr : device.c_str();
     DEVMODEW dm{};
     dm.dmSize = sizeof(dm);
-    if (EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &dm)) {
+    if (EnumDisplaySettingsW(monitor, ENUM_CURRENT_SETTINGS, &dm)) {
         unsigned maxhz = dm.dmDisplayFrequency;
         for (DWORD i = 0;; ++i) {
             DEVMODEW mode{};
             mode.dmSize = sizeof(mode);
-            if (!EnumDisplaySettingsW(nullptr, i, &mode))
+            if (!EnumDisplaySettingsW(monitor, i, &mode))
                 break;
             if (mode.dmPelsWidth == dm.dmPelsWidth && mode.dmPelsHeight == dm.dmPelsHeight &&
                 mode.dmBitsPerPel == dm.dmBitsPerPel)

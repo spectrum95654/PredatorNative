@@ -7,6 +7,7 @@
 #include "controls/Audio.h"
 #include "controls/WindowsToggles.hpp"
 #include "devices_panel.hpp"
+#include "performance_popup.hpp"
 #include "advanced_audio.hpp"
 #include "controls/Radio.h"
 #include "controls/Performance.h"
@@ -143,22 +144,17 @@ struct Panel {
     HWND panel{}, parent{};
     HFONT font{}, values{};
     int dpi = 96;
-    bool shown = false, expanded = false, updating = false, touch_pending = false, display_busy = false,
+    bool shown = false, updating = false, touch_pending = false, display_busy = false,
          reopening_frequency = false, touch_target = false;
     WPARAM generation = 0;
-    unsigned perf_serial = 0;
-    std::atomic<bool> sample_active{false}, performance_active{false};
+    std::atomic<bool> sample_active{false};
     predator::wmi::Task worker;
     Audio::Session audio;
     Radios::Session radios;
-    Performance::Meter meter;
-    std::shared_ptr<gpu_telemetry::Meter> gpu_meter;
     HWND battery{}, battery_flow{}, battery_detail{}, battery_rate{}, battery_time{}, bar{}, wifi{}, bt{},
         touchpad{}, mic{}, taskbar{}, night{}, energy{}, bright{}, bright_value{}, power{}, projection{},
         frequency{}, frequency_loading{}, volume{}, volume_value{}, audio_format{}, mute{}, output{}, input{},
         performance{}, devices{}, audio_advanced{};
-    std::array<HWND, 4> metric_values{}, metric_bars{};
-    std::array<HWND, 3> temperatures{};
     std::vector<unsigned> rates;
     std::wstring display_name;
     std::optional<bool> touch_enabled;
@@ -197,10 +193,6 @@ struct Panel {
         bool valid = false;
         std::optional<predator::PowerSource> source;
         predator::BatteryTelemetry battery;
-        predator::Sensors sensors;
-        gpu_telemetry::Sample gpu;
-        bool performance = false;
-        unsigned perf_tag = 0;
     } sample;
 
     int px(int v) const {
@@ -210,12 +202,10 @@ struct Panel {
     static constexpr int gap = predator::settings::layout::vertical_gap;
     static constexpr int card_top = 100 + gap, slider_y = card_top + 10 + 32 + gap + 3,
                          combo_y = slider_y + 29 + gap, combo2_y = combo_y + 30 + gap,
-                         card_bottom = combo2_y + 30 + gap, perf_top = card_bottom + gap, perf_y = perf_top,
-                         metrics_y = perf_y + 30 + gap, metrics2_y = metrics_y + 42 + gap,
-                         temps_y = metrics2_y + 52 + gap;
+                         card_bottom = combo2_y + 30 + gap, perf_top = card_bottom + gap, perf_y = perf_top;
 
     int height() const {
-        return expanded ? temps_y + 24 + 2 * gap : perf_y + 30 + 2 * gap;
+        return perf_y + 30 + 2 * gap;
     }
 
     HWND add(gdi_engine::NativeHostKind kind, const wchar_t *t, DWORD style, int x, int y, int width, int ht,
@@ -375,17 +365,6 @@ struct Panel {
         input = combo(input_id, 349, combo2_y, 241);
         performance = button(L"Rendimiento", performance_id, 16, perf_y, 290, gdi_engine::Glyph::Activity);
         devices = button(L"Dispositivos conectados", devices_id, 312, perf_y, 290, gdi_engine::Glyph::Usb);
-        const int mx[] = {29, 315, 29, 315}, my[] = {metrics_y, metrics_y, metrics2_y, metrics2_y};
-        for (int i = 0; i < 4; ++i) {
-            metric_values[i] = label(L"—", mx[i] + 123, my[i], 150, 22, SS_RIGHT);
-            metric_bars[i] = progress(1130 + i, mx[i], my[i] + 25, 273, 6);
-            ShowWindow(metric_values[i], SW_HIDE);
-            ShowWindow(metric_bars[i], SW_HIDE);
-        }
-        for (int i = 0; i < 3; ++i) {
-            temperatures[i] = label(L"—", i == 0 ? 50 : i == 1 ? 241 : 430, temps_y, 155, 24);
-            ShowWindow(temperatures[i], SW_HIDE);
-        }
         layout();
     }
 
@@ -394,13 +373,7 @@ struct Panel {
             return;
         SetWindowPos(panel, nullptr, 0, 0, px(618), px(height()), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
         set(performance, L"Rendimiento");
-        state_button(performance, gdi_engine::Glyph::Activity, expanded ? 1 : 0, nullptr, false);
-        for (auto h : metric_values)
-            gdi_engine::set_native_visible(h, expanded);
-        for (auto h : metric_bars)
-            gdi_engine::set_native_visible(h, expanded);
-        for (auto h : temperatures)
-            gdi_engine::set_native_visible(h, expanded);
+        state_button(performance, gdi_engine::Glyph::Activity, 0, nullptr, false);
         SendMessageW(parent, settings_panel::layout_changed_message, 0, 0);
         InvalidateRect(panel, nullptr, FALSE);
     }
@@ -803,15 +776,11 @@ struct Panel {
         if (!shown || worker.joinable())
             return;
         sample_active = true;
-        const bool perf = expanded;
         auto target = panel;
         auto serial = generation;
-        auto gpu = gpu_meter;
-        auto perf_tag = perf_serial;
-        worker = predator::wmi::post(predator::wmi::TaskQueue::Telemetry, [this, perf, gpu, force_battery, target,
-                                                                           serial, perf_tag] {
+        worker = predator::wmi::post(predator::wmi::TaskQueue::Telemetry, [this, force_battery, target,
+                                                                           serial] {
             Sample next;
-            next.perf_tag = perf_tag;
             next.valid = GetSystemPowerStatus(&next.sys) != FALSE;
             try {
                 const auto now = GetTickCount64();
@@ -832,27 +801,10 @@ struct Panel {
                     }
                     battery_tick = now;
                 }
-                if (perf && sample_active && performance_active && gpu) {
-                    try {
-                        next.gpu = gpu->Read();
-                    } catch (...) {}
-                    if (sample_active && performance_active) {
-                        try {
-                            next.sensors = predator::read_temperatures(true, &performance_active);
-                        } catch (...) {}
-                    }
-                    next.performance = true;
-                }
             } catch (...) {}
             sample = std::move(next);
             PostMessageW(target, sample_message, serial, 0);
         });
-    }
-
-    void metric(unsigned i, std::optional<unsigned> n) {
-        set(metric_values[i], n ? percent(static_cast<int>(*n)) : L"—");
-        SendMessageW(metric_bars[i], PBM_SETPOS, n.value_or(0), 0);
-        EnableWindow(metric_bars[i], n.has_value());
     }
 
     void apply_sample() {
@@ -886,17 +838,6 @@ struct Panel {
                 std::to_wstring(minutes / 60) + L" h " + std::to_wstring(minutes % 60) + L" min restantes");
         } else
             set(battery_time, L"—");
-        if (expanded && s.performance && s.perf_tag == perf_serial) {
-            auto m = meter.Read();
-            metric(0, m.cpu < 0 ? std::nullopt : std::optional<unsigned>(m.cpu));
-            metric(1, s.gpu.utilization);
-            metric(2, m.ram < 0 ? std::nullopt : std::optional<unsigned>(m.ram));
-            metric(3, s.gpu.used && s.gpu.total ? gpu_telemetry::memory_percent(*s.gpu.used, *s.gpu.total)
-                                                : std::nullopt);
-            set(temperatures[0], L"CPU: " + temp(s.sensors.cpu_c));
-            set(temperatures[1], L"GPU: " + temp(s.sensors.gpu_c));
-            set(temperatures[2], L"Sistema: " + temp(s.sensors.auxiliary_c));
-        }
     }
 
     void touch_state(unsigned state) {
@@ -979,11 +920,10 @@ struct Panel {
         refresh_taskbar();
         start_windows_toggles();
         touch_state(host_touch_code());
-        meter.Reset();
         updating = false;
         request_brightness(true);
         request(true);
-        SetTimer(panel, 1, expanded ? 2000 : 15000, nullptr);
+        SetTimer(panel, 1, 15000, nullptr);
     }
 
     void show(bool b) {
@@ -991,10 +931,6 @@ struct Panel {
             return;
         shown = b;
         if (b) {
-            ++perf_serial;
-            performance_active = expanded;
-            if (expanded)
-                gpu_meter = std::make_shared<gpu_telemetry::Meter>();
             ++generation;
             brightness_ready = false;
             EnableWindow(bright, FALSE);
@@ -1002,8 +938,6 @@ struct Panel {
             PostMessageW(panel, initialize_message, generation, 0);
         } else {
             sample_active = false;
-            performance_active = false;
-            gpu_meter.reset();
             KillTimer(panel, 1);
             KillTimer(panel, touch_verify_timer);
             touch_pending = false;
@@ -1027,7 +961,6 @@ struct Panel {
     // run before wmi::shutdown().
     void flush_tasks() noexcept {
         sample_active = false;
-        performance_active = false;
         worker.join();
         brightness_task.join();
         if (brightness_model.pending) {
@@ -1046,7 +979,6 @@ struct Panel {
             display_worker.join();
         if (brightness_notify)
             UnregisterPowerSettingNotification(brightness_notify);
-        gpu_meter.reset();
         audio.Close();
         radios.Close();
         Radios::Shutdown();
@@ -1207,25 +1139,8 @@ struct Panel {
             } else if (id == devices_id) {
                 devices_panel::show(devices, audio, font);
                 refresh_audio(true);
-            } else if (id == performance_id) {
-                expanded = !expanded;
-                ++perf_serial;
-                performance_active = expanded;
-                if (expanded) {
-                    gpu_meter = std::make_shared<gpu_telemetry::Meter>();
-                    for (unsigned i = 0; i < 4; ++i)
-                        metric(i, {});
-                    for (auto t : temperatures)
-                        set(t, L"—");
-                } else
-                    gpu_meter.reset();
-                meter.Reset();
-                layout();
-                KillTimer(panel, 1);
-                SetTimer(panel, 1, expanded ? 2000 : 15000, nullptr);
-                if (expanded)
-                    request();
-            }
+            } else if (id == performance_id)
+                performance_popup::show(performance, font);
         }
         if (code == CBN_SELCHANGE) {
             int index = -1;
@@ -1313,30 +1228,6 @@ struct Panel {
                     glyph(37, combo_y + 15, gdi_engine::Glyph::System);
                     glyph(335, combo_y + 15, gdi_engine::Glyph::System);
                     pred(335, combo2_y + 15, dark_ui::PG::OsdMicActive);
-                    if (self->expanded) {
-                        gdi_engine::DrawContext(dc, self->dpi, theme)
-                            .panel(rect(16, metrics_y - gap, 602, self->height() - gap), 8);
-                        pred(38, metrics_y + 10, dark_ui::PG::PowerCpu);
-                        pred(324, metrics_y + 10, dark_ui::PG::PowerGpu);
-                        glyph(38, metrics2_y + 10, gdi_engine::Glyph::Memory);
-                        glyph(324, metrics2_y + 10, gdi_engine::Glyph::Memory);
-                        auto text = [&](const wchar_t *str, RECT r) {
-                            gdi_engine::DrawContext(dc, self->dpi, theme)
-                                .text(r, str, self->font, theme.text,
-                                      DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
-                        };
-                        text(L"CPU", rect(53, metrics_y, 150, metrics_y + 22));
-                        text(L"GPU", rect(339, metrics_y, 438, metrics_y + 22));
-                        text(L"RAM", rect(53, metrics2_y, 150, metrics2_y + 22));
-                        text(L"VRAM", rect(339, metrics2_y, 438, metrics2_y + 22));
-                        gdi_engine::fill(dc, rect(29, temps_y - gap - 1, 588, temps_y - gap), theme.border);
-                        glyph(39, temps_y + 12, gdi_engine::Glyph::Temperature,
-                              gdi_engine::thermal_icon_palette.cpu);
-                        glyph(230, temps_y + 12, gdi_engine::Glyph::Temperature,
-                              gdi_engine::thermal_icon_palette.gpu);
-                        glyph(419, temps_y + 12, gdi_engine::Glyph::Temperature,
-                              gdi_engine::thermal_icon_palette.system);
-                    }
                 });
                 return 0;
             }
@@ -1344,12 +1235,7 @@ struct Panel {
                 auto child = reinterpret_cast<HWND>(l);
                 auto dc = reinterpret_cast<HDC>(w);
                 auto theme = gdi_engine::theme_for_window(h);
-                auto palette = gdi_engine::thermal_label_palette(dark_ui::dark_mode);
-                COLORREF temp_color[] = {palette.cpu, palette.gpu, palette.system};
                 COLORREF ink = CLR_INVALID;
-                for (unsigned i = 0; i < 3; ++i)
-                    if (child == self->temperatures[i])
-                        ink = temp_color[i];
                 if (child == self->battery_flow || child == self->battery_detail ||
                     child == self->battery_rate || child == self->battery_time || child == self->audio_format)
                     ink = theme.muted;

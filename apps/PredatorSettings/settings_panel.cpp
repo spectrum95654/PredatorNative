@@ -493,7 +493,7 @@ void finish_impl() {
         enable_controls();
 }
 
-constexpr int hardware_height = 222; // fixed card, always visible
+constexpr int hardware_height = hardware_card::height; // always visible
 
 int hardware_extra() {
     return hardware_height + settings::layout::vertical_gap;

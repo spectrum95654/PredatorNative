@@ -105,13 +105,23 @@ Sample Meter::Read() {
             return out;
         const uint32_t high = static_cast<uint32_t>(d.AdapterLuid.HighPart),
                        low = static_cast<uint32_t>(d.AdapterLuid.LowPart);
-        std::vector<std::pair<EngineKey, double>> rows;
+        std::vector<std::pair<EngineKey, double>> rows, three_d, decode, encode;
         array(m.engine, PDH_FMT_DOUBLE | PDH_FMT_NOCAP100,
               [&](const std::wstring &name, const PDH_FMT_COUNTERVALUE &v) {
-                  if (auto k = parse_engine(name))
+                  if (auto k = parse_engine(name)) {
                       rows.emplace_back(*k, v.doubleValue);
+                      if (name.find(L"engtype_3D") != std::wstring::npos)
+                          three_d.emplace_back(*k, v.doubleValue);
+                      else if (name.find(L"engtype_VideoDecode") != std::wstring::npos)
+                          decode.emplace_back(*k, v.doubleValue);
+                      else if (name.find(L"engtype_VideoEncode") != std::wstring::npos)
+                          encode.emplace_back(*k, v.doubleValue);
+                  }
               });
         out.utilization = busiest(rows, high, low);
+        out.three_d = busiest(three_d, high, low);
+        out.decode = busiest(decode, high, low);
+        out.encode = busiest(encode, high, low);
         auto memory = [&](PDH_HCOUNTER counter) -> std::optional<uint64_t> {
             std::optional<uint64_t> value;
             bool ambiguous = false;

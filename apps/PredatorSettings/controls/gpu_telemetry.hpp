@@ -5,7 +5,7 @@
 
 namespace gpu_telemetry {
 struct Sample {
-    std::optional<unsigned> temperature, utilization;
+    std::optional<unsigned> temperature, utilization, three_d, decode, encode;
     std::optional<uint64_t> used, total, shared_used, shared_total;
     bool native_temperature_answered = false;
 };

@@ -2,53 +2,83 @@
 #include "system_info.hpp"
 #include <GDIPredator.hpp>
 
-// Plain, always visible system card (586 x 222 DIP). No header button or chevron.
+// Fixed system page card: processor on top, then device / memory, then graphics / screen.
 namespace hardware_card {
+inline constexpr int width = 586, height = 424; // DIP
+
 inline void paint(HDC dc, RECT bounds, unsigned dpi, const gdi_engine::Theme &t, HFONT font,
                   const system_info::Info &a) {
     using namespace gdi_engine;
+    using system_info::known;
     auto x = [&](int n) { return bounds.left + scale(n, dpi); };
     auto y = [&](int n) { return bounds.top + scale(n, dpi); };
-    paint_rounded_frame(dc, bounds, scale(4, dpi), t.background, t.surface, t.border);
+    fill(dc, bounds, t.background);
     DrawContext c(dc, dpi, t);
-    auto text = [&](int left, int top, int width, int height, const std::wstring &value, COLORREF color,
-                    UINT align = DT_LEFT) {
-        c.text({x(left), y(top), x(left + width), y(top + height)}, value.c_str(), font, color,
-               align | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+    auto box = [&](int left, int top, int w, int h) {
+        paint_rounded_frame(dc, {x(left), y(top), x(left + w), y(top + h)}, scale(4, dpi), t.background,
+                            t.surface, t.border);
     };
-    auto glyph = [&](int left, int top, Glyph g) {
-        draw(dc, x(left), y(top), scale(16, dpi), g, t.text, t.surface);
+    auto text = [&](int left, int top, int w, const std::wstring &value, COLORREF color, UINT align = DT_LEFT) {
+        if (!value.empty())
+            c.text({x(left), y(top), x(left + w), y(top + 16)}, value.c_str(), font, color,
+                   align | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
     };
-    using system_info::known;
+    auto glyph = [&](int cx, int cy, Glyph g) { draw(dc, x(cx), y(cy), scale(16, dpi), g, t.text, t.surface); };
+    auto title = [&](int left, int top, const wchar_t *name) { text(left + 34, top + 7, 249, name, t.text); };
+    // Icon, muted label, value and up to two muted detail lines.
+    auto item = [&](int left, int top, Glyph g, const std::wstring &label, const std::wstring &value,
+                    const std::wstring &first = {}, const std::wstring &second = {}) {
+        glyph(left + 18, top + 15, g);
+        text(left + 34, top, 249, label, t.muted);
+        text(left + 34, top + 15, 249, value, t.text);
+        text(left + 34, top + 30, 249, first, t.muted);
+        text(left + 34, top + 45, 249, second, t.muted);
+    };
 
-    glyph(16, 15, Glyph::System);
-    text(28, 0, 546, 30, known(a.model), t.text);
-    draw_predator(dc, x(25), y(55), scale(34, dpi), PredatorGlyph::PowerCpu, t.text, t.surface);
-    text(50, 30, 520, 20, known(a.cpu), t.text);
-    text(50, 50, 520, 20, known(a.topology), t.muted);
-    text(50, 70, 290, 20, L"Caché L1 + L2 + L3: " + known(a.cache), t.text);
-    text(345, 70, 226, 20, a.frequency.empty() ? L"Frecuencia: —" : a.frequency, t.text, DT_RIGHT);
-
+    box(0, 0, width, 92);
+    draw_predator(dc, x(18), y(15), scale(22, dpi), PredatorGlyph::PowerCpu, t.text, t.surface);
+    title(0, 0, L"Procesador");
+    text(34, 28, 540, known(a.cpu), t.text);
+    text(34, 46, 280, known(a.topology), t.muted);
+    std::wstring clock = a.cache.empty() ? L"" : L"Caché " + a.cache;
+    if (!a.frequency.empty())
+        clock += (clock.empty() ? L"" : L" · ") + a.frequency;
+    text(314, 46, 260, clock, t.muted, DT_RIGHT);
     // One bar per core: P-Cores first, then E-Cores.
     if (a.p && a.e && a.cores && a.cores <= 64)
         for (unsigned i = 0; i < a.cores; ++i)
             fill(dc,
-                 {x(50 + static_cast<int>(i * 520 / a.cores)), y(94),
-                  x(50 + static_cast<int>((i + 1) * 520 / a.cores) - 3), y(104)},
+                 {x(34 + static_cast<int>(i * 540 / a.cores)), y(72),
+                  x(34 + static_cast<int>((i + 1) * 540 / a.cores) - 3), y(82)},
                  i < a.p ? t.accent : thermal_curve_palette.system);
 
-    auto cell = [&](int index, Glyph g, const wchar_t *title, const std::wstring &value) {
-        const int left = index % 2 ? 299 : 8, top = 112 + 36 * (index / 2);
-        glyph(left + 8, top + 17, g);
-        text(left + 22, top, 258, 16, title, t.muted);
-        text(left + 22, top + 16, 258, 16, value, t.text);
-    };
-    cell(0, Glyph::Memory, L"Memoria RAM", known(a.ram));
-    cell(1, Glyph::Monitor, L"Pantalla", known(a.display));
-    cell(2, Glyph::Report, L"BIOS / placa base",
-         a.board.empty() ? known(a.bios) : known(a.bios) + L" · " + a.board);
-    cell(3, Glyph::System, L"Sistema operativo", known(a.windows));
-    cell(4, Glyph::Graphics, L"Gráficos 1", known(a.gpu1));
-    cell(5, Glyph::Graphics, L"Gráficos 2", known(a.gpu2));
+    box(0, 100, 289, 176);
+    draw_predator(dc, x(18), y(115), scale(22, dpi), PredatorGlyph::ExtraEmblem, t.text, t.surface);
+    title(0, 100, L"Equipo");
+    text(34, 128, 249, known(a.model), t.text);
+    item(0, 146, Glyph::Report, L"BIOS / placa base",
+         a.bios_date.empty() ? known(a.bios) : known(a.bios) + L" · " + a.bios_date, a.board);
+    item(0, 196, Glyph::Grid, L"Sistema operativo", known(a.windows));
+    item(0, 232, Glyph::Tag, L"Número de serie", known(a.serial));
+
+    box(297, 100, 289, 176);
+    glyph(315, 115, Glyph::Database);
+    title(297, 100, L"Memoria y almacenamiento");
+    item(297, 130, Glyph::Memory, L"RAM", known(a.ram), a.slots);
+    item(297, 188, Glyph::SSD, a.disk_kind.empty() ? L"Disco" : a.disk_kind, known(a.disk1),
+         a.disk2.empty() ? a.free : a.disk2, a.disk2.empty() ? std::wstring{} : a.free);
+
+    box(0, 284, 289, 140);
+    glyph(18, 299, Glyph::Graphics);
+    title(0, 284, L"Gráficos");
+    item(0, 314, Glyph::Graphics, L"Gráficos 1", known(a.gpu1), a.gpu1_detail);
+    item(0, 366, Glyph::Graphics, L"Gráficos 2", known(a.gpu2), a.gpu2_detail);
+
+    box(297, 284, 289, 140);
+    glyph(315, 299, Glyph::Monitor);
+    title(297, 284, L"Pantalla");
+    item(297, 314, Glyph::Maximize, L"Resolución", known(a.display));
+    item(297, 350, Glyph::Image, L"Panel", known(a.panel));
+    item(297, 386, Glyph::Palette, L"HDR", known(a.hdr));
 }
 }
