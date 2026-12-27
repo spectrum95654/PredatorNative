@@ -35,7 +35,7 @@ struct Snapshot {
     std::uint64_t ram_used = 0, ram_total = 0;
     predator::Sensors sensors;
     gpu_telemetry::Sample gpu;
-    std::vector<Process> top;
+    std::vector<Process> top_cpu, top_ram;
     std::optional<std::uint64_t> received, sent, read, written; // bytes per second
 };
 
@@ -49,7 +49,7 @@ class Collector {
     unsigned p_cores_ = 0;
     std::vector<CpuTimes> cores_;
     std::map<DWORD, std::uint64_t> times_;
-    std::vector<Process> top_;
+    std::vector<Process> top_cpu_, top_ram_;
     ULONGLONG process_tick_ = 0, net_tick_ = 0;
     std::uint64_t received_ = 0, sent_ = 0;
     PDH_HQUERY query_ = nullptr;
@@ -117,10 +117,11 @@ class Collector {
         cores_ = std::move(now);
     }
 
-    // Top three by CPU, instances of the same executable added together. Every 4 s.
+    // Top three by CPU and by RAM, instances of the same executable added together. Every 4 s.
+    // RAM is ready on the first pass; CPU needs the second one.
     void processes(const std::atomic<bool> &active) {
         const auto now = GetTickCount64();
-        if (process_tick_ && !top_.empty() && now - process_tick_ < 3900)
+        if (process_tick_ && !top_cpu_.empty() && now - process_tick_ < 3900)
             return;
         const HANDLE list = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
         if (list == INVALID_HANDLE_VALUE)
@@ -152,15 +153,18 @@ class Collector {
             CloseHandle(p);
         }
         CloseHandle(list);
+        std::vector<Process> rows;
+        for (auto &row : names)
+            rows.push_back(row.second);
+        const size_t count = (std::min)(rows.size(), size_t(3));
+        std::partial_sort(rows.begin(), rows.begin() + count, rows.end(),
+                          [](const Process &a, const Process &b) { return a.ram > b.ram; });
+        top_ram_.assign(rows.begin(), rows.begin() + count);
         if (process_tick_) {
-            top_.clear();
-            for (auto &row : names)
-                top_.push_back(row.second);
-            std::sort(top_.begin(), top_.end(), [](const Process &a, const Process &b) {
+            std::partial_sort(rows.begin(), rows.begin() + count, rows.end(), [](const Process &a, const Process &b) {
                 return a.cpu != b.cpu ? a.cpu > b.cpu : a.ram > b.ram;
             });
-            if (top_.size() > 3)
-                top_.resize(3);
+            top_cpu_.assign(rows.begin(), rows.begin() + count);
         }
         times_ = std::move(current);
         process_tick_ = now;
@@ -234,7 +238,8 @@ public:
         disk(s);
         if (active)
             processes(active);
-        s.top = top_;
+        s.top_cpu = top_cpu_;
+        s.top_ram = top_ram_;
         if (active) {
             try {
                 s.gpu = gpu_.Read();
@@ -410,20 +415,25 @@ struct Panel {
             // Processes
             box(0, 196, width, 98);
             head(0, 196, Glyph::Gauge, L"Procesos que más consumen");
-            text(width - 190, 202, 80, L"CPU", t.muted, DT_RIGHT);
-            text(width - 100, 202, 90, L"RAM", t.muted, DT_RIGHT);
-            for (size_t i = 0; i < a.top.size() && i < 3; ++i) {
-                const int top = 224 + static_cast<int>(i) * 22;
-                text(10, top, width - 210, a.top[i].name, t.text);
-                text(width - 190, top, 80, format(L"%.0f %%", a.top[i].cpu), t.text, DT_RIGHT);
-                text(width - 100, top, 90,
-                     a.top[i].ram >= 1073741824ull
-                         ? format(L"%.1f GB", double(a.top[i].ram) / 1073741824.0)
-                         : format(L"%.0f MB", double(a.top[i].ram) / 1048576.0),
+            const int column = half - 20;
+            text(10, 222, column, L"Más CPU", t.muted);
+            text(right + 10, 222, column, L"Más RAM", t.muted);
+            for (size_t i = 0; i < a.top_cpu.size() && i < 3; ++i) {
+                const int top = 240 + static_cast<int>(i) * 18;
+                text(10, top, column - 60, a.top_cpu[i].name, t.text);
+                text(10 + column - 56, top, 56, format(L"%.0f %%", a.top_cpu[i].cpu), t.text, DT_RIGHT);
+            }
+            for (size_t i = 0; i < a.top_ram.size() && i < 3; ++i) {
+                const int top = 240 + static_cast<int>(i) * 18;
+                const double bytes = double(a.top_ram[i].ram);
+                text(right + 10, top, column - 70, a.top_ram[i].name, t.text);
+                text(right + 10 + column - 66, top, 66,
+                     bytes >= 1073741824.0 ? format(L"%.1f GB", bytes / 1073741824.0)
+                                           : format(L"%.0f MB", bytes / 1048576.0),
                      t.text, DT_RIGHT);
             }
-            if (a.top.empty())
-                text(10, 224, width - 20, L"Midiendo…", t.muted);
+            if (a.top_cpu.empty())
+                text(10, 240, column, L"Midiendo…", t.muted);
 
             // Network and disk
             box(0, 300, half, 66);
@@ -453,7 +463,7 @@ inline void show(HWND anchor, HFONT font) {
     gdi_engine::PopupPanelConfig config;
     config.title = L"Rendimiento";
     config.width = 580;
-    config.height = 420;
+    config.height = 400; // 390 of content plus the 5 DIP popup inset
     config.right_align = false;
     config.prefer_above = true;
     config.context = &panel;

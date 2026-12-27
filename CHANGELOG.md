@@ -1,3 +1,9 @@
+# v0.6.28 — Procesos en dos columnas
+
+- Rendimiento: tres procesos con más CPU y tres con más RAM, lado a lado; la RAM aparece al instante.
+- Ventana flotante ajustada en altura para quitar el espacio sobrante inferior.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.27 — Rendimiento en ventana flotante
 
 - Rendimiento se abre hacia arriba como Dispositivos: CPU y GPU, núcleos, memoria compartida, uso por tipo de GPU, procesos, red, disco y tiempo encendido.
