@@ -1,5 +1,5 @@
 // Tamaño, desplazamiento, cabecera, foco y avisos de batería.
-#include "app.hpp"
+#include "app/app.hpp"
 
 namespace app {
 // System is a child panel: keep the common header fixed and scroll only it.

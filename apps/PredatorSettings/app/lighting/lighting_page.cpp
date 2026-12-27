@@ -1,5 +1,5 @@
 // Iluminación: contenido de la página.
-#include "app.hpp"
+#include "app/app.hpp"
 
 namespace app {
 Row &current_row() {

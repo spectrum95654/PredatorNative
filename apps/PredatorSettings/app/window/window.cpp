@@ -1,5 +1,5 @@
 // Creación de la ventana y bucle de mensajes.
-#include "app.hpp"
+#include "app/app.hpp"
 
 namespace app {
 void make_ui(HWND h) {

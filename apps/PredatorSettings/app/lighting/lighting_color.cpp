@@ -1,5 +1,5 @@
 // Iluminación: colores, valores numéricos y vista previa.
-#include "app.hpp"
+#include "app/app.hpp"
 
 namespace app {
 int color_index(HWND edit) {

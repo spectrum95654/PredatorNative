@@ -1,5 +1,5 @@
 // Iluminación: envío de cambios al hardware.
-#include "app.hpp"
+#include "app/app.hpp"
 
 namespace app {
 void arm_rgb(HWND h) {

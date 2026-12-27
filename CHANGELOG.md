@@ -268,6 +268,7 @@
 
 - Reorganización de carpetas: `src/`, `include/predator/` y `apps/PredatorSettings/` agrupados por función.
 - Rutas de `#include`, CMake y documentación actualizadas. Sin cambios de lógica.
+- `app/` se ordena en `lighting/` y `window/`; CMake agrupa las fuentes por objetivo.
 - El procedimiento de la ventana principal se divide en manejadores por tema (`app/messages/`).
 - Los módulos de audio, radio, Windows, runtime, batería y teclado tienen subcarpeta propia.
 - Radio, audio, acciones de Windows, runtime, batería, teclado, micrófono y WMI se dividen por tarea.

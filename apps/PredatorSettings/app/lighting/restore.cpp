@@ -1,5 +1,5 @@
 // Restauración de luces al iniciar o desbloquear (--restore).
-#include "app.hpp"
+#include "app/app.hpp"
 
 namespace app {
 // Same global hardware mutex as the existing libraries; nested acquisition is recursive on Windows.
