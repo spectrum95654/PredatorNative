@@ -70,14 +70,9 @@ struct Signal {
 
     ~Signal();
 
-    bool valid() const noexcept {
-        return stop && wake && ready;
-    }
+    bool valid() const noexcept;
 
-    void notify() noexcept {
-        if (wake)
-            SetEvent(wake);
-    }
+    void notify() noexcept;
 
     void publish(Snapshot s);
 
@@ -94,89 +89,55 @@ class Callback final : public IAudioSessionNotification,
     std::shared_ptr<Signal> sig;
     unsigned epoch = 0;
 
-    bool current() const noexcept {
-        return !epoch || sig->epoch.load() == epoch;
-    }
+    bool current() const noexcept;
 
     HRESULT changed() noexcept;
 
-    HRESULT device() noexcept {
-        sig->rebind = true;
-        return changed();
-    }
+    HRESULT device() noexcept;
 
 public:
-    explicit Callback(std::shared_ptr<Signal> s, unsigned e = 0) : sig(std::move(s)), epoch(e) {}
+    explicit Callback(std::shared_ptr<Signal> s, unsigned e = 0);
 
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void **p) override;
 
-    ULONG STDMETHODCALLTYPE AddRef() override {
-        return ++refs;
-    }
+    ULONG STDMETHODCALLTYPE AddRef() override;
 
     ULONG STDMETHODCALLTYPE Release() override;
 
     HRESULT STDMETHODCALLTYPE OnSessionCreated(IAudioSessionControl *s) override;
 
-    HRESULT STDMETHODCALLTYPE OnDisplayNameChanged(LPCWSTR, LPCGUID) override {
-        return changed();
-    }
+    HRESULT STDMETHODCALLTYPE OnDisplayNameChanged(LPCWSTR, LPCGUID) override;
 
-    HRESULT STDMETHODCALLTYPE OnIconPathChanged(LPCWSTR, LPCGUID) override {
-        return changed();
-    }
+    HRESULT STDMETHODCALLTYPE OnIconPathChanged(LPCWSTR, LPCGUID) override;
 
-    HRESULT STDMETHODCALLTYPE OnSimpleVolumeChanged(float, BOOL, LPCGUID) override {
-        return changed();
-    }
+    HRESULT STDMETHODCALLTYPE OnSimpleVolumeChanged(float, BOOL, LPCGUID) override;
 
-    HRESULT STDMETHODCALLTYPE OnChannelVolumeChanged(DWORD, float[], DWORD, LPCGUID) override {
-        return changed();
-    }
+    HRESULT STDMETHODCALLTYPE OnChannelVolumeChanged(DWORD, float[], DWORD, LPCGUID) override;
 
-    HRESULT STDMETHODCALLTYPE OnGroupingParamChanged(LPCGUID, LPCGUID) override {
-        return changed();
-    }
+    HRESULT STDMETHODCALLTYPE OnGroupingParamChanged(LPCGUID, LPCGUID) override;
 
-    HRESULT STDMETHODCALLTYPE OnStateChanged(AudioSessionState) override {
-        return changed();
-    }
+    HRESULT STDMETHODCALLTYPE OnStateChanged(AudioSessionState) override;
 
     HRESULT STDMETHODCALLTYPE OnSessionDisconnected(AudioSessionDisconnectReason reason) override;
 
-    HRESULT STDMETHODCALLTYPE OnNotify(PAUDIO_VOLUME_NOTIFICATION_DATA) override {
-        return changed();
-    }
+    HRESULT STDMETHODCALLTYPE OnNotify(PAUDIO_VOLUME_NOTIFICATION_DATA) override;
 
-    HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR, DWORD) override {
-        return device();
-    }
+    HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR, DWORD) override;
 
-    HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR) override {
-        return device();
-    }
+    HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR) override;
 
-    HRESULT STDMETHODCALLTYPE OnDeviceRemoved(LPCWSTR) override {
-        return device();
-    }
+    HRESULT STDMETHODCALLTYPE OnDeviceRemoved(LPCWSTR) override;
 
-    HRESULT STDMETHODCALLTYPE OnDefaultDeviceChanged(EDataFlow, ERole, LPCWSTR) override {
-        return device();
-    }
+    HRESULT STDMETHODCALLTYPE OnDefaultDeviceChanged(EDataFlow, ERole, LPCWSTR) override;
 
-    HRESULT STDMETHODCALLTYPE OnPropertyValueChanged(LPCWSTR, const PROPERTYKEY) override {
-        sig->spatial_dirty = true;
-        return changed();
-    }
+    HRESULT STDMETHODCALLTYPE OnPropertyValueChanged(LPCWSTR, const PROPERTYKEY) override;
 };
 
 std::wstring string_take(LPWSTR p);
 
 std::wstring process_path(DWORD pid);
 
-inline int percent(float f) noexcept {
-    return static_cast<int>(std::lround((std::clamp)(f, 0.f, 1.f) * 100));
-}
+int percent(float f) noexcept;
 
 struct Entry {
     ComPtr<IAudioSessionControl2> control;
@@ -204,7 +165,7 @@ class Worker {
         ULONGLONG recover_until = 0;
         bool device_notify = false, session_notify = false, input_notify = false;
 
-        explicit Context(std::shared_ptr<Signal> s) : sig(std::move(s)) {}
+        explicit Context(std::shared_ptr<Signal> s);
 
         void clear_endpoints();
 
@@ -235,27 +196,16 @@ public:
     Worker(const Worker &) = delete;
     Worker &operator=(const Worker &) = delete;
 
-    void attach(HWND h) {
-        sig_->receiver = h;
-        sig_->posted = false;
-    }
+    void attach(HWND h);
 
-    void detach() {
-        sig_->receiver = nullptr;
-    }
+    void detach();
 
-    Snapshot snapshot() {
-        return sig_->snapshot();
-    }
+    Snapshot snapshot();
 
-    void command(Command c) {
-        sig_->command(std::move(c));
-    }
+    void command(Command c);
 
     // A bounded initial wait solely to size the popup; all further updates use events.
-    void initial() {
-        WaitForSingleObject(sig_->ready, 250);
-    }
+    void initial();
 };
 
 struct Popup {
@@ -281,30 +231,17 @@ struct Popup {
 
     std::array<Row, 6> rows{};
 
-    explicit Popup(HFONT f) : font(f) {
-        worker.initial();
-        data = worker.snapshot();
-    }
+    explicit Popup(HFONT f);
 
-    int px(int v) const {
-        return gdi_engine::scale(v, dpi);
-    }
+    int px(int v) const;
 
-    void set_position(HWND c, int value, bool writable = true) {
-        gdi_engine::sync_native_slider(c, value, value >= 0, writable);
-    }
+    void set_position(HWND c, int value, bool writable = true);
 
     gdi_engine::SliderRowLayout row_layout(int i) const noexcept;
 
-    void invalidate_row(int i) {
-        RECT r{bounds.left, bounds.top + px(130 + i * 56), bounds.right, bounds.top + px(130 + (i + 1) * 56)};
-        InvalidateRect(window, &r, FALSE);
-    }
+    void invalidate_row(int i);
 
-    void invalidate_mic() {
-        RECT r{bounds.right - px(53), bounds.top + px(44), bounds.right, bounds.top + px(70)};
-        InvalidateRect(window, &r, FALSE);
-    }
+    void invalidate_mic();
 
     void refresh_spatial();
 

@@ -9,30 +9,14 @@ struct BrightnessModel {
     std::optional<unsigned> last_input, pending;
     std::uint64_t ignore_events_until = 0;
 
-    bool submit(unsigned value) noexcept {
-        if (value > 100 || last_input == value)
-            return false;
-        last_input = value;
-        pending = value;
-        return true;
-    }
+    bool submit(unsigned value) noexcept;
 
-    std::optional<unsigned> take() noexcept {
-        auto value = pending;
-        pending.reset();
-        return value;
-    }
+    std::optional<unsigned> take() noexcept;
 
-    void observed(unsigned value) noexcept {
-        last_input = value;
-    }
+    void observed(unsigned value) noexcept;
 
-    void completed(std::uint64_t now) noexcept {
-        ignore_events_until = now + 250;
-    }
+    void completed(std::uint64_t now) noexcept;
 
-    bool accept_event(unsigned value, bool busy, bool dragging, std::uint64_t now) const noexcept {
-        return value <= 100 && !busy && !dragging && !pending && now >= ignore_events_until;
-    }
+    bool accept_event(unsigned value, bool busy, bool dragging, std::uint64_t now) const noexcept;
 };
 }

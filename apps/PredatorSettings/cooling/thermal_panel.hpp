@@ -39,19 +39,13 @@ struct Panel {
     uint64_t next_monitor = 0;
     static constexpr UINT_PTR monitor_timer = 749;
 
-    int px(int n) const {
-        return MulDiv(n, dpi, 96);
-    }
+    int px(int n) const;
 
     static constexpr int base_height = predator::settings::layout::thermal_base_height;
 
-    int graph_top() const {
-        return predator::settings::layout::thermal_graph_top(expanded);
-    }
+    int graph_top() const;
 
-    int graph_height() const {
-        return predator::settings::layout::thermal_graph_height(expanded);
-    }
+    int graph_height() const;
 
     void update_hint(bool running);
 
@@ -61,9 +55,7 @@ struct Panel {
 
     void resize_viewport(int h, int width = 0);
 
-    int height() const {
-        return base_height + predator::settings::layout::thermal_status_height;
-    }
+    int height() const;
 
     std::wstring last_status;
 
@@ -82,13 +74,9 @@ struct Panel {
 
     static std::string utf8(HWND h);
 
-    thermal_model::Profile &profile() {
-        return draft.slots[draft.selected];
-    }
+    thermal_model::Profile &profile();
 
-    static void append(HWND h, const std::wstring &s) {
-        SendMessageW(h, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(s.c_str()));
-    }
+    static void append(HWND h, const std::wstring &s);
 
     void collect();
 
@@ -96,9 +84,7 @@ struct Panel {
 
     void reload();
 
-    bool visible() const {
-        return panel && IsWindowVisible(panel) && !IsIconic(GetParent(panel));
-    }
+    bool visible() const;
 
     void update_readings(thermal_model::Telemetry t);
 

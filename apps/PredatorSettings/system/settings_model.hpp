@@ -40,25 +40,11 @@ inline constexpr unsigned cooling_interval_ms() noexcept {
 struct BatteryRefresh {
     bool pending = false;
 
-    void request(bool visible) noexcept {
-        if (visible)
-            pending = true;
-    }
+    void request(bool visible) noexcept;
 
-    void cancel() noexcept {
-        pending = false;
-    }
+    void cancel() noexcept;
 
-    bool take(bool visible, bool available, bool busy, bool closing) noexcept {
-        if (!visible || closing) {
-            cancel();
-            return false;
-        }
-        if (!pending || !available || busy)
-            return false;
-        pending = false;
-        return true;
-    }
+    bool take(bool visible, bool available, bool busy, bool closing) noexcept;
 };
 
 // Logical client geometry at 96 DPI. Combo dropdown lists are not part of the closed page height.
@@ -202,30 +188,13 @@ constexpr bool valid(Field f, int i) noexcept {
     return false;
 }
 
-inline MuxMode mux_mode(int i) {
-    if (!valid(Field::Mux, i))
-        throw std::invalid_argument("MUX selection");
-    return static_cast<MuxMode>(i + 1);
-}
+MuxMode mux_mode(int i);
 
-inline int mux_index(MuxMode m) {
-    const int i = static_cast<int>(m) - 1;
-    if (!valid(Field::Mux, i))
-        throw std::runtime_error("Unknown MUX state");
-    return i;
-}
+int mux_index(MuxMode m);
 
-inline UsbCharge usb_mode(int i) {
-    if (!valid(Field::Usb, i))
-        throw std::invalid_argument("USB selection");
-    return {i != 0, static_cast<unsigned>(i * 10)};
-}
+UsbCharge usb_mode(int i);
 
-inline int usb_index(UsbCharge s) {
-    if (s.enabled && s.cutoff != 10 && s.cutoff != 20 && s.cutoff != 30)
-        throw std::runtime_error("Unknown USB cutoff");
-    return s.enabled ? static_cast<int>(s.cutoff / 10) : 0;
-}
+int usb_index(UsbCharge s);
 
 constexpr bool can_apply(Field f, std::optional<int> observed, int requested, bool busy,
                          bool writable) noexcept {

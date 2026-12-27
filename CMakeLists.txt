@@ -71,6 +71,24 @@ unset(_predator_list_header)
 unset(_predator_window_header)
 unset(_predator_glyph_header)
 unset(_predator_popup_header)
+# Lógica portable de la aplicación: la comparten el programa y las pruebas.
+add_library(predator_models STATIC
+  apps/PredatorRGB/restore_plan.cpp
+  apps/PredatorRGB/rgb_queue.cpp
+  apps/PredatorSettings/audio/audio_display_model.cpp
+  apps/PredatorSettings/audio/spatial_audio_model.cpp
+  apps/PredatorSettings/controls/brightness_model.cpp
+  apps/PredatorSettings/controls/gpu_model.cpp
+  apps/PredatorSettings/controls/night_light_model.cpp
+  apps/PredatorSettings/cooling/thermal_model.cpp
+  apps/PredatorSettings/cpu/cpu_presets.cpp
+  apps/PredatorSettings/hotkeys/hotkeys_model.cpp
+  apps/PredatorSettings/preferences/preferences_model.cpp
+  apps/PredatorSettings/system/calibration_confirm.cpp
+  apps/PredatorSettings/system/settings_model.cpp)
+target_include_directories(predator_models PUBLIC include apps/PredatorSettings apps/PredatorRGB
+  PRIVATE "${PREDATOR_GDI_HEADER_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/generated")
+target_link_libraries(predator_models PUBLIC predator_protocol predator_rgb_preferences)
 if(PREDATOR_BUILD_TESTS)
   enable_testing()
   add_subdirectory(tests)
@@ -160,6 +178,33 @@ target_sources(PredatorNative PRIVATE
   apps/PredatorSettings/system/settings_panel/settings_layout.cpp
   apps/PredatorSettings/system/settings_panel/settings_window_proc.cpp)
 
+target_link_libraries(PredatorNative PRIVATE predator_models)
+target_link_libraries(predator_controls PUBLIC predator_models)
+target_sources(PredatorNative PRIVATE
+  apps/PredatorSettings/app/app.cpp
+  apps/PredatorSettings/audio/advanced_audio.cpp
+  apps/PredatorSettings/audio/spatial_audio.cpp
+  apps/PredatorSettings/controls/WindowsToggles.cpp
+  apps/PredatorSettings/controls/devices_panel.cpp
+  apps/PredatorSettings/controls/performance_popup.cpp
+  apps/PredatorSettings/cooling/cooling_panel.cpp
+  apps/PredatorSettings/cooling/history_graph.cpp
+  apps/PredatorSettings/cooling/thermal_runtime.cpp
+  apps/PredatorSettings/cpu/cpu_energy.cpp
+  apps/PredatorSettings/cpu/cpu_power.cpp
+  apps/PredatorSettings/hotkeys/battery_osd.cpp
+  apps/PredatorSettings/hotkeys/hotkeys_host/hotkeys_host_types.cpp
+  apps/PredatorSettings/hotkeys/hotkeys_panel.cpp
+  apps/PredatorSettings/preferences/preferences_store.cpp
+  apps/PredatorSettings/system/calibration_dialog.cpp
+  apps/PredatorSettings/system/credits_panel.cpp
+  apps/PredatorSettings/system/hardware_card.cpp
+  apps/PredatorSettings/system/settings_panel/settings_panel_types.cpp
+  apps/PredatorSettings/system/system_info.cpp
+  apps/PredatorSettings/ui/dark_ui.cpp
+  apps/PredatorSettings/ui/ui_status.cpp
+  apps/PredatorSettings/ui/windows_theme.cpp)
+
 # Require elevation for the Acer WMI configuration interface.
 if(MSVC)
   target_link_options(PredatorNative PRIVATE "/MANIFESTUAC:level='requireAdministrator' uiAccess='false'")
@@ -178,3 +223,5 @@ target_sources(PredatorNative_Setup_x64 PRIVATE
   apps/Installer/setup/setup_install.cpp
   apps/Installer/setup/setup_system.cpp
   apps/Installer/setup/setup_window.cpp)
+target_sources(PredatorNative_Setup_x64 PRIVATE
+  apps/Installer/setup/setup_types.cpp)

@@ -61,3 +61,8 @@ add_test(NAME night_light_model COMMAND night_light_tests)
 add_executable(energy_saver_tests energy_saver_tests.cpp)
 target_include_directories(energy_saver_tests PRIVATE ${PROJECT_SOURCE_DIR}/apps/PredatorSettings)
 add_test(NAME energy_saver_model COMMAND energy_saver_tests)
+
+get_property(_tests DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+foreach(test_target IN LISTS _tests)
+  target_link_libraries(${test_target} PRIVATE predator_models)
+endforeach()

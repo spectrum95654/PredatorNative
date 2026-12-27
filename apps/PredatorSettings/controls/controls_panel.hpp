@@ -78,13 +78,9 @@ BrightnessTarget discover_brightness();
 
 int write_brightness(const BrightnessTarget &target, unsigned requested);
 
-inline std::wstring percent(int n) {
-    return n < 0 ? L"—" : std::to_wstring(n) + L" %";
-}
+std::wstring percent(int n);
 
-inline std::wstring temp(std::optional<uint16_t> n) {
-    return n ? std::to_wstring(*n) + L" °C" : L"—";
-}
+std::wstring temp(std::optional<uint16_t> n);
 
 struct Panel {
     HWND panel{}, parent{};
@@ -141,29 +137,21 @@ struct Panel {
         predator::BatteryTelemetry battery;
     } sample;
 
-    int px(int v) const {
-        return MulDiv(v, dpi, 96);
-    }
+    int px(int v) const;
 
     static constexpr int gap = predator::settings::layout::vertical_gap;
     static constexpr int card_top = 100 + gap, slider_y = card_top + 10 + 32 + gap + 3,
                          combo_y = slider_y + 29 + gap, combo2_y = combo_y + 30 + gap,
                          card_bottom = combo2_y + 30 + gap, perf_top = card_bottom + gap, perf_y = perf_top;
 
-    int height() const {
-        return perf_y + 30 + 2 * gap;
-    }
+    int height() const;
 
     HWND add(gdi_engine::NativeHostKind kind, const wchar_t *t, DWORD style, int x, int y, int width, int ht,
              int id = 0);
 
-    HWND label(const wchar_t *t, int x, int y, int w, int h = 20, DWORD style = 0) {
-        return add(gdi_engine::NativeHostKind::Label, t, style, x, y, w, h);
-    }
+    HWND label(const wchar_t *t, int x, int y, int w, int h = 20, DWORD style = 0);
 
-    HWND combo(int id, int x, int y, int w) {
-        return add(gdi_engine::NativeHostKind::Dropdown, L"", CBS_DROPDOWNLIST | WS_TABSTOP, x, y, w, 30, id);
-    }
+    HWND combo(int id, int x, int y, int w);
 
     HWND button(const wchar_t *t, int id, int x, int y, int w,
                 gdi_engine::Glyph glyph = gdi_engine::Glyph::Count,
@@ -174,25 +162,15 @@ struct Panel {
 
     HWND progress(int id, int x, int y, int w, int h, bool green = false);
 
-    static void set(HWND h, const std::wstring &s) {
-        gdi_engine::set_native_text(h, s.c_str());
-    }
+    static void set(HWND h, const std::wstring &s);
 
-    static void append(HWND h, const wchar_t *s) {
-        SendMessageW(h, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(s));
-    }
+    static void append(HWND h, const wchar_t *s);
 
-    static int selected(HWND h) {
-        return static_cast<int>(SendMessageW(h, CB_GETCURSEL, 0, 0));
-    }
+    static int selected(HWND h);
 
-    static void select(HWND h, int n) {
-        SendMessageW(h, CB_SETCURSEL, n, 0);
-    }
+    static void select(HWND h, int n);
 
-    static void slider(HWND h, int n) {
-        gdi_engine::sync_native_slider(h, n, n >= 0);
-    }
+    static void slider(HWND h, int n);
 
     void create(HWND p, HFONT f, HFONT v, int d, int top);
 
@@ -224,10 +202,7 @@ struct Panel {
 
     void request_brightness(bool read = false);
 
-    void show_brightness(int value) {
-        slider(bright, value);
-        set(bright_value, percent(value));
-    }
+    void show_brightness(int value);
 
     void brightness_event(unsigned value);
 
@@ -257,24 +232,16 @@ struct Panel {
 
     ~Panel();
 
-    static void power_icon(HDC dc, RECT r, COLORREF ink, COLORREF paper) noexcept {
-        gdi_engine::draw(dc, (r.left + r.right) / 2, (r.top + r.bottom) / 2, r.right - r.left,
-                         gdi_engine::Glyph::Power, ink, paper);
-    }
+    static void power_icon(HDC dc, RECT r, COLORREF ink, COLORREF paper) noexcept;
 
     // Use Explorer's native auto-hide setting, not window hiding or registry edits.
     static APPBARDATA taskbar_data() noexcept;
 
-    static int taskbar_state(APPBARDATA &data) noexcept {
-        return data.hWnd ? ((SHAppBarMessage(ABM_GETSTATE, &data) & ABS_AUTOHIDE) ? 1 : 0) : -1;
-    }
+    static int taskbar_state(APPBARDATA &data) noexcept;
 
     void present_taskbar(int state);
 
-    void refresh_taskbar() {
-        auto data = taskbar_data();
-        present_taskbar(taskbar_state(data));
-    }
+    void refresh_taskbar();
 
     void toggle_taskbar();
 

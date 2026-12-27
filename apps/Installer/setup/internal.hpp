@@ -45,10 +45,7 @@ inline constexpr wchar_t setupname[] = L"PredatorNative_Setup_x64.exe";
 struct Handle {
     HANDLE h{};
 
-    ~Handle() {
-        if (h && h != INVALID_HANDLE_VALUE)
-            CloseHandle(h);
-    }
+    ~Handle();
 };
 
 void check(HRESULT h, const char *msg);

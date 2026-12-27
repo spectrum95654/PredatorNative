@@ -6,31 +6,14 @@ struct Sequence {
     unsigned count = 0;
     bool armed = false, cancelled = false;
 
-    void press() noexcept {
-        if (!cancelled && count < required)
-            armed = true;
-    }
+    void press() noexcept;
 
-    void disarm() noexcept {
-        armed = false;
-    }
+    void disarm() noexcept;
 
-    bool release() noexcept {
-        if (!armed || cancelled || count >= required)
-            return false;
-        armed = false;
-        ++count;
-        return true;
-    }
+    bool release() noexcept;
 
-    void cancel() noexcept {
-        count = 0;
-        armed = false;
-        cancelled = true;
-    }
+    void cancel() noexcept;
 
-    bool complete() const noexcept {
-        return !cancelled && count == required;
-    }
+    bool complete() const noexcept;
 };
 }

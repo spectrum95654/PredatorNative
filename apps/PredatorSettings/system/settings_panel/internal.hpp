@@ -97,9 +97,7 @@ struct Ui {
     int cal_confirm = 0;
     HWND cal_note{}, cal_yes{}, cal_no{};
 
-    bool busy() const noexcept {
-        return worker.joinable();
-    }
+    bool busy() const noexcept;
 };
 
 inline Ui ui;

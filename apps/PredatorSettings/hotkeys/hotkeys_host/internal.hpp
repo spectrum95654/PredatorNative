@@ -53,10 +53,7 @@ HICON tray_icon();
 struct Handle {
     HANDLE h = nullptr;
 
-    ~Handle() {
-        if (h)
-            CloseHandle(h);
-    }
+    ~Handle();
 };
 
 std::filesystem::path executable();
@@ -87,17 +84,11 @@ struct Host {
     thermal_runtime::Handle thermal_process, thermal_gate, thermal_clean, thermal_stop_event;
     bool thermal_warned = false;
 
-    std::optional<bool> physical_touch() const noexcept {
-        return runtime ? runtime->touchpad_state() : std::nullopt;
-    }
+    std::optional<bool> physical_touch() const noexcept;
 
-    std::optional<bool> effective_touch() const noexcept {
-        return predator::effective_touchpad(predator::windows_touchpad_enabled(), physical_touch());
-    }
+    std::optional<bool> effective_touch() const noexcept;
 
-    static unsigned touch_code(std::optional<bool> state) noexcept {
-        return state ? (*state ? 2 : 1) : 0;
-    }
+    static unsigned touch_code(std::optional<bool> state) noexcept;
 
     bool watch_thermal(DWORD pid, HWND worker);
 
@@ -122,9 +113,7 @@ struct Host {
 
     void reload();
 
-    void activate() {
-        open_settings();
-    }
+    void activate();
 
     void cancel_resume_rgb() noexcept;
 
@@ -170,9 +159,7 @@ struct Host {
 
     void menu(const std::optional<predator::ProfileStatus> &status, POINT pt);
 
-    void hide() noexcept {
-        indicator.close();
-    }
+    void hide() noexcept;
 
     bool apply_system_theme() noexcept;
 

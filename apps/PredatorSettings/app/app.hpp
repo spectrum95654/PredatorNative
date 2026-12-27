@@ -164,9 +164,7 @@ struct Ui {
     gdi_engine::ColorPickerPanel picker;
     int dpi = 96;
 
-    bool busy() const noexcept {
-        return work != Work::Idle || settings_panel::busy();
-    }
+    bool busy() const noexcept;
 };
 
 inline Ui ui;
@@ -174,32 +172,21 @@ inline Ui ui;
 struct UiUpdate {
     bool old = ui.updating;
 
-    UiUpdate() {
-        ui.updating = true;
-    }
+    UiUpdate();
 
-    ~UiUpdate() {
-        ui.updating = old;
-    }
+    ~UiUpdate();
 };
 
 struct ModalDialog {
-    ModalDialog() {
-        ui.modal_dialog = true;
-    }
+    ModalDialog();
 
-    ~ModalDialog() {
-        ui.modal_dialog = false;
-    }
+    ~ModalDialog();
 };
 
 struct Handle {
     HANDLE h = nullptr;
 
-    ~Handle() {
-        if (h)
-            CloseHandle(h);
-    }
+    ~Handle();
 };
 
 // app/restore.cpp
