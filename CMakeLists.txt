@@ -198,7 +198,14 @@ target_sources(PredatorNative PRIVATE
   apps/PredatorSettings/audio/advanced/audio_session.cpp
   apps/PredatorSettings/audio/advanced/audio_worker.cpp
   apps/PredatorSettings/audio/spatial/spatial_audio.cpp
-  apps/PredatorSettings/controls/devices/devices_panel.cpp
+  apps/PredatorSettings/controls/devices/sources/network/network_devices.cpp
+  apps/PredatorSettings/controls/devices/sources/peripherals/peripheral_devices.cpp
+  apps/PredatorSettings/controls/devices/sources/pnp/device_properties.cpp
+  apps/PredatorSettings/controls/devices/sources/pnp/pnp_devices.cpp
+  apps/PredatorSettings/controls/devices/view/events/device_events.cpp
+  apps/PredatorSettings/controls/devices/view/grid/device_grid.cpp
+  apps/PredatorSettings/controls/devices/view/model/device_rows.cpp
+  apps/PredatorSettings/controls/devices/view/window/device_window.cpp
   apps/PredatorSettings/controls/panel/controls_display_brightness.cpp
   apps/PredatorSettings/controls/panel/controls_layout.cpp
   apps/PredatorSettings/controls/panel/controls_messages.cpp
@@ -206,7 +213,17 @@ target_sources(PredatorNative PRIVATE
   apps/PredatorSettings/controls/panel/controls_state.cpp
   apps/PredatorSettings/controls/panel/controls_taskbar_power.cpp
   apps/PredatorSettings/controls/panel/controls_windows_toggles.cpp
-  apps/PredatorSettings/controls/performance/performance_popup.cpp
+  apps/PredatorSettings/controls/performance/collector/cpu/processor_usage.cpp
+  apps/PredatorSettings/controls/performance/collector/io/io_counters.cpp
+  apps/PredatorSettings/controls/performance/collector/processes/top_processes.cpp
+  apps/PredatorSettings/controls/performance/collector/sample/collector_sample.cpp
+  apps/PredatorSettings/controls/performance/view/paint/canvas.cpp
+  apps/PredatorSettings/controls/performance/view/paint/formatting.cpp
+  apps/PredatorSettings/controls/performance/view/paint/io_footer.cpp
+  apps/PredatorSettings/controls/performance/view/paint/paint.cpp
+  apps/PredatorSettings/controls/performance/view/paint/process_list.cpp
+  apps/PredatorSettings/controls/performance/view/paint/processor_cards.cpp
+  apps/PredatorSettings/controls/performance/view/window/popup_window.cpp
   apps/PredatorSettings/controls/windows/toggles/WindowsToggles.cpp
   apps/PredatorSettings/cooling/cooling_panel.cpp
   apps/PredatorSettings/cooling/history_graph.cpp
@@ -230,7 +247,13 @@ target_sources(PredatorNative PRIVATE
   apps/PredatorSettings/preferences/preferences_store.cpp
   apps/PredatorSettings/system/credits_panel.cpp
   apps/PredatorSettings/system/hardware_card.cpp
-  apps/PredatorSettings/system/system_info.cpp
+  apps/PredatorSettings/system/info/common/info_format.cpp
+  apps/PredatorSettings/system/info/display/screen_info.cpp
+  apps/PredatorSettings/system/info/graphics/graphics_info.cpp
+  apps/PredatorSettings/system/info/memory/memory_info.cpp
+  apps/PredatorSettings/system/info/processor/processor_info.cpp
+  apps/PredatorSettings/system/info/read_info.cpp
+  apps/PredatorSettings/system/info/storage/storage_info.cpp
   apps/PredatorSettings/system/calibration/calibration_dialog.cpp
   apps/PredatorSettings/system/settings/settings_hardware.cpp
   apps/PredatorSettings/system/settings/settings_layout.cpp
