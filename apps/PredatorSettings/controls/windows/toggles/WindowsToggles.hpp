@@ -1,7 +1,7 @@
 #pragma once
 #include <windows.h>
-#include "night_light_model.hpp"
-#include "energy_saver_model.hpp"
+#include "controls/windows/modes/night_light_model.hpp"
+#include "controls/windows/modes/energy_saver_model.hpp"
 
 namespace windows_toggles {
 inline constexpr GUID energy_status = {

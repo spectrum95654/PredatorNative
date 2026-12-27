@@ -79,7 +79,7 @@ add_library(predator_models STATIC
   apps/PredatorSettings/audio/spatial/spatial_audio_model.cpp
   apps/PredatorSettings/controls/panel/brightness_model.cpp
   apps/PredatorSettings/controls/performance/gpu_model.cpp
-  apps/PredatorSettings/controls/windows/night_light_model.cpp
+  apps/PredatorSettings/controls/windows/modes/night_light_model.cpp
   apps/PredatorSettings/cooling/thermal/thermal_model.cpp
   apps/PredatorSettings/cpu/cpu_presets.cpp
   apps/PredatorSettings/hotkeys/hotkeys_model.cpp
@@ -117,7 +117,7 @@ module(power sensors)
 target_link_libraries(predator_sensors PUBLIC predator_platform predator_wmi predator_protocol)
 module(devices graphics)
 target_link_libraries(predator_graphics PUBLIC predator_wmi)
-foreach(item devices/mux power/battery devices/usb devices/display lighting/keyboard)
+foreach(item devices/mux power/battery/battery devices/usb devices/display lighting/keyboard/keyboard)
   get_filename_component(group ${item} DIRECTORY)
   get_filename_component(name ${item} NAME)
   module(${group} ${name})
@@ -128,7 +128,7 @@ target_link_libraries(predator_battery PUBLIC setupapi)
 target_link_libraries(predator_keyboard PUBLIC predator_hid)
 module(lighting lighting)
 target_link_libraries(predator_lighting PUBLIC predator_platform predator_protocol hid setupapi)
-module(devices audio)
+module(devices/audio audio)
 target_link_libraries(predator_audio PUBLIC ole32 user32)
 module(input touchpad)
 target_link_libraries(predator_touchpad PUBLIC predator_events predator_wmi predator_platform advapi32 user32)
@@ -138,12 +138,12 @@ module(core activation)
 target_link_libraries(predator_activation PUBLIC user32)
 target_link_libraries(predator_keyboard PUBLIC predator_events user32)
 target_link_libraries(predator_controller PUBLIC predator_buttons predator_profiles predator_keyboard predator_audio predator_touchpad predator_session predator_activation)
-target_sources(predator_controller PRIVATE src/core/runtime.cpp)
+target_sources(predator_controller PRIVATE src/core/runtime/runtime.cpp)
 
 enable_language(RC)
 configure_file(apps/common/version.rc.in generated/version.rc @ONLY)
 # On-demand UI sessions adapted from EliteHotkeys; the resident host never opens them.
-add_library(predator_controls STATIC apps/PredatorSettings/controls/connectivity/Audio.cpp apps/PredatorSettings/controls/connectivity/Radio.cpp apps/PredatorSettings/controls/performance/Performance.cpp apps/PredatorSettings/controls/windows/SystemActions.cpp apps/PredatorSettings/controls/performance/gpu_telemetry.cpp)
+add_library(predator_controls STATIC apps/PredatorSettings/controls/connectivity/audio/Audio.cpp apps/PredatorSettings/controls/connectivity/radio/Radio.cpp apps/PredatorSettings/controls/performance/Performance.cpp apps/PredatorSettings/controls/windows/system_actions/SystemActions.cpp apps/PredatorSettings/controls/performance/gpu_telemetry.cpp)
 target_compile_features(predator_controls PRIVATE cxx_std_20)
 target_include_directories(predator_controls PRIVATE apps/PredatorSettings)
 target_link_libraries(predator_controls PUBLIC ole32 oleaut32 propsys runtimeobject windowsapp user32 pdh dxgi gdi32 predator_audio)
@@ -184,7 +184,7 @@ target_sources(PredatorNative PRIVATE
   apps/PredatorSettings/app/app.cpp
   apps/PredatorSettings/audio/advanced/advanced_audio.cpp
   apps/PredatorSettings/audio/spatial/spatial_audio.cpp
-  apps/PredatorSettings/controls/windows/WindowsToggles.cpp
+  apps/PredatorSettings/controls/windows/toggles/WindowsToggles.cpp
   apps/PredatorSettings/controls/devices/devices_panel.cpp
   apps/PredatorSettings/controls/performance/performance_popup.cpp
   apps/PredatorSettings/cooling/cooling_panel.cpp
@@ -204,6 +204,26 @@ target_sources(PredatorNative PRIVATE
   apps/PredatorSettings/ui/dark_ui.cpp
   apps/PredatorSettings/ui/ui_status.cpp
   apps/PredatorSettings/ui/windows_theme.cpp)
+
+target_sources(predator_audio PRIVATE
+  src/devices/audio/mic_device_monitor.cpp)
+target_sources(predator_battery PRIVATE
+  src/power/battery/battery_telemetry.cpp)
+target_sources(predator_keyboard PRIVATE
+  src/lighting/keyboard/lock_keys.cpp)
+target_sources(predator_wmi PRIVATE
+  src/wmi/values.cpp)
+target_sources(predator_controls PRIVATE
+  apps/PredatorSettings/controls/windows/system_actions/dynamic_refresh.cpp
+  apps/PredatorSettings/controls/connectivity/audio/audio_callback.cpp
+  apps/PredatorSettings/controls/connectivity/audio/audio_device_info.cpp
+  apps/PredatorSettings/controls/connectivity/audio/audio_refresh.cpp
+  apps/PredatorSettings/controls/connectivity/audio/audio_volume.cpp
+  apps/PredatorSettings/controls/connectivity/audio/audio_selection.cpp
+  apps/PredatorSettings/controls/connectivity/radio/radio_async.cpp)
+target_sources(predator_controller PRIVATE
+  src/core/runtime/runtime_listener.cpp
+  src/core/runtime/runtime_messages.cpp)
 
 # Require elevation for the Acer WMI configuration interface.
 if(MSVC)
