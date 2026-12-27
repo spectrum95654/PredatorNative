@@ -1,5 +1,5 @@
 #include "controls/gpu_model.hpp"
-#include "predator/touchpad.hpp"
+#include "predator/input/touchpad.hpp"
 #include "../apps/common/ipc_names.hpp"
 #include <iostream>
 #include <limits>

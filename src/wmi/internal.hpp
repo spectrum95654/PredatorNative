@@ -1,6 +1,6 @@
 #pragma once
 // Private to the WMI Core. No module outside src/wmi may include this file.
-#include "predator/wmi.hpp"
+#include "predator/wmi/wmi.hpp"
 #include <wbemidl.h>
 #include <wrl/client.h>
 #include <atomic>

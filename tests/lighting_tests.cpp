@@ -1,4 +1,4 @@
-#include "predator/lighting_protocol.hpp"
+#include "predator/protocol/lighting_protocol.hpp"
 #include <stdexcept>
 #include <cstdlib>
 using namespace predator;

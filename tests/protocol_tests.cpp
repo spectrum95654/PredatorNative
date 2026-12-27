@@ -1,4 +1,4 @@
-#include "predator/protocol.hpp"
+#include "predator/protocol/protocol.hpp"
 #include <cstdlib>
 #include <iostream>
 using namespace predator;

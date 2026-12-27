@@ -1,4 +1,4 @@
-#include "predator/profile_cycle.hpp"
+#include "predator/power/profile_cycle.hpp"
 #include <stdexcept>
 #include <set>
 #include <iostream>

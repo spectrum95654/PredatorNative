@@ -264,6 +264,11 @@
 
 # Historial de cambios
 
+## Sin publicar (sobre 0.6.28)
+
+- Reorganización de carpetas: `src/`, `include/predator/` y `apps/PredatorSettings/` agrupados por función.
+- Rutas de `#include`, CMake y documentación actualizadas. Sin cambios de lógica.
+
 ## v0.5.85
 
 - Primera lectura de Refrigeración diferida hasta que la GUI sea visible, incluso al recuperar el último apartado desde Hotkeys. Consolidación de notificaciones de visibilidad y foco.

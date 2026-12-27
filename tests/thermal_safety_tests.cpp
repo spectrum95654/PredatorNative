@@ -1,4 +1,4 @@
-#include "thermal_model.hpp"
+#include "cooling/thermal_model.hpp"
 #include <stdexcept>
 #include <iostream>
 using namespace thermal_model;

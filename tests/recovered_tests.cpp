@@ -1,6 +1,6 @@
-#include "predator/input_protocol.hpp"
-#include "predator/lighting_protocol.hpp"
-#include "predator/config_protocol.hpp"
+#include "predator/protocol/input_protocol.hpp"
+#include "predator/protocol/lighting_protocol.hpp"
+#include "predator/protocol/config_protocol.hpp"
 #include <stdexcept>
 using namespace predator;
 

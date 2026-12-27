@@ -1,5 +1,5 @@
 #pragma once
-#include "predator/lighting_protocol.hpp"
+#include "predator/protocol/lighting_protocol.hpp"
 #include <array>
 #include <optional>
 #include <string>

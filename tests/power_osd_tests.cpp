@@ -1,5 +1,5 @@
-#include "predator/power_protocol.hpp"
-#include "predator/osd_protocol.hpp"
+#include "predator/protocol/power_protocol.hpp"
+#include "predator/protocol/osd_protocol.hpp"
 #include <stdexcept>
 #include <set>
 using namespace predator;

@@ -1,7 +1,7 @@
-#include "predator/controller.hpp"
+#include "predator/core/controller.hpp"
 #include <vector>
-#include "predator/touchpad.hpp"
-#include "predator/keyboard.hpp"
+#include "predator/input/touchpad.hpp"
+#include "predator/lighting/keyboard.hpp"
 #include <cstdlib>
 #include <iostream>
 #include <set>

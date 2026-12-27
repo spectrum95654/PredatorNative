@@ -1,5 +1,5 @@
-#include "predator/fans.hpp"
-#include "predator/config_protocol.hpp"
+#include "predator/power/fans.hpp"
+#include "predator/protocol/config_protocol.hpp"
 #include <stdexcept>
 #include <iostream>
 using namespace predator;

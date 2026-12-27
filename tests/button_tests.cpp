@@ -1,5 +1,5 @@
-#include "predator/profile_cycle.hpp"
-#include "predator/osd_protocol.hpp"
+#include "predator/power/profile_cycle.hpp"
+#include "predator/protocol/osd_protocol.hpp"
 #include <cstdlib>
 #include <iostream>
 using namespace predator;

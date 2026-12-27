@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <optional>
-#include "predator/lighting_protocol.hpp"
+#include "predator/protocol/lighting_protocol.hpp"
 
 namespace rgb {
 struct BrightnessRoute {

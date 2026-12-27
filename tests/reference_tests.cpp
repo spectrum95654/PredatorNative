@@ -1,5 +1,5 @@
-#include "predator/profile_reference.hpp"
-#include "predator/osd_protocol.hpp"
+#include "predator/power/profile_reference.hpp"
+#include "predator/protocol/osd_protocol.hpp"
 #include <stdexcept>
 using namespace predator;
 

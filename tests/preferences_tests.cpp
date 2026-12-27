@@ -1,4 +1,4 @@
-#include "preferences_model.hpp"
+#include "preferences/preferences_model.hpp"
 #include <iostream>
 #include <stdexcept>
 using namespace preferences_model;

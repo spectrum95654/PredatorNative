@@ -1,4 +1,4 @@
-#include "audio_visual_model.hpp"
+#include "audio/audio_visual_model.hpp"
 #include <iostream>
 
 struct Row {
