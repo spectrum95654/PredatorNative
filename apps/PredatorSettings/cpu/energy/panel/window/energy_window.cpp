@@ -43,6 +43,7 @@ LRESULT CALLBACK Panel::proc(HWND h, UINT m, WPARAM w, LPARAM l) {
             }
             if (m == WM_TIMER && w == live_timer) {
                 p->refresh_live();
+                p->refresh_source();
                 return 0;
             }
             if (m == WM_DESTROY)
@@ -50,6 +51,11 @@ LRESULT CALLBACK Panel::proc(HWND h, UINT m, WPARAM w, LPARAM l) {
             if (m == WM_COMMAND) {
                 p->command(LOWORD(w), HIWORD(w));
                 return 0;
+            }
+            if (m == WM_CTLCOLORSTATIC && reinterpret_cast<HWND>(l) == p->error_label) {
+                auto brush = dark_ui::colors(m, w, l);
+                SetTextColor(reinterpret_cast<HDC>(w), RGB(226, 75, 74));
+                return brush;
             }
             if (m == WM_CTLCOLORSTATIC || m == WM_CTLCOLOREDIT || m == WM_CTLCOLORLISTBOX ||
                 m == WM_CTLCOLORBTN)
@@ -64,41 +70,12 @@ LRESULT CALLBACK Panel::proc(HWND h, UINT m, WPARAM w, LPARAM l) {
 void Panel::show(bool visible) {
     if (!panel)
         return;
-    if (visible && !IsWindowVisible(panel)) {
-        ready = false;
-        defaults_valid = false;
-        try {
-            config = preferences_store::load().cpu;
-            auto scheme = active();
-            auto current = read(scheme, false);
-            try {
-                defaults = read(scheme, true);
-                defaults_valid = true;
-            } catch (...) {}
-            selected = config.selected;
-            bool matched = false;
-            for (unsigned i = 0; i < 9; ++i) {
-                if (i == 0 && !defaults_valid)
-                    continue;
-                auto v = i == 0 ? defaults : i < 7 ? cpu_presets::presets[i] : config.custom[i - 7];
-                if (cpu_presets::matches(v, current)) {
-                    selected = i;
-                    matched = true;
-                    break;
-                }
-            }
-            if (!matched)
-                ui_status::show(panel, L"El plan activo no coincide con un perfil guardado");
-            ready = true;
-        } catch (...) {
-            ui_status::show(panel, L"Parámetros de energía no disponibles");
-        }
-        SendMessageW(combo, CB_SETCURSEL, selected, 0);
-        populate();
-    }
+    if (visible && !IsWindowVisible(panel))
+        load();
     ShowWindow(panel, visible ? SW_SHOW : SW_HIDE);
     if (visible) {
         refresh_live();
+        refresh_source();
         SetTimer(panel, live_timer, 2000, nullptr);
     } else
         KillTimer(panel, live_timer);

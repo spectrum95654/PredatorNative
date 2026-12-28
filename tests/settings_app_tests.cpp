@@ -250,6 +250,20 @@ int main() {
     for (auto s : {L"", L"-1", L"101", L"999", L" 1", L"1a", L"1.5", L"1234"})
         check(!cpu_power_model::percent_text(s));
     check(cpu_power_model::percent_text(L"025") == 25);
+    {
+        using namespace cpu_presets;
+        std::array<Values, 2> custom{presets[3], reference};
+        check(match_profile(presets[3], 7, &reference, custom) == 7);
+        check(match_profile(presets[3], 0, &reference, custom) == 3);
+        auto other = reference;
+        other[4] = 77;
+        check(match_profile(other, 1, &reference, custom) == current_plan);
+        check(!find_issue(reference));
+        other[1] = 90;
+        other[5] = 80;
+        const auto broken = find_issue(other);
+        check(broken && broken->low == 1 && broken->high == 5 && !valid(other));
+    }
     std::array<unsigned, 26> before{}, desired{};
     before[4] = 10;
     desired[0] = 20;

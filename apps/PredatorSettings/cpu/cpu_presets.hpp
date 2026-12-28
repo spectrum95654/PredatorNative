@@ -4,6 +4,7 @@
 #include <string_view>
 #include <charconv>
 #include <stdexcept>
+#include <optional>
 
 namespace cpu_presets {
 using Values = std::array<unsigned, 26>;
@@ -44,14 +45,47 @@ struct Settings {
     std::array<Values, 2> custom{reference, reference};
 };
 
+// Selection index used when the active plan matches no profile. Never persisted.
+inline constexpr unsigned current_plan = 9;
+
+struct Issue {
+    unsigned low, high; // high == low when a single field is wrong
+};
+
+// First broken minimum/maximum relation between the fields owned by the profile.
+constexpr std::optional<Issue> find_issue(const Values &v) {
+    for (unsigned i = 0; i < 4; ++i) {
+        if (!v[4 + i])
+            return Issue{4 + i, 4 + i};
+        if (v[i] > v[4 + i])
+            return Issue{i, 4 + i};
+        if (!dynamic(12 + i) && v[12 + i] > v[16 + i])
+            return Issue{12 + i, 16 + i};
+    }
+    return {};
+}
+
 constexpr bool valid(const Values &v) {
     for (unsigned i = 0; i < 26; ++i)
         if (v[i] > (i < 20 ? 100u : i < 22 ? 6u : 5u))
             return false;
-    for (unsigned i = 0; i < 4; ++i)
-        if (!v[4 + i] || v[i] > v[4 + i] || (!dynamic(12 + i) && v[12 + i] > v[16 + i]))
-            return false;
-    return true;
+    return !find_issue(v);
+}
+
+// The saved selection wins when it matches; otherwise the first matching profile.
+constexpr unsigned match_profile(const Values &current, unsigned preferred, const Values *defaults,
+                                 const std::array<Values, 2> &custom) {
+    auto same = [&](unsigned i) {
+        if (i == 0)
+            return defaults && matches(*defaults, current);
+        return matches(i < 7 ? presets[i] : custom[i - 7], current);
+    };
+    if (preferred < current_plan && same(preferred))
+        return preferred;
+    for (unsigned i = 0; i < current_plan; ++i)
+        if (same(i))
+            return i;
+    return current_plan;
 }
 
 std::string serialize(const Values &v);

@@ -28,17 +28,16 @@ void Panel::paint_locked(HDC dc) {
     }
     const auto live_ink =
         gdi_engine::readonly_value_colors(t, dark, gdi_engine::ReadonlyValueKind::Dynamic).ink;
-    const auto preset_ink =
-        gdi_engine::readonly_value_colors(t, dark, gdi_engine::ReadonlyValueKind::Preset).ink;
-    c.text({px(190), px(buttons_y), px(310), px(buttons_y + 26)}, L"Dinámico", font, live_ink,
+    c.text({px(308), px(buttons_y), px(426), px(buttons_y + 26)}, L"Dinámico", font, live_ink,
            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-    c.text({px(310), px(buttons_y), px(428), px(buttons_y + 26)}, L"Predefinido", font, preset_ink,
-           DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    paint_marks(dc);
 }
 
 void Panel::refresh_live() {
     if (!panel || !IsWindowVisible(panel))
         return;
+    // Dynamic cells change by themselves; their EN_CHANGE is not an edit.
+    populating = true;
     try {
         auto scheme = active();
         for (unsigned i = 0; i < 20; ++i)
@@ -62,5 +61,6 @@ void Panel::refresh_live() {
                 InvalidateRect(panel, &field_bounds[i], FALSE);
             }
     }
+    populating = false;
 }
 } // namespace cpu_energy

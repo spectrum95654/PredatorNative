@@ -1,3 +1,13 @@
+# v0.6.33 — Energía CPU
+
+- Al abrir se respeta el perfil guardado si coincide con el plan; si ninguno coincide, se muestra "Plan actual".
+- Las ediciones sin aplicar se conservan al cambiar de pestaña o minimizar, marcadas "sin aplicar".
+- Error con la celda y el motivo, marcado en rojo.
+- Botón "Copiar de perfil" y columna de la fuente en uso resaltada.
+- "Eficiente garantizado" pasa a "Eficiente agresivo garantizado".
+- Los valores dinámicos y la escritura del plan no cambian.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.32 — Overclock GPU en Turbo
 
 - Perfiles: switch bajo Eco automático, apagado por defecto y guardado en `settings.ini` (`turbo_oc`).

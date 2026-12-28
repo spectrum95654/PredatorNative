@@ -41,13 +41,13 @@ void Panel::create(HWND parent, HFONT f, int d, int top) {
     combo = add(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, start, 0, 602 - start, 240, 1);
     for (auto n : cpu_presets::names)
         SendMessageW(combo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(n));
-    add(L"STATIC", L"CA", SS_CENTER, start, 36, cell * 2 + 6, 18);
-    add(L"STATIC", L"Batería", SS_CENTER, start + step * 2, 36, cell * 2 + 6, 18);
+    source_labels[0] = add(L"STATIC", L"CA", SS_CENTER, start, 36, cell * 2 + 6, 18);
+    source_labels[1] = add(L"STATIC", L"Batería", SS_CENTER, start + step * 2, 36, cell * 2 + 6, 18);
     for (int j = 0; j < 4; ++j)
         add(L"STATIC", j % 2 ? L"P-Core" : L"E-Core", SS_CENTER, start + step * j, 60, cell, 18);
     const wchar_t *boost[] = {L"Deshabilitado",        L"Habilitado",         L"Agresivo",
                               L"Eficiente habilitado", L"Eficiente agresivo", L"Agresivo garantizado",
-                              L"Eficiente garantizado"};
+                              L"Eficiente agresivo garantizado"};
     const wchar_t *sched[] = {L"Todos",  L"Solo P",     L"Preferir P",
                               L"Solo E", L"Preferir E", L"Automático"};
     for (int r = 0; r < 8; ++r) {
@@ -78,9 +78,13 @@ void Panel::create(HWND parent, HFONT f, int d, int top) {
                                  reinterpret_cast<LPARAM>(r == 5 ? boost[k] : sched[k]));
             }
     }
-    reset = add(L"BUTTON", L"Restablecer", WS_TABSTOP, 16, buttons_y, 170, 26, 2);
+    error_label = add(L"STATIC", L"", SS_CENTER | SS_NOPREFIX, 16, error_y, 586, 18);
+    reset = add(L"BUTTON", L"Restablecer", WS_TABSTOP, 16, buttons_y, 130, 26, 2);
+    copy_button = add(L"BUTTON", L"Copiar de perfil", WS_TABSTOP, 152, buttons_y, 150, 26, 4);
     apply_button = add(L"BUTTON", L"Aplicar cambios", WS_TABSTOP, 432, buttons_y, 170, 26, 3);
     gdi_engine::set_action_presentation(reset, dark_ui::action_presentation<dark_ui::PG::ActionReset>());
+    gdi_engine::set_action_presentation(copy_button,
+                                        dark_ui::action_presentation<dark_ui::PG::ActionImport>());
     gdi_engine::set_action_presentation(apply_button,
                                         dark_ui::action_presentation<dark_ui::PG::ActionCheck>());
 }

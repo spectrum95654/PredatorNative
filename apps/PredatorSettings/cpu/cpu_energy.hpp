@@ -30,7 +30,8 @@ Values read(const GUID &scheme, bool defaults);
 void apply(const Values &desired);
 
 class Panel {
-    HWND combo{}, reset{}, apply_button{};
+    HWND combo{}, reset{}, copy_button{}, apply_button{}, error_label{};
+    std::array<HWND, 2> source_labels{};
     std::array<HWND, 26> fields{};
     std::array<HWND, 20> spins{};
     std::array<RECT, 26> field_bounds{};
@@ -38,6 +39,12 @@ class Panel {
     int dpi = 96;
     cpu_presets::Settings config{};
     Values defaults = cpu_presets::reference;
+    Values current = cpu_presets::reference;
+    // Unapplied custom edits. They survive tab changes and minimizing.
+    std::array<std::optional<Values>, 2> drafts{};
+    std::optional<cpu_presets::Issue> issue{};
+    bool current_valid = false, populating = false;
+    int power_source = -1;
     bool ready = false, defaults_valid = false;
     unsigned selected = 0;
     static constexpr UINT_PTR live_timer = 760;
@@ -50,7 +57,27 @@ class Panel {
 
     Values displayed() const;
 
+    bool custom() const noexcept;
+
     bool editable(unsigned i) const noexcept;
+
+    bool unapplied(unsigned slot) const noexcept;
+
+    void capture();
+
+    std::wstring field_error();
+
+    void validate();
+
+    void refresh_names();
+
+    void refresh_source();
+
+    void copy_from();
+
+    void load();
+
+    void paint_marks(HDC dc);
 
     // The values remain in the original HWNDs for reads and writes. In locked mode
     // the panel presents a read-only value cell using the engine's shared paint primitives.
@@ -68,7 +95,8 @@ public:
     HWND panel{};
     static constexpr int gap = predator::settings::layout::vertical_gap,
                          first_row = 30 + gap + 18 + gap + 18 + gap, row_step = 23 + gap,
-                         buttons_y = first_row + 8 * row_step;
+                         error_y = first_row + 8 * row_step,
+                         buttons_y = error_y + 18 + gap;
     static constexpr int height = buttons_y + 26 + gap;
 
     void create(HWND parent, HFONT f, int d, int top);
