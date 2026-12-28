@@ -1,3 +1,9 @@
+# v0.6.35 — Botones de Bluetooth
+
+- Conectar, Desconectar y Desemparejar (con confirmación) como iconos con texto emergente.
+- El estado de búsqueda muestra solo "Buscando…".
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.34 — Bluetooth y Rendimiento
 
 - Bluetooth: botón Desconectar, batería como icono, ancho autoajustable y título con icono.
