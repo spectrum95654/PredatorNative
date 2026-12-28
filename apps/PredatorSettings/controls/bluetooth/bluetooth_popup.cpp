@@ -1,5 +1,6 @@
 #include "bluetooth_popup.hpp"
 #include "ui/dark_ui.hpp"
+#include "controls/connectivity/radio/radio.hpp"
 #include <GDIPopup.hpp>
 #include <setupapi.h>
 #include <bluetoothapis.h>
@@ -30,7 +31,7 @@ namespace Bt = ::winrt::Windows::Devices::Bluetooth;
 namespace Foundation = ::winrt::Windows::Foundation;
 using Devices = std::map<::winrt::hstring, Enum::DeviceInformation>;
 constexpr UINT changed = WM_APP + 196;
-constexpr int scan_id = 1, yes_id = 2, no_id = 3, pair_id = 10, connect_id = 30, unpair_id = 40, status_timer = 0x5142, shown = 8, offered = 6;
+constexpr int scan_id = 1, yes_id = 2, no_id = 3, pair_id = 10, connect_id = 30, unpair_id = 40, power_id = 50, status_timer = 0x5142, shown = 8, offered = 6;
 
 // Shared with the WinRT callbacks, which run on other threads.
 struct State {
@@ -59,7 +60,9 @@ struct Row {
 
 struct Panel {
     HFONT font{};
-    HWND anchor{}, window{}, scan{}, yes{}, no{}, pair[offered]{}, connect[shown]{}, unpair[shown]{};
+    HWND anchor{}, window{}, scan{}, yes{}, no{}, pair[offered]{}, connect[shown]{}, unpair[shown]{}, power{};
+    bool off = false;
+    ::Radios::Session radios; // Same radio switch that Controles uses.
     unsigned dpi = 96;
     RECT area{};
     int status_top = 82;
@@ -374,8 +377,10 @@ void resize(Panel &p, int wide, int content) {
     gdi_engine::detail::shape_popup(p.window, width, height, p.dpi);
 }
 
-void icon_button(HWND b, const wchar_t *name, gdi_engine::Glyph glyph) {
+void icon_button(HWND b, const wchar_t *name, gdi_engine::Glyph glyph, bool on = false, COLORREF ink = CLR_INVALID) {
     gdi_engine::ActionPresentation look;
+    look.selected = on;
+    look.icon_color = ink;
     look.custom_glyph = glyph;
     look.show_text = false;
     look.layout.icon_size = 16;
@@ -439,6 +444,20 @@ void refresh(Panel &p) {
         busy = p.state->busy;
         confirm = static_cast<bool>(p.state->deferral);
     }
+    p.off = p.radios.Read(true) == 0;
+    if (p.off) {
+        busy = p.radios.Busy();
+        p.status = busy                       ? L"Activando…"
+                   : FAILED(p.radios.Error()) ? L"No se pudo activar Bluetooth"
+                                              : L"Disponibles";
+    }
+    if (p.off) {
+        stop(p.nearby);
+        p.rows.clear();
+        p.candidates.clear();
+        p.waiting = p.asking = {};
+        confirm = false;
+    }
     std::stable_partition(p.rows.begin(), p.rows.end(), [](const Row &r) { return r.connected; });
     if (p.rows.size() > shown)
         p.rows.erase(p.rows.begin() + shown, p.rows.end());
@@ -463,7 +482,7 @@ void refresh(Panel &p) {
             SetTimer(p.window, status_timer, 4000, nullptr);
     }
     const int count = static_cast<int>(p.rows.size()), extra = static_cast<int>(p.candidates.size());
-    p.status_top = 52 + (count ? count : 1) * 30 + 4;
+    p.status_top = p.off ? 96 : 52 + (count ? count : 1) * 30 + 4;
     int wide = 340;
     {
         const HDC dc = GetDC(p.window);
@@ -483,13 +502,16 @@ void refresh(Panel &p) {
         SelectObject(dc, previous);
         ReleaseDC(p.window, dc);
     }
-    resize(p, wide > 560 ? 560 : wide, p.status_top + 36 + extra * 30);
+    wide = wide > 560 ? 560 : wide;
+    resize(p, wide, p.off ? 128 : p.status_top + 36 + extra * 30);
     auto px = [&](int n) { return gdi_engine::scale(n, p.dpi); };
     auto put = [&](HWND b, bool visible, int right, int top, int width) {
         gdi_engine::place(b, p.area.right - px(right + width), p.area.top + px(top), px(width), px(28));
         ShowWindow(b, visible ? SW_SHOW : SW_HIDE);
     };
-    put(p.scan, !confirm, 0, p.status_top, 170);
+    put(p.power, p.off, (wide - 180) / 2, 62, 180);
+    gdi_engine::set_native_enabled(p.power, !busy);
+    put(p.scan, !confirm && !p.off, 0, p.status_top, 170);
     put(p.yes, confirm, 76, p.status_top, 70);
     put(p.no, confirm, 0, p.status_top, 70);
     gdi_engine::set_native_enabled(p.scan, !busy);
@@ -501,9 +523,8 @@ void refresh(Panel &p) {
             icon_button(p.connect[i], label == 3   ? L"Sí, desemparejar"
                                       : label == 2 ? L"Desconectar"
                                                    : L"Conectar",
-                        label == 3   ? gdi_engine::Glyph::Success
-                        : label == 2 ? gdi_engine::Glyph::BluetoothOff
-                                     : gdi_engine::Glyph::Bluetooth);
+                        label == 3 ? gdi_engine::Glyph::Success : gdi_engine::Glyph::Bluetooth, label == 2,
+                        label == 3 ? RGB(240, 112, 112) : CLR_INVALID);
             icon_button(p.unpair[i], asked ? L"Cancelar" : L"Desemparejar",
                         asked ? gdi_engine::Glyph::Error : gdi_engine::Glyph::Delete);
         }
@@ -546,6 +567,16 @@ bool init(HWND h, RECT r, unsigned dpi, void *context) noexcept {
         for (int i = 0; i < offered; ++i)
             p.pair[i] = button(pair_id + i, L"Emparejar", gdi_engine::Glyph::Add);
         gdi_engine::set_gdi_engine_tooltip(p.scan, L"Pon el dispositivo en modo de emparejamiento");
+        p.power = button(power_id, L"Activar Bluetooth", gdi_engine::Glyph::Bluetooth);
+        {
+            gdi_engine::ActionPresentation look;
+            look.custom_glyph = gdi_engine::Glyph::Bluetooth;
+            look.selected = true;
+            look.layout.icon_size = 16;
+            look.layout.padding = 4;
+            gdi_engine::set_action_presentation(p.power, look);
+        }
+        p.radios.Open(h, changed, 0);
         p.paired = watch(p.state, true);
         refresh(p);
         return true;
@@ -557,6 +588,7 @@ bool init(HWND h, RECT r, unsigned dpi, void *context) noexcept {
 void destroy(HWND, void *context) noexcept {
     auto &p = *static_cast<Panel *>(context);
     try {
+        p.radios.Close();
         answer(*p.state, false);
         {
             std::lock_guard guard(p.state->lock);
@@ -582,8 +614,15 @@ void paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void *conte
         GetTextExtentPoint32W(dc, L"Bluetooth", 9, &title);
         SelectObject(dc, previous);
         const int start = (r.left + r.right - title.cx - px(22)) / 2;
-        gdi_engine::draw(dc, start + px(8), r.top + px(14), px(16), gdi_engine::Glyph::Bluetooth, t.text, t.surface);
+        gdi_engine::draw(dc, start + px(8), r.top + px(14), px(16),
+                         p.off ? gdi_engine::Glyph::BluetoothOff : gdi_engine::Glyph::Bluetooth, t.text, t.surface);
         text(start + px(22), 0, r.right, L"Bluetooth", t.text);
+        if (p.off) {
+            text(r.left, 30, r.right, L"Bluetooth está desactivado", t.muted, DT_CENTER);
+            if (p.status != L"Disponibles")
+                text(r.left, p.status_top, r.right, p.status, t.muted, DT_CENTER);
+            return;
+        }
         text(r.left, 26, r.right, L"Mis dispositivos", t.muted);
         if (p.rows.empty())
             text(r.left, 52, r.right, L"No hay dispositivos emparejados", t.muted);
@@ -635,7 +674,11 @@ bool message(HWND, UINT m, WPARAM w, LPARAM, LRESULT &out, void *context) noexce
             refresh(p);
         } else if (m == WM_COMMAND && HIWORD(w) == BN_CLICKED) {
             const int id = LOWORD(w);
-            if (id == scan_id) {
+            if (id == power_id) {
+                p.radios.Toggle(true); // Only visible while Bluetooth is off.
+                refresh(p);
+            }
+            else if (id == scan_id) {
                 stop(p.nearby);
                 {
                     std::lock_guard guard(p.state->lock);

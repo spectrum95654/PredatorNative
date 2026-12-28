@@ -1,3 +1,14 @@
+# v0.6.38 — Interruptor Bluetooth compartido
+
+- La ventana Bluetooth reutiliza el control de radio de Controles en lugar de tener uno propio.
+- Pendiente: compilación MSVC y validación en el equipo.
+
+# v0.6.37 — Estado de Bluetooth
+
+- El botón de conexión se marca en azul cuando está conectado, como en Controles.
+- Con Bluetooth desactivado se muestra un aviso y el botón "Activar Bluetooth".
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.36 — Avisos de Bluetooth
 
 - Corrección: "Conectando…" y "Desconectando…" se quitan al terminar o tras un tiempo de espera.
