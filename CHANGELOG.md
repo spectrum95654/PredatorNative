@@ -1,3 +1,9 @@
+# v0.6.29 — Módulos de RAM y espacio libre por disco
+
+- Sistema: marca y número de parte de cada módulo de RAM; si no caben en una fila pasan a la siguiente.
+- Sistema: el espacio libre suma las particiones con letra de cada disco.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.28 — Procesos en dos columnas
 
 - Rendimiento: tres procesos con más CPU y tres con más RAM, lado a lado; la RAM aparece al instante.

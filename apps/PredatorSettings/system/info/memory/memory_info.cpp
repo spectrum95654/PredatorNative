@@ -21,6 +21,25 @@ std::wstring smbios_text(const std::vector<unsigned char> &b, size_t pos, size_t
     return {};
 }
 
+// Module maker as text. Some firmwares report the raw JEDEC ID instead of a name.
+static std::wstring ram_maker(std::wstring text) {
+    while (!text.empty() && text.back() == L' ')
+        text.pop_back();
+    if (text == L"Unknown" || text == L"Not Specified" || text == L"Undefined" ||
+        text.find_first_not_of(L"0 ") == std::wstring::npos)
+        return {};
+    static const struct {
+        const wchar_t *id, *name;
+    } jedec[] = {{L"80CE", L"Samsung"},  {L"80AD", L"SK hynix"}, {L"802C", L"Micron"},
+                 {L"859B", L"Crucial"},  {L"0198", L"Kingston"}, {L"029E", L"Corsair"},
+                 {L"04CD", L"G.Skill"},  {L"04CB", L"ADATA"}};
+    if (text.find_first_not_of(L"0123456789ABCDEF") == std::wstring::npos)
+        for (const auto &j : jedec)
+            if (text.rfind(j.id, 0) == 0)
+                return j.name;
+    return text;
+}
+
 void memory(Info &s) {
     ULONGLONG kb = 0;
     if (GetPhysicallyInstalledSystemMemory(&kb) && kb)
@@ -57,6 +76,13 @@ void memory(Info &s) {
                 std::uint64_t mib = (raw & 0x8000) ? (raw & 0x7fff) / 1024 : raw;
                 if (raw == 0x7fff && len >= 0x20)
                     mib = (word(p + 0x1c) | (std::uint64_t(word(p + 0x1e)) << 16)) & 0x7fffffffu;
+                const auto maker = len > 0x17 ? ram_maker(smbios_text(b, pos + len, end, p[0x17])) : L"";
+                auto part = len > 0x1a ? ram_maker(smbios_text(b, pos + len, end, p[0x1a])) : L"";
+                std::wstring module = maker;
+                if (!part.empty())
+                    module += (module.empty() ? L"" : L" · ") + part;
+                if (!module.empty())
+                    s.ram_modules.push_back(module);
                 if (++used <= 4)
                     sizes += (sizes.empty() ? L"" : L" + ") + std::to_wstring(mib / 1024);
             }

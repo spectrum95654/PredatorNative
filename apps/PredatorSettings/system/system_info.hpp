@@ -24,6 +24,7 @@ std::wstring size_text(std::uint64_t b);
 struct Info {
     std::wstring model, cpu, topology, cache, frequency, ram, display, bios, board, windows, gpu1, gpu2;
     std::wstring slots, serial, bios_date, gpu1_detail, gpu2_detail, panel, hdr, disk1, disk2, disk_kind, free;
+    std::vector<std::wstring> ram_modules; // Maker and part number, one per installed module.
     unsigned p = 0, e = 0, cores = 0, threads = 0;
 };
 

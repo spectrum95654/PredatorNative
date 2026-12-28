@@ -62,7 +62,23 @@ void paint(HDC dc, RECT bounds, unsigned dpi, const gdi_engine::Theme &t, HFONT 
     glyph(315, 115, Glyph::Database);
     title(297, 100, L"Memoria y almacenamiento");
     item(297, 130, Glyph::Memory, L"RAM", known(a.ram), a.slots);
-    item(297, 188, Glyph::SSD, a.disk_kind.empty() ? L"Disco" : a.disk_kind, known(a.disk1),
+    // Modules side by side; one that does not fit moves to the next row (two rows at most).
+    std::vector<std::wstring> rows;
+    const HGDIOBJ previous = SelectObject(dc, font);
+    for (const auto &module : a.ram_modules) {
+        const std::wstring joined = rows.empty() ? module : rows.back() + L"   " + module;
+        SIZE size{};
+        GetTextExtentPoint32W(dc, joined.c_str(), static_cast<int>(joined.size()), &size);
+        if (!rows.empty() && (size.cx <= scale(249, dpi) || rows.size() == 2))
+            rows.back() = joined;
+        else
+            rows.push_back(module);
+    }
+    SelectObject(dc, previous);
+    const int count = static_cast<int>(rows.size());
+    for (int i = 0; i < count; ++i)
+        text(331, 175 + i * 15, 249, rows[i], t.muted);
+    item(297, count ? 181 + count * 15 : 188, Glyph::SSD, a.disk_kind.empty() ? L"Disco" : a.disk_kind, known(a.disk1),
          a.disk2.empty() ? a.free : a.disk2, a.disk2.empty() ? std::wstring{} : a.free);
 
     box(0, 284, 289, 140);
