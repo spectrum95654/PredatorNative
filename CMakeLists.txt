@@ -152,6 +152,13 @@ add_executable(PredatorNative WIN32 "${CMAKE_CURRENT_BINARY_DIR}/generated/versi
 target_include_directories(PredatorNative PRIVATE apps/PredatorRGB apps/PredatorSettings "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(PredatorNative PRIVATE GDIEngine predator_controls predator_rgb_preferences predator_controller predator_lighting predator_keyboard predator_mux predator_battery predator_usb predator_display predator_fans predator_sensors predator_platform predator_wmi user32 gdi32 shell32 comctl32 dwmapi taskschd advapi32 powrprof bcrypt uuid setupapi comdlg32 cfgmgr32 bthprops iphlpapi ws2_32)
 
+# C++/WinRT needs C++20 here, like the radio sources: mixing coroutine ABIs fails to link.
+add_library(predator_bluetooth STATIC apps/PredatorSettings/controls/bluetooth/bluetooth_popup.cpp)
+target_compile_features(predator_bluetooth PRIVATE cxx_std_20)
+target_include_directories(predator_bluetooth PRIVATE apps/PredatorSettings)
+target_link_libraries(predator_bluetooth PUBLIC GDIEngine windowsapp setupapi)
+target_link_libraries(PredatorNative PRIVATE predator_bluetooth)
+
 gdi_engine_enable_color_picker(PredatorNative)
 
 target_link_libraries(PredatorNative PRIVATE predator_models)
@@ -207,7 +214,6 @@ target_sources(PredatorNative PRIVATE
   apps/PredatorSettings/controls/devices/view/grid/device_grid.cpp
   apps/PredatorSettings/controls/devices/view/model/device_rows.cpp
   apps/PredatorSettings/controls/devices/view/window/device_window.cpp
-  apps/PredatorSettings/controls/bluetooth/bluetooth_popup.cpp
   apps/PredatorSettings/controls/panel/controls_display_brightness.cpp
   apps/PredatorSettings/controls/panel/controls_layout.cpp
   apps/PredatorSettings/controls/panel/controls_messages.cpp

@@ -227,7 +227,7 @@ void Popup::destroy(HWND, void *p) noexcept {
     s.window = nullptr;
 }
 
-void Popup::paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void *p) noexcept {
+void Popup::paint(HDC dc, RECT, unsigned dpi, const gdi_engine::Theme &t, void *p) noexcept {
     auto &s = *static_cast<Popup *>(p);
     gdi_engine::DrawContext c(dc, dpi, t);
     auto px = [dpi](int n) { return gdi_engine::scale(n, dpi); };
@@ -264,7 +264,7 @@ void Popup::paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void
     }
 }
 
-bool Popup::message(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT &result, void *p) noexcept {
+bool Popup::message(HWND, UINT m, WPARAM w, LPARAM l, LRESULT &result, void *p) noexcept {
     auto &s = *static_cast<Popup *>(p);
     try {
         if (m == update_message) {

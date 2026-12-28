@@ -1,6 +1,7 @@
 # v0.6.30 — Batería Bluetooth
 
 - Controles: ventana flotante con la batería (en barras) de los dispositivos emparejados, búsqueda y emparejamiento.
+- Corrección: Bluetooth se compila con C++20 (error de enlace LNK2038) y se eliminan dos advertencias C4100.
 - Pendiente: compilación MSVC y validación en el equipo.
 
 # v0.6.29 — Módulos de RAM y espacio libre por disco
