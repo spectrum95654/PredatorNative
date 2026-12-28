@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(PredatorNative VERSION 0.6.29 LANGUAGES CXX)
+project(PredatorNative VERSION 0.6.30 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -64,7 +64,7 @@ file(READ "${PREDATOR_GDI_HEADER_DIR}/GDIWindow.hpp" _predator_window_header)
 file(READ "${PREDATOR_GDI_HEADER_DIR}/GDIEngine.hpp" _predator_glyph_header)
 file(READ "${PREDATOR_GDI_HEADER_DIR}/GDIPopup.hpp" _predator_popup_header)
 if(NOT _predator_window_header MATCHES "set_right_text" OR NOT _predator_glyph_header MATCHES "NightLight,[ \t\r\n]*Leaf" OR NOT _predator_composite_header MATCHES "create_slider_row" OR NOT _predator_list_header MATCHES "reconcile_list_rows" OR NOT _predator_popup_header MATCHES "popup_context_menu_compact")
-  message(FATAL_ERROR "PredatorNative 0.6.29 requires GDIEngine 0.9.24 or compatible (update GDIEngine main).")
+  message(FATAL_ERROR "PredatorNative 0.6.30 requires GDIEngine 0.9.24 or compatible (update GDIEngine main).")
 endif()
 unset(_predator_composite_header)
 unset(_predator_list_header)
@@ -207,6 +207,7 @@ target_sources(PredatorNative PRIVATE
   apps/PredatorSettings/controls/devices/view/grid/device_grid.cpp
   apps/PredatorSettings/controls/devices/view/model/device_rows.cpp
   apps/PredatorSettings/controls/devices/view/window/device_window.cpp
+  apps/PredatorSettings/controls/bluetooth/bluetooth_popup.cpp
   apps/PredatorSettings/controls/panel/controls_display_brightness.cpp
   apps/PredatorSettings/controls/panel/controls_layout.cpp
   apps/PredatorSettings/controls/panel/controls_messages.cpp

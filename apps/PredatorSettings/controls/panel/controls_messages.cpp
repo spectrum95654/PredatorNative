@@ -1,4 +1,5 @@
 #include "controls_panel.hpp"
+#include "controls/bluetooth/bluetooth_popup.hpp"
 
 namespace controls_panel {
 
@@ -44,6 +45,8 @@ void Panel::command(int id, int code) {
         } else if (id == devices_id) {
             devices_panel::show(devices, audio, font);
             refresh_audio(true);
+        } else if (id == bt_panel_id) {
+            bluetooth_popup::show(GetDlgItem(panel, bt_panel_id), font);
         } else if (id == performance_id)
             performance_popup::show(performance, font);
     }

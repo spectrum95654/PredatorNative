@@ -1,3 +1,8 @@
+# v0.6.30 — Batería Bluetooth
+
+- Controles: ventana flotante con la batería (en barras) de los dispositivos emparejados, búsqueda y emparejamiento.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.29 — Módulos de RAM y espacio libre por disco
 
 - Sistema: marca y número de parte de cada módulo de RAM; si no caben en una fila pasan a la siguiente.

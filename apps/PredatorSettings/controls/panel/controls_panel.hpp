@@ -46,7 +46,7 @@ inline constexpr GUID brightness_event_guid = {
 inline constexpr int wifi_id = 1101, bt_id = 1102, touch_id = 1103, mic_id = 1104, brightness_id = 1105,
                      power_id = 1106, project_id = 1107, hz_id = 1108, volume_id = 1109, mute_id = 1110,
                      output_id = 1111, input_id = 1112, performance_id = 1113, drr_id = 1114,
-                     devices_id = 1115, audio_advanced_id = 1116, taskbar_id = 1117, night_id = 1118,
+                     devices_id = 1115, bt_panel_id = 1140, audio_advanced_id = 1116, taskbar_id = 1117, night_id = 1118,
                      energy_id = 1119;
 
 // Event subscription is scoped to the visible Controls panel, like audio/radio.
