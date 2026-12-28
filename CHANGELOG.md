@@ -1,3 +1,9 @@
+# v0.6.31 — Ventana Bluetooth
+
+- Iconos por tipo de dispositivo y en los botones; altura autoajustable.
+- Botón Conectar para dispositivos emparejados (audio clásico y Bluetooth LE).
+- El apartado pasa a llamarse Bluetooth y Rendimiento vuelve a quedar centrado.
+
 # v0.6.30 — Batería Bluetooth
 
 - Controles: ventana flotante con la batería (en barras) de los dispositivos emparejados, búsqueda y emparejamiento.

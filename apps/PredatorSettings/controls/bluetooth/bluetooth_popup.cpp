@@ -3,6 +3,14 @@
 #include <GDIPopup.hpp>
 #include <setupapi.h>
 #include <devpropdef.h>
+#include <unknwn.h>
+#include <objbase.h>
+#include <GDIDropdownModel.hpp>
+#include <mmdeviceapi.h>
+#include <devicetopology.h>
+#include <detail/GDIPopupFrame.hpp>
+#include <winrt/Windows.Devices.Bluetooth.h>
+#include <winrt/Windows.Devices.Bluetooth.GenericAttributeProfile.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Devices.Enumeration.h>
@@ -16,10 +24,11 @@
 namespace bluetooth_popup {
 namespace {
 namespace Enum = ::winrt::Windows::Devices::Enumeration;
+namespace Bt = ::winrt::Windows::Devices::Bluetooth;
 namespace Foundation = ::winrt::Windows::Foundation;
 using Devices = std::map<::winrt::hstring, Enum::DeviceInformation>;
 constexpr UINT changed = WM_APP + 196;
-constexpr int scan_id = 1, yes_id = 2, no_id = 3, pair_id = 10, shown = 4;
+constexpr int scan_id = 1, yes_id = 2, no_id = 3, pair_id = 10, connect_id = 30, shown = 8, offered = 6;
 
 // Shared with the WinRT callbacks, which run on other threads.
 struct State {
@@ -29,6 +38,7 @@ struct State {
     std::wstring status = L"Disponibles";
     Enum::DevicePairingRequestedEventArgs request{nullptr};
     Foundation::Deferral deferral{nullptr};
+    Bt::BluetoothLEDevice le{nullptr}; // Keeps a requested LE connection alive.
     bool busy = false, battery_dirty = true;
     void notify() { // Call with the lock held.
         if (window)
@@ -40,13 +50,17 @@ struct Row {
     std::wstring name;
     bool connected;
     int battery;
+    ::winrt::hstring id;
+    ::winrt::guid container;
+    std::wstring category;
 };
 
 struct Panel {
     HFONT font{};
-    HWND window{}, scan{}, yes{}, no{}, pair[shown]{};
+    HWND anchor{}, window{}, scan{}, yes{}, no{}, pair[offered]{}, connect[shown]{};
     unsigned dpi = 96;
     RECT area{};
+    int status_top = 82;
     std::shared_ptr<State> state = std::make_shared<State>();
     Enum::DeviceWatcher paired{nullptr}, nearby{nullptr};
     std::vector<Row> rows;
@@ -54,6 +68,39 @@ struct Panel {
     std::vector<std::pair<::winrt::guid, int>> levels;
     std::wstring status;
 };
+
+std::wstring category(const Enum::DeviceInformation &d) {
+    const auto value = d.Properties().TryLookup(L"System.Devices.Aep.Category");
+    if (value)
+        if (const auto v = value.try_as<Foundation::IPropertyValue>();
+            v && v.Type() == Foundation::PropertyType::StringArray) {
+            ::winrt::com_array<::winrt::hstring> names;
+            v.GetStringArray(names);
+            std::wstring joined;
+            for (const auto &name : names)
+                joined += std::wstring(name.c_str()) + L";";
+            return joined;
+        }
+    return {};
+}
+
+void icon(HDC dc, int x, int y, unsigned dpi, const std::wstring &kind, const gdi_engine::Theme &t) {
+    const int size = gdi_engine::scale(18, dpi);
+    auto has = [&](const wchar_t *word) { return kind.find(word) != std::wstring::npos; };
+    if (has(L"Keyboard")) {
+        gdi_engine::draw_predator(dc, x, y, size, gdi_engine::PredatorGlyph::RgbDeviceKeyboard, t.text, t.surface);
+        return;
+    }
+    const auto glyph = has(L"Mouse")     ? gdi_engine::Glyph::Mouse
+                       : has(L"Gam")     ? gdi_engine::Glyph::Gamepad
+                       : has(L"Head")    ? gdi_engine::Glyph::Headphones
+                       : has(L"Audio")   ? gdi_engine::Glyph::Volume
+                       : has(L"Phone")   ? gdi_engine::Glyph::Smartphone
+                       : has(L"Computer") ? gdi_engine::Glyph::System
+                       : has(L"Print")   ? gdi_engine::Glyph::Printer
+                                         : gdi_engine::Glyph::Bluetooth;
+    gdi_engine::draw(dc, x, y, size, glyph, t.text, t.surface);
+}
 
 // Windows publishes the level on the device nodes; join them by container.
 std::vector<std::pair<::winrt::guid, int>> battery_levels() {
@@ -84,7 +131,7 @@ Enum::DeviceWatcher watch(const std::shared_ptr<State> &state, bool is_paired) {
                          L"System.Devices.Aep.IsPaired:=System.StructuredQueryType.Boolean#";
     query += is_paired ? L"True" : L"False";
     auto properties = ::winrt::single_threaded_vector<::winrt::hstring>(
-        {L"System.Devices.Aep.ContainerId", L"System.Devices.Aep.IsConnected"});
+        {L"System.Devices.Aep.ContainerId", L"System.Devices.Aep.IsConnected", L"System.Devices.Aep.Category"});
     auto watcher = Enum::DeviceInformation::CreateWatcher(::winrt::hstring(query), properties,
                                                           Enum::DeviceInformationKind::AssociationEndpoint);
     const std::weak_ptr<State> weak = state;
@@ -179,6 +226,115 @@ void start_pairing(const std::shared_ptr<State> &state, const Enum::DeviceInform
         });
 }
 
+void set_status(const std::weak_ptr<State> &weak, const wchar_t *value) {
+    if (auto s = weak.lock()) {
+        std::lock_guard guard(s->lock);
+        s->busy = false;
+        s->status = value;
+        s->notify();
+    }
+}
+
+// Classic audio devices accept a one-shot reconnect request on their driver filter.
+bool reconnect_audio(const ::winrt::guid &container) {
+    struct KsId {
+        GUID set;
+        ULONG id, flags;
+    };
+    struct KsControl : IUnknown {
+        virtual HRESULT STDMETHODCALLTYPE KsProperty(KsId *, ULONG, void *, ULONG, ULONG *) = 0;
+    };
+    static const GUID control_iid{0x28F54685, 0x06FD, 0x11D2, {0xB2, 0x7A, 0x00, 0xA0, 0xC9, 0x22, 0x31, 0x96}};
+    static const PROPERTYKEY key{{0x8C7ED206, 0x3F8A, 0x4827, {0xB3, 0xAB, 0xAE, 0x9E, 0x1F, 0xAE, 0xFC, 0x6C}}, 2};
+    ::winrt::com_ptr<IMMDeviceEnumerator> list;
+    ::winrt::com_ptr<IMMDeviceCollection> devices;
+    if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator),
+                                list.put_void())) ||
+        FAILED(list->EnumAudioEndpoints(eAll, DEVICE_STATEMASK_ALL, devices.put())))
+        return false;
+    UINT count = 0;
+    devices->GetCount(&count);
+    bool sent = false;
+    for (UINT i = 0; i < count; ++i) {
+        ::winrt::com_ptr<IMMDevice> endpoint, filter;
+        ::winrt::com_ptr<IPropertyStore> store;
+        if (FAILED(devices->Item(i, endpoint.put())) || FAILED(endpoint->OpenPropertyStore(STGM_READ, store.put())))
+            continue;
+        PROPVARIANT value{};
+        const bool match = SUCCEEDED(store->GetValue(key, &value)) && value.vt == VT_CLSID &&
+                           IsEqualGUID(*value.puuid, reinterpret_cast<const GUID &>(container));
+        PropVariantClear(&value);
+        ::winrt::com_ptr<IDeviceTopology> topology;
+        ::winrt::com_ptr<IConnector> connector;
+        LPWSTR id = nullptr;
+        if (!match ||
+            FAILED(endpoint->Activate(__uuidof(IDeviceTopology), CLSCTX_ALL, nullptr, topology.put_void())) ||
+            FAILED(topology->GetConnector(0, connector.put())) || FAILED(connector->GetDeviceIdConnectedTo(&id)))
+            continue;
+        ::winrt::com_ptr<KsControl> control;
+        if (SUCCEEDED(list->GetDevice(id, filter.put())) &&
+            SUCCEEDED(filter->Activate(control_iid, CLSCTX_ALL, nullptr, control.put_void()))) {
+            KsId request{{0x7FA06C40, 0xB8F6, 0x4C7E, {0x85, 0x56, 0xE8, 0xC3, 0x3A, 0x12, 0xE5, 0x4D}}, 0, 1};
+            ULONG returned = 0;
+            sent |= SUCCEEDED(control->KsProperty(&request, sizeof(request), nullptr, 0, &returned));
+        }
+        CoTaskMemFree(id);
+    }
+    return sent;
+}
+
+void connect_device(const std::shared_ptr<State> &state, const Row &row) {
+    const std::weak_ptr<State> weak = state;
+    if (std::wstring(row.id.c_str()).rfind(L"BluetoothLE#", 0) != 0) {
+        set_status(weak, reconnect_audio(row.container) ? L"Conectando…"
+                                                        : L"Enciéndelo o pulsa una tecla para conectarlo");
+        return;
+    }
+    {
+        std::lock_guard guard(state->lock);
+        state->busy = true;
+        state->status = L"Conectando…";
+        state->notify();
+    }
+    Bt::BluetoothLEDevice::FromIdAsync(row.id).Completed([weak](auto const &op, Foundation::AsyncStatus status) {
+        const auto s = weak.lock();
+        const auto device = status == Foundation::AsyncStatus::Completed ? op.GetResults() : nullptr;
+        if (!s || !device) {
+            set_status(weak, L"No se pudo conectar");
+            return;
+        }
+        {
+            std::lock_guard guard(s->lock);
+            s->le = device;
+        }
+        device.GetGattServicesAsync(Bt::BluetoothCacheMode::Uncached)
+            .Completed([weak](auto const &services, Foundation::AsyncStatus done) {
+                const bool ok = done == Foundation::AsyncStatus::Completed &&
+                                services.GetResults().Status() ==
+                                    Bt::GenericAttributeProfile::GattCommunicationStatus::Success;
+                set_status(weak, ok ? L"Conectado" : L"No responde; comprueba que esté encendido");
+            });
+    });
+}
+
+// Fits the window to its rows, keeping the edge next to the button in place.
+void resize(Panel &p, int content) {
+    RECT w{}, a{};
+    GetWindowRect(p.window, &w);
+    GetWindowRect(p.anchor, &a);
+    const int width = w.right - w.left;
+    const int height = gdi_engine::scale(content, p.dpi) + 2 * gdi_engine::popup_content_inset(p.dpi);
+    if (height == w.bottom - w.top)
+        return;
+    int top = w.bottom <= a.top ? w.bottom - height : w.top;
+    MONITORINFO monitor{sizeof(monitor)};
+    if (GetMonitorInfoW(MonitorFromWindow(p.window, MONITOR_DEFAULTTONEAREST), &monitor) &&
+        top < monitor.rcWork.top)
+        top = monitor.rcWork.top;
+    SetWindowPos(p.window, nullptr, w.left, top, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+    gdi_engine::detail::shape_popup(p.window, width, height, p.dpi);
+}
+
 void refresh(Panel &p) {
     bool busy, confirm, dirty;
     {
@@ -195,28 +351,45 @@ void refresh(Panel &p) {
         for (const auto &[id, d] : p.state->mine) {
             const auto values = d.Properties();
             Row row{d.Name().c_str(),
-                    ::winrt::unbox_value_or<bool>(values.TryLookup(L"System.Devices.Aep.IsConnected"), false), -1};
-            const auto container =
-                ::winrt::unbox_value_or<::winrt::guid>(values.TryLookup(L"System.Devices.Aep.ContainerId"), {});
+                    ::winrt::unbox_value_or<bool>(values.TryLookup(L"System.Devices.Aep.IsConnected"), false),
+                    -1,
+                    id,
+                    ::winrt::unbox_value_or<::winrt::guid>(values.TryLookup(L"System.Devices.Aep.ContainerId"), {}),
+                    category(d)};
             for (const auto &level : p.levels)
-                if (level.first == container)
+                if (level.first == row.container)
                     row.battery = level.second;
             p.rows.push_back(row);
         }
         for (const auto &[id, d] : p.state->found)
-            if (!d.Name().empty() && d.Pairing().CanPair() && p.candidates.size() < shown)
+            if (!d.Name().empty() && d.Pairing().CanPair() && p.candidates.size() < offered)
                 p.candidates.push_back(d);
         p.status = p.state->status;
         busy = p.state->busy;
         confirm = static_cast<bool>(p.state->deferral);
     }
     std::stable_partition(p.rows.begin(), p.rows.end(), [](const Row &r) { return r.connected; });
-    ShowWindow(p.scan, confirm ? SW_HIDE : SW_SHOW);
-    ShowWindow(p.yes, confirm ? SW_SHOW : SW_HIDE);
-    ShowWindow(p.no, confirm ? SW_SHOW : SW_HIDE);
+    if (p.rows.size() > shown)
+        p.rows.erase(p.rows.begin() + shown, p.rows.end());
+
+    const int count = static_cast<int>(p.rows.size()), extra = static_cast<int>(p.candidates.size());
+    p.status_top = 52 + (count ? count : 1) * 30 + 4;
+    resize(p, p.status_top + 36 + extra * 30);
+    auto px = [&](int n) { return gdi_engine::scale(n, p.dpi); };
+    auto put = [&](HWND b, bool visible, int right, int top, int width) {
+        gdi_engine::place(b, p.area.right - px(right + width), p.area.top + px(top), px(width), px(28));
+        ShowWindow(b, visible ? SW_SHOW : SW_HIDE);
+    };
+    put(p.scan, !confirm, 0, p.status_top, 170);
+    put(p.yes, confirm, 76, p.status_top, 70);
+    put(p.no, confirm, 0, p.status_top, 70);
     gdi_engine::set_native_enabled(p.scan, !busy);
     for (int i = 0; i < shown; ++i) {
-        ShowWindow(p.pair[i], i < static_cast<int>(p.candidates.size()) ? SW_SHOW : SW_HIDE);
+        put(p.connect[i], i < count && !p.rows[i].connected, 0, 52 + i * 30, 104);
+        gdi_engine::set_native_enabled(p.connect[i], !busy);
+    }
+    for (int i = 0; i < offered; ++i) {
+        put(p.pair[i], i < extra, 0, p.status_top + 34 + i * 30, 104);
         gdi_engine::set_native_enabled(p.pair[i], !busy);
     }
     InvalidateRect(p.window, nullptr, FALSE);
@@ -229,22 +402,23 @@ bool init(HWND h, RECT r, unsigned dpi, void *context) noexcept {
         p.dpi = dpi;
         p.area = r;
         p.state->window = h;
-        auto px = [dpi](int n) { return gdi_engine::scale(n, dpi); };
-        auto button = [&](int id, const wchar_t *text, int right, int top, int width) {
+        auto button = [&](int id, const wchar_t *text, gdi_engine::Glyph glyph) {
             gdi_engine::ActionPresentation look;
-            look.show_icon = false;
+            look.custom_glyph = glyph;
+            look.layout.icon_size = 16;
+            look.layout.padding = 4;
             const HWND b = gdi_engine::create_action_button(h, id, text, look);
-            if (b) {
-                gdi_engine::place(b, r.right - px(right + width), r.top + px(top), px(width), px(26));
+            if (b)
                 SendMessageW(b, WM_SETFONT, reinterpret_cast<WPARAM>(p.font), TRUE);
-            }
             return b;
         };
-        p.scan = button(scan_id, L"Buscar dispositivos", 0, 154, 140);
-        p.yes = button(yes_id, L"Sí", 76, 154, 70);
-        p.no = button(no_id, L"No", 0, 154, 70);
+        p.scan = button(scan_id, L"Buscar dispositivos", gdi_engine::Glyph::Search);
+        p.yes = button(yes_id, L"Sí", gdi_engine::Glyph::Success);
+        p.no = button(no_id, L"No", gdi_engine::Glyph::Error);
         for (int i = 0; i < shown; ++i)
-            p.pair[i] = button(pair_id + i, L"Emparejar", 0, 186 + i * 28, 100);
+            p.connect[i] = button(connect_id + i, L"Conectar", gdi_engine::Glyph::Bluetooth);
+        for (int i = 0; i < offered; ++i)
+            p.pair[i] = button(pair_id + i, L"Emparejar", gdi_engine::Glyph::Add);
         p.paired = watch(p.state, true);
         refresh(p);
         return true;
@@ -273,34 +447,35 @@ void paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void *conte
         gdi_engine::DrawContext c(dc, dpi, t);
         auto text = [&](int left, int top, int right, const std::wstring &value, COLORREF color,
                         UINT align = DT_LEFT) {
-            c.text({left, r.top + px(top), right, r.top + px(top + 26)}, value.c_str(), p.font, color,
+            c.text({left, r.top + px(top), right, r.top + px(top + 28)}, value.c_str(), p.font, color,
                    align | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
         };
-        text(r.left, 0, r.right, L"Batería Bluetooth", t.text, DT_CENTER);
-        std::wstring mine = L"Mis dispositivos";
-        if (p.rows.size() > shown)
-            mine += L" (+" + std::to_wstring(p.rows.size() - shown) + L" sin mostrar)";
-        text(r.left, 26, r.right, mine, t.muted);
-        for (int i = 0; i < shown && i < static_cast<int>(p.rows.size()); ++i) {
+        text(r.left, 0, r.right, L"Bluetooth", t.text, DT_CENTER);
+        text(r.left, 26, r.right, L"Mis dispositivos", t.muted);
+        if (p.rows.empty())
+            text(r.left, 52, r.right, L"No hay dispositivos emparejados", t.muted);
+        for (int i = 0; i < static_cast<int>(p.rows.size()); ++i) {
             const Row &row = p.rows[i];
-            const int top = 48 + i * 26;
-            text(r.left + px(8), top, r.right - px(200), row.name, t.text);
-            const bool known = row.connected && row.battery >= 0;
-            if (known) {
-                RECT bar{r.right - px(190), r.top + px(top + 10), r.right - px(90), r.top + px(top + 16)};
+            const int top = 52 + i * 30;
+            icon(dc, r.left + px(10), r.top + px(top + 14), dpi, row.category, t);
+            text(r.left + px(28), top, r.right - px(200), row.name, t.text);
+            if (!row.connected)
+                continue;
+            if (row.battery >= 0) {
+                RECT bar{r.right - px(190), r.top + px(top + 11), r.right - px(90), r.top + px(top + 17)};
                 gdi_engine::fill(dc, bar, t.border);
                 bar.right = bar.left + px(row.battery);
                 gdi_engine::fill(dc, bar, row.battery <= 20 ? RGB(240, 160, 48) : RGB(60, 179, 113));
             }
             text(r.right - px(86), top, r.right,
-                 known           ? std::to_wstring(row.battery) + L" %"
-                 : row.connected ? L"Sin dato"
-                                 : L"Desconectado",
-                 t.muted, DT_RIGHT);
+                 row.battery >= 0 ? std::to_wstring(row.battery) + L" %" : L"Sin dato", t.muted, DT_RIGHT);
         }
-        text(r.left, 154, r.right - px(156), p.status, t.muted);
-        for (int i = 0; i < static_cast<int>(p.candidates.size()); ++i)
-            text(r.left + px(8), 186 + i * 28, r.right - px(108), p.candidates[i].Name().c_str(), t.text);
+        text(r.left, p.status_top, r.right - px(176), p.status, t.muted);
+        for (int i = 0; i < static_cast<int>(p.candidates.size()); ++i) {
+            const int top = p.status_top + 34 + i * 30;
+            icon(dc, r.left + px(10), r.top + px(top + 14), dpi, category(p.candidates[i]), t);
+            text(r.left + px(28), top, r.right - px(110), p.candidates[i].Name().c_str(), t.text);
+        }
     } catch (...) {}
 }
 
@@ -320,7 +495,9 @@ bool message(HWND, UINT m, WPARAM w, LPARAM, LRESULT &out, void *context) noexce
                 }
                 p.nearby = watch(p.state, false);
                 refresh(p);
-            } else if (id == yes_id || id == no_id)
+            } else if (id >= connect_id && id - connect_id < static_cast<int>(p.rows.size()))
+                connect_device(p.state, p.rows[id - connect_id]);
+            else if (id == yes_id || id == no_id)
                 answer(*p.state, id == yes_id);
             else if (id >= pair_id && id - pair_id < static_cast<int>(p.candidates.size()))
                 start_pairing(p.state, p.candidates[id - pair_id]);
@@ -338,11 +515,12 @@ bool message(HWND, UINT m, WPARAM w, LPARAM, LRESULT &out, void *context) noexce
 
 void show(HWND anchor, HFONT font) {
     Panel p;
+    p.anchor = anchor;
     p.font = font;
     gdi_engine::PopupPanelConfig config;
-    config.title = L"Batería Bluetooth";
+    config.title = L"Bluetooth";
     config.width = 480;
-    config.height = 350;
+    config.height = 200;
     config.prefer_above = true;
     config.context = &p;
     config.initialize = init;

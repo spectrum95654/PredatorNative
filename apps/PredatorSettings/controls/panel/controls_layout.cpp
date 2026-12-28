@@ -131,7 +131,7 @@ void Panel::create(HWND p, HFONT f, HFONT v, int d, int top) {
     input = combo(input_id, 349, combo2_y, 241);
     performance = button(L"Rendimiento", performance_id, 16, perf_y, 192, gdi_engine::Glyph::Activity);
     devices = button(L"Dispositivos conectados", devices_id, 214, perf_y, 192, gdi_engine::Glyph::Usb);
-    button(L"Batería Bluetooth", bt_panel_id, 412, perf_y, 190, gdi_engine::Glyph::Bluetooth);
+    button(L"Bluetooth", bt_panel_id, 412, perf_y, 190, gdi_engine::Glyph::Bluetooth);
     layout();
 }
 
@@ -140,7 +140,6 @@ void Panel::layout() {
         return;
     SetWindowPos(panel, nullptr, 0, 0, px(618), px(height()), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
     set(performance, L"Rendimiento");
-    state_button(performance, gdi_engine::Glyph::Activity, 0, nullptr, false);
     SendMessageW(parent, settings_panel::layout_changed_message, 0, 0);
     InvalidateRect(panel, nullptr, FALSE);
 }
