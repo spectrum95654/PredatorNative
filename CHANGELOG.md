@@ -1,3 +1,8 @@
+# v0.6.36 — Avisos de Bluetooth
+
+- Corrección: "Conectando…" y "Desconectando…" se quitan al terminar o tras un tiempo de espera.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.35 — Botones de Bluetooth
 
 - Conectar, Desconectar y Desemparejar (con confirmación) como iconos con texto emergente.

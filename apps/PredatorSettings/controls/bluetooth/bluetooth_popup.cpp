@@ -30,7 +30,7 @@ namespace Bt = ::winrt::Windows::Devices::Bluetooth;
 namespace Foundation = ::winrt::Windows::Foundation;
 using Devices = std::map<::winrt::hstring, Enum::DeviceInformation>;
 constexpr UINT changed = WM_APP + 196;
-constexpr int scan_id = 1, yes_id = 2, no_id = 3, pair_id = 10, connect_id = 30, unpair_id = 40, shown = 8, offered = 6;
+constexpr int scan_id = 1, yes_id = 2, no_id = 3, pair_id = 10, connect_id = 30, unpair_id = 40, status_timer = 0x5142, shown = 8, offered = 6;
 
 // Shared with the WinRT callbacks, which run on other threads.
 struct State {
@@ -65,6 +65,9 @@ struct Panel {
     int status_top = 82;
     int labelled[shown]{}; // 1 connect, 2 disconnect, 3 confirm unpairing.
     ::winrt::hstring asking; // Device waiting for the unpair confirmation.
+    ::winrt::hstring waiting; // Device whose connection change was requested.
+    bool wanted = false;      // Connection state expected for it.
+    std::wstring seen;        // Last status that armed the timer.
     std::shared_ptr<State> state = std::make_shared<State>();
     Enum::DeviceWatcher paired{nullptr}, nearby{nullptr};
     std::vector<Row> rows;
@@ -440,6 +443,25 @@ void refresh(Panel &p) {
     if (p.rows.size() > shown)
         p.rows.erase(p.rows.begin() + shown, p.rows.end());
 
+    for (const auto &row : p.rows)
+        if (!p.waiting.empty() && row.id == p.waiting && row.connected == p.wanted) {
+            p.waiting = {};
+            p.status = p.wanted ? L"Conectado" : L"Desconectado";
+            std::lock_guard guard(p.state->lock);
+            p.state->status = p.status;
+            p.state->busy = busy = false;
+        }
+    // Messages expire; a request without an answer gets twelve seconds.
+    if (p.status != p.seen) {
+        p.seen = p.status;
+        const bool lasting = busy || confirm || p.status == L"Disponibles" || p.status == L"Buscando…";
+        if (!p.waiting.empty())
+            SetTimer(p.window, status_timer, 12000, nullptr);
+        else if (lasting)
+            KillTimer(p.window, status_timer);
+        else
+            SetTimer(p.window, status_timer, 4000, nullptr);
+    }
     const int count = static_cast<int>(p.rows.size()), extra = static_cast<int>(p.candidates.size());
     p.status_top = 52 + (count ? count : 1) * 30 + 4;
     int wide = 340;
@@ -598,6 +620,19 @@ bool message(HWND, UINT m, WPARAM w, LPARAM, LRESULT &out, void *context) noexce
     try {
         if (m == changed) {
             refresh(p);
+        } else if (m == WM_TIMER && w == status_timer) {
+            KillTimer(p.window, status_timer);
+            p.waiting = {};
+            {
+                std::lock_guard guard(p.state->lock);
+                auto &status = p.state->status;
+                if (!status.empty() && status.back() == L'…')
+                    status = p.wanted ? L"No se pudo conectar" : L"No se pudo desconectar";
+                else
+                    status = L"Disponibles";
+                p.state->busy = false;
+            }
+            refresh(p);
         } else if (m == WM_COMMAND && HIWORD(w) == BN_CLICKED) {
             const int id = LOWORD(w);
             if (id == scan_id) {
@@ -620,10 +655,17 @@ bool message(HWND, UINT m, WPARAM w, LPARAM, LRESULT &out, void *context) noexce
                     p.asking = {};
                     unpair_device(p.state, row.id);
                     refresh(p);
-                } else if (!row.connected)
+                } else if (!row.connected) {
+                    p.waiting = row.id;
+                    p.wanted = true;
+                    p.seen.clear();
                     connect_device(p.state, row);
+                }
                 else {
                     const bool ok = disconnect_device(*p.state, row.id);
+                    p.waiting = ok ? row.id : ::winrt::hstring{};
+                    p.wanted = false;
+                    p.seen.clear();
                     {
                         std::lock_guard guard(p.state->lock);
                         p.state->status = ok ? L"Desconectando…" : L"Windows no permitió desconectarlo";
