@@ -192,7 +192,7 @@ void Panel::paint(HDC dc) {
                                   gdi_engine::PredatorGlyph::ActionRepeat, dark_ui::fg, dark_ui::bg);
     if (!shown)
         return;
-    const auto values = L"+" + std::to_wstring(turbo_oc::core_mhz) + L" / +" +
+    const auto values = L"GPU +" + std::to_wstring(turbo_oc::core_mhz) + L" · VRAM +" +
                         std::to_wstring(turbo_oc::memory_mhz) + L" MHz";
     const auto old_font = SelectObject(dc, font);
     const int old_mode = SetBkMode(dc, TRANSPARENT);
