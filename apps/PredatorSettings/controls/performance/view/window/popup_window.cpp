@@ -60,7 +60,7 @@ void show(HWND anchor, HFONT font) {
     gdi_engine::PopupPanelConfig config;
     config.title = L"Rendimiento";
     config.width = 580;
-    config.height = 400; // 390 of content plus the 5 DIP popup inset
+    config.height = 418; // 408 of content plus the 5 DIP popup inset
     config.right_align = false;
     config.prefer_above = true;
     config.context = &panel;

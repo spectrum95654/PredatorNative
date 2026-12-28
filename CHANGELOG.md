@@ -1,3 +1,9 @@
+# v0.6.34 — Bluetooth y Rendimiento
+
+- Bluetooth: botón Desconectar, batería como icono, ancho autoajustable y título con icono.
+- Rendimiento: título centrado y cuatro procesos por lista.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.33 — Energía CPU
 
 - Al abrir se respeta el perfil guardado si coincide con el plan; si ninguno coincide, se muestra "Plan actual".

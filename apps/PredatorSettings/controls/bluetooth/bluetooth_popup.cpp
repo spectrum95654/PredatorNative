@@ -2,6 +2,8 @@
 #include "ui/dark_ui.hpp"
 #include <GDIPopup.hpp>
 #include <setupapi.h>
+#include <bluetoothapis.h>
+#include <cwctype>
 #include <devpropdef.h>
 #include <unknwn.h>
 #include <objbase.h>
@@ -61,6 +63,7 @@ struct Panel {
     unsigned dpi = 96;
     RECT area{};
     int status_top = 82;
+    int labelled[shown]{}; // 1 shows Conectar, 2 shows Desconectar.
     std::shared_ptr<State> state = std::make_shared<State>();
     Enum::DeviceWatcher paired{nullptr}, nearby{nullptr};
     std::vector<Row> rows;
@@ -317,21 +320,53 @@ void connect_device(const std::shared_ptr<State> &state, const Row &row) {
     });
 }
 
-// Fits the window to its rows, keeping the edge next to the button in place.
-void resize(Panel &p, int content) {
+// Drops the radio link; the pairing is kept.
+bool disconnect_device(State &state, const ::winrt::hstring &id) {
+    const std::wstring text = id.c_str();
+    ULONGLONG address = 0;
+    for (const wchar_t ch : text.substr(text.rfind(L'-') + 1)) {
+        if (ch == L':')
+            continue;
+        if (!iswxdigit(ch))
+            return false;
+        address = address * 16 + (ch <= L'9' ? ch - L'0' : (ch | 32) - L'a' + 10);
+    }
+    {
+        std::lock_guard guard(state.lock);
+        state.le = nullptr;
+    }
+    BLUETOOTH_FIND_RADIO_PARAMS params{sizeof(params)};
+    HANDLE radio = nullptr;
+    const auto find = BluetoothFindFirstRadio(&params, &radio);
+    if (!find)
+        return false;
+    DWORD n = 0;
+    const DWORD disconnect = 0x41000C; // IOCTL_BTH_DISCONNECT_DEVICE
+    const bool ok = DeviceIoControl(radio, disconnect, &address, sizeof(address), nullptr, 0, &n, nullptr) != 0;
+    CloseHandle(radio);
+    BluetoothFindRadioClose(find);
+    return ok;
+}
+
+// Fits the window to its contents, keeping the edges next to the button in place.
+void resize(Panel &p, int wide, int content) {
     RECT w{}, a{};
     GetWindowRect(p.window, &w);
     GetWindowRect(p.anchor, &a);
-    const int width = w.right - w.left;
+    const int width = gdi_engine::scale(wide, p.dpi) + 2 * gdi_engine::popup_content_inset(p.dpi);
     const int height = gdi_engine::scale(content, p.dpi) + 2 * gdi_engine::popup_content_inset(p.dpi);
-    if (height == w.bottom - w.top)
+    p.area.right = p.area.left + gdi_engine::scale(wide, p.dpi);
+    if (height == w.bottom - w.top && width == w.right - w.left)
         return;
     int top = w.bottom <= a.top ? w.bottom - height : w.top;
     MONITORINFO monitor{sizeof(monitor)};
     if (GetMonitorInfoW(MonitorFromWindow(p.window, MONITOR_DEFAULTTONEAREST), &monitor) &&
         top < monitor.rcWork.top)
         top = monitor.rcWork.top;
-    SetWindowPos(p.window, nullptr, w.left, top, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+    int left = w.right - width;
+    if (left < monitor.rcWork.left)
+        left = monitor.rcWork.left;
+    SetWindowPos(p.window, nullptr, left, top, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
     gdi_engine::detail::shape_popup(p.window, width, height, p.dpi);
 }
 
@@ -374,7 +409,26 @@ void refresh(Panel &p) {
 
     const int count = static_cast<int>(p.rows.size()), extra = static_cast<int>(p.candidates.size());
     p.status_top = 52 + (count ? count : 1) * 30 + 4;
-    resize(p, p.status_top + 36 + extra * 30);
+    int wide = 360;
+    {
+        const HDC dc = GetDC(p.window);
+        const HGDIOBJ previous = SelectObject(dc, p.font);
+        auto fit = [&](const std::wstring &value, int rest) {
+            SIZE size{};
+            GetTextExtentPoint32W(dc, value.c_str(), static_cast<int>(value.size()), &size);
+            const int need = MulDiv(size.cx, 96, static_cast<int>(p.dpi)) + rest;
+            if (need > wide)
+                wide = need;
+        };
+        for (const auto &row : p.rows)
+            fit(row.name, 252);
+        for (const auto &device : p.candidates)
+            fit(std::wstring(device.Name().c_str()), 142);
+        fit(p.status, 180);
+        SelectObject(dc, previous);
+        ReleaseDC(p.window, dc);
+    }
+    resize(p, wide > 560 ? 560 : wide, p.status_top + 36 + extra * 30);
     auto px = [&](int n) { return gdi_engine::scale(n, p.dpi); };
     auto put = [&](HWND b, bool visible, int right, int top, int width) {
         gdi_engine::place(b, p.area.right - px(right + width), p.area.top + px(top), px(width), px(28));
@@ -385,7 +439,17 @@ void refresh(Panel &p) {
     put(p.no, confirm, 0, p.status_top, 70);
     gdi_engine::set_native_enabled(p.scan, !busy);
     for (int i = 0; i < shown; ++i) {
-        put(p.connect[i], i < count && !p.rows[i].connected, 0, 52 + i * 30, 104);
+        const int label = i < count && p.rows[i].connected ? 2 : 1;
+        if (p.labelled[i] != label) {
+            p.labelled[i] = label;
+            gdi_engine::ActionPresentation look;
+            look.custom_glyph = label == 2 ? gdi_engine::Glyph::BluetoothOff : gdi_engine::Glyph::Bluetooth;
+            look.layout.icon_size = 16;
+            look.layout.padding = 4;
+            SetWindowTextW(p.connect[i], label == 2 ? L"Desconectar" : L"Conectar");
+            gdi_engine::set_action_presentation(p.connect[i], look);
+        }
+        put(p.connect[i], i < count, 0, 52 + i * 30, 118);
         gdi_engine::set_native_enabled(p.connect[i], !busy);
     }
     for (int i = 0; i < offered; ++i) {
@@ -450,7 +514,13 @@ void paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void *conte
             c.text({left, r.top + px(top), right, r.top + px(top + 28)}, value.c_str(), p.font, color,
                    align | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
         };
-        text(r.left, 0, r.right, L"Bluetooth", t.text, DT_CENTER);
+        SIZE title{};
+        const HGDIOBJ previous = SelectObject(dc, p.font);
+        GetTextExtentPoint32W(dc, L"Bluetooth", 9, &title);
+        SelectObject(dc, previous);
+        const int start = (r.left + r.right - title.cx - px(22)) / 2;
+        gdi_engine::draw(dc, start + px(8), r.top + px(14), px(16), gdi_engine::Glyph::Bluetooth, t.text, t.surface);
+        text(start + px(22), 0, r.right, L"Bluetooth", t.text);
         text(r.left, 26, r.right, L"Mis dispositivos", t.muted);
         if (p.rows.empty())
             text(r.left, 52, r.right, L"No hay dispositivos emparejados", t.muted);
@@ -458,16 +528,19 @@ void paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void *conte
             const Row &row = p.rows[i];
             const int top = 52 + i * 30;
             icon(dc, r.left + px(10), r.top + px(top + 14), dpi, row.category, t);
-            text(r.left + px(28), top, r.right - px(200), row.name, t.text);
+            text(r.left + px(28), top, r.right - px(218), row.name, t.text);
             if (!row.connected)
                 continue;
             if (row.battery >= 0) {
-                RECT bar{r.right - px(190), r.top + px(top + 11), r.right - px(90), r.top + px(top + 17)};
-                gdi_engine::fill(dc, bar, t.border);
-                bar.right = bar.left + px(row.battery);
-                gdi_engine::fill(dc, bar, row.battery <= 20 ? RGB(240, 160, 48) : RGB(60, 179, 113));
+                // Battery shaped icon: outline, terminal and level.
+                const int x = r.right - px(212), y = r.top + px(top + 8);
+                gdi_engine::fill(dc, {x, y, x + px(26), y + px(13)}, t.muted);
+                gdi_engine::fill(dc, {x + px(1), y + px(1), x + px(25), y + px(12)}, t.surface);
+                gdi_engine::fill(dc, {x + px(26), y + px(4), x + px(28), y + px(9)}, t.muted);
+                gdi_engine::fill(dc, {x + px(3), y + px(3), x + px(3) + px(row.battery * 20 / 100), y + px(10)},
+                                 row.battery <= 20 ? RGB(240, 160, 48) : RGB(60, 179, 113));
             }
-            text(r.right - px(86), top, r.right,
+            text(r.right - px(178), top, r.right - px(126),
                  row.battery >= 0 ? std::to_wstring(row.battery) + L" %" : L"Sin dato", t.muted, DT_RIGHT);
         }
         text(r.left, p.status_top, r.right - px(176), p.status, t.muted);
@@ -496,7 +569,19 @@ bool message(HWND, UINT m, WPARAM w, LPARAM, LRESULT &out, void *context) noexce
                 p.nearby = watch(p.state, false);
                 refresh(p);
             } else if (id >= connect_id && id - connect_id < static_cast<int>(p.rows.size()))
-                connect_device(p.state, p.rows[id - connect_id]);
+            {
+                const Row row = p.rows[id - connect_id];
+                if (!row.connected)
+                    connect_device(p.state, row);
+                else {
+                    const bool ok = disconnect_device(*p.state, row.id);
+                    {
+                        std::lock_guard guard(p.state->lock);
+                        p.state->status = ok ? L"Desconectando…" : L"Windows no permitió desconectarlo";
+                    }
+                    refresh(p);
+                }
+            }
             else if (id == yes_id || id == no_id)
                 answer(*p.state, id == yes_id);
             else if (id >= pair_id && id - pair_id < static_cast<int>(p.candidates.size()))

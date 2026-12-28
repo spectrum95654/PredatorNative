@@ -45,7 +45,7 @@ void Collector::processes(const std::atomic<bool> &active) {
     std::vector<Process> rows;
     for (auto &row : names)
         rows.push_back(row.second);
-    const size_t count = (std::min)(rows.size(), size_t(3));
+    const size_t count = (std::min)(rows.size(), size_t(4));
     std::partial_sort(rows.begin(), rows.begin() + count, rows.end(),
                       [](const Process &a, const Process &b) { return a.ram > b.ram; });
     top_ram_.assign(rows.begin(), rows.begin() + count);
