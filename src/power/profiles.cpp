@@ -78,7 +78,8 @@ std::optional<ProfileTransition> cycle_profile(unsigned mask) {
 }
 
 std::optional<ProfileTransition> apply_automatic_profile(unsigned threshold,
-                                                         std::optional<PowerSource> *observed) {
+                                                         std::optional<PowerSource> *observed,
+                                                         std::optional<Profile> *current) {
     if (!valid_eco_threshold(threshold))
         throw std::invalid_argument("Eco threshold");
     OperationLock lock;
@@ -87,10 +88,14 @@ std::optional<ProfileTransition> apply_automatic_profile(unsigned threshold,
     if (observed)
         *observed = power.kind;
     const auto before = read(h);
+    if (current)
+        *current = before;
     auto target = automatic_profile(before, power.kind, power.battery, threshold);
     if (!target)
         return {};
     write_and_verify(h, *target);
+    if (current)
+        *current = *target;
     return ProfileTransition{before, *target};
 }
 }

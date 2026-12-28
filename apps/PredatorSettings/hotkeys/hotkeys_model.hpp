@@ -37,6 +37,7 @@ inline constexpr PowerCard power_card(predator::Profile p, predator::PowerSource
 struct Preferences {
     unsigned profiles = predator::all_profiles_mask;
     unsigned eco_threshold = predator::default_eco_threshold;
+    bool turbo_oc = false; // Overclock GPU en Turbo
 };
 
 constexpr bool valid(Preferences p) noexcept {

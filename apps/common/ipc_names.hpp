@@ -13,6 +13,7 @@ inline constexpr unsigned page_get_message = 0x8000 + 208, page_set_message = 0x
 inline constexpr unsigned touchpad_get_message = 0x8000 + 210;
 inline constexpr unsigned hotkeys_state_message = 0x8000 + 211, hotkeys_profile_message = 0x8000 + 212,
                           hotkeys_profile_error_message = 0x8000 + 213;
+inline constexpr unsigned overclock_error_message = 0x8000 + 214; // wParam: turbo_oc::Result
 // New control IDs must not overlap the existing Hotkeys notifications.
 inline constexpr unsigned touchpad_state_message = 0x8000 + 215,
                           mic_state_message = 0x8000 + 216; // touchpad: 0 unknown, 1 blocked, 2 enabled
@@ -32,7 +33,7 @@ constexpr bool unique_messages() noexcept {
         hotkeys_state_message,   hotkeys_profile_message, hotkeys_profile_error_message,
         touchpad_state_message,  mic_state_message,       touchpad_set_message,
         touchpad_result_message, thermal_watch_message,   thermal_alert_message,
-        thermal_state_message,   touchpad_osd_message};
+        thermal_state_message,   touchpad_osd_message,    overclock_error_message};
     for (unsigned i = 0; i < sizeof(ids) / sizeof(ids[0]); ++i)
         for (unsigned j = i + 1; j < sizeof(ids) / sizeof(ids[0]); ++j)
             if (ids[i] == ids[j])

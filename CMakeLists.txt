@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(PredatorNative VERSION 0.6.31 LANGUAGES CXX)
+project(PredatorNative VERSION 0.6.32 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -64,7 +64,7 @@ file(READ "${PREDATOR_GDI_HEADER_DIR}/GDIWindow.hpp" _predator_window_header)
 file(READ "${PREDATOR_GDI_HEADER_DIR}/GDIEngine.hpp" _predator_glyph_header)
 file(READ "${PREDATOR_GDI_HEADER_DIR}/GDIPopup.hpp" _predator_popup_header)
 if(NOT _predator_window_header MATCHES "set_right_text" OR NOT _predator_glyph_header MATCHES "NightLight,[ \t\r\n]*Leaf" OR NOT _predator_composite_header MATCHES "create_slider_row" OR NOT _predator_list_header MATCHES "reconcile_list_rows" OR NOT _predator_popup_header MATCHES "popup_context_menu_compact")
-  message(FATAL_ERROR "PredatorNative 0.6.31 requires GDIEngine 0.9.24 or compatible (update GDIEngine main).")
+  message(FATAL_ERROR "PredatorNative 0.6.32 requires GDIEngine 0.9.24 or compatible (update GDIEngine main).")
 endif()
 unset(_predator_composite_header)
 unset(_predator_list_header)
@@ -257,6 +257,8 @@ target_sources(PredatorNative PRIVATE
   apps/PredatorSettings/hotkeys/battery_osd.cpp
   apps/PredatorSettings/hotkeys/hotkeys_panel.cpp
   apps/PredatorSettings/hotkeys/hotkeys_task.cpp
+  apps/PredatorSettings/hotkeys/turbo_oc/turbo_oc.cpp
+  apps/PredatorSettings/hotkeys/turbo_oc/turbo_oc_logic.cpp
   apps/PredatorSettings/hotkeys/host/hotkeys_host.cpp
   apps/PredatorSettings/hotkeys/host/hotkeys_host_types.cpp
   apps/PredatorSettings/hotkeys/host/hotkeys_menu.cpp

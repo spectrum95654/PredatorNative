@@ -6,7 +6,7 @@ std::string encode(Preferences p) {
     if (!valid(p))
         throw std::invalid_argument("Hotkeys preferences");
     return "profiles=" + std::to_string(p.profiles) + "\neco_threshold=" + std::to_string(p.eco_threshold) +
-           "\n";
+           "\nturbo_oc=" + (p.turbo_oc ? "1" : "0") + "\n";
 }
 
 Preferences decode(std::string_view content) {
@@ -25,6 +25,16 @@ Preferences decode(std::string_view content) {
     for (char c : value)
         n = n * 10 + static_cast<unsigned>(c - '0');
     Preferences p{n};
+    // turbo_oc es opcional: los settings.ini anteriores no lo tienen.
+    constexpr std::string_view turbo = "turbo_oc=";
+    if (const auto pos = extra.find(turbo); pos != extra.npos) {
+        const auto line = extra.substr(pos);
+        if ((pos && extra[pos - 1] != '\n') || line.size() != turbo.size() + 2 ||
+            (line[turbo.size()] != '0' && line[turbo.size()] != '1') || line.back() != '\n')
+            throw std::runtime_error("Invalid Turbo overclock");
+        p.turbo_oc = line[turbo.size()] == '1';
+        extra = extra.substr(0, pos);
+    }
     if (!extra.empty()) {
         constexpr std::string_view key = "eco_threshold=";
         if (extra.size() <= key.size() || extra.substr(0, key.size()) != key || extra.back() != '\n')

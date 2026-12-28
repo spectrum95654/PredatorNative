@@ -25,11 +25,12 @@ void Host::automatic() {
     menu_query = false;
     direct_result = 254;
     auto_source.reset();
+    auto_profile.reset();
     const auto threshold = prefs.eco_threshold;
     try {
         direct = std::thread([this, threshold] {
             try {
-                auto change = predator::apply_automatic_profile(threshold, &auto_source);
+                auto change = predator::apply_automatic_profile(threshold, &auto_source, &auto_profile);
                 if (change)
                     direct_result = static_cast<unsigned>(change->after);
             } catch (...) {
@@ -48,6 +49,7 @@ void Host::reload() {
     if (runtime)
         runtime->profile_mask(prefs.profiles);
     sync_icon();
+    overclock.enable(prefs.turbo_oc);
     if (old != prefs.eco_threshold)
         schedule_auto();
 }

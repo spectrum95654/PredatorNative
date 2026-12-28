@@ -21,6 +21,10 @@ LRESULT CALLBACK receiver(HWND h, UINT m, WPARAM w, LPARAM l) {
     }
     if (host) {
         try {
+            if (m == WM_ENDSESSION && w) {
+                host->overclock.stop();
+                return 0;
+            }
             if (m == predator_ipc::thermal_alert_message) {
                 host->thermal_alert(w);
                 return 0;
@@ -88,13 +92,16 @@ LRESULT CALLBACK receiver(HWND h, UINT m, WPARAM w, LPARAM l) {
                 return 0;
             }
             if (m == show_profile_message && w <= 4) {
+                host->overclock_profile(static_cast<predator::Profile>(w));
                 host->show(predator::profile_osd(static_cast<predator::Profile>(w)));
                 return 0;
             }
             if (m == WM_POWERBROADCAST)
                 host->power_event(w, l);
-            if (m == WM_APP + 103 && w <= 4)
+            if (m == WM_APP + 103 && w <= 4) {
+                host->overclock_profile(static_cast<predator::Profile>(w));
                 gui_notify(profile_message);
+            }
             if (host->runtime && host->runtime->process(m, w, l)) {
                 if (m == WM_APP + 100 || m == WM_APP + 101)
                     gui_notify(predator_ipc::mic_state_message);

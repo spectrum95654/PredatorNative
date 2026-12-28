@@ -1,5 +1,6 @@
 #pragma once
 // Declaraciones internas compartidas por los módulos de hotkeys_host.
+#include "../turbo_oc/turbo_oc.hpp"
 #include "../../../common/ipc_names.hpp"
 #include "preferences/preferences_store.hpp"
 #include "cooling/thermal/thermal_runtime.hpp"
@@ -83,6 +84,12 @@ struct Host {
     std::optional<predator::OsdState> deferred_osd;
     thermal_runtime::Handle thermal_process, thermal_gate, thermal_clean, thermal_stop_event;
     bool thermal_warned = false;
+    std::optional<predator::Profile> auto_profile; // escrito por `direct`, leído tras join
+    turbo_oc::Resident overclock;
+
+    void overclock_profile(predator::Profile p) {
+        overclock.profile(p == predator::Profile::Turbo);
+    }
 
     std::optional<bool> physical_touch() const noexcept;
 

@@ -1,4 +1,5 @@
 #include "hotkeys_panel.hpp"
+#include "turbo_oc/turbo_oc_logic.hpp"
 
 namespace hotkeys_panel {
 
@@ -49,6 +50,7 @@ void Panel::sync() {
         if (SendMessageW(eco_threshold, CB_GETCURSEL, 0, 0) != prefs.eco_threshold)
             SendMessageW(eco_threshold, CB_SETCURSEL, prefs.eco_threshold, 0);
     }
+    enable(turbo_switch, loaded);
     InvalidateRect(current, nullptr, FALSE);
 }
 
@@ -141,10 +143,13 @@ void Panel::create(HWND h, HFONT f, HFONT title, HFONT values, HFONT battery, in
         auto label = i ? std::to_wstring(i) + L" %" : std::wstring(L"Desactivado");
         SendMessageW(eco_threshold, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
     }
+    // El texto visible se dibuja en paint(); este queda para los lectores de pantalla.
+    turbo_switch = control(L"BUTTON", L"Overclock GPU en Turbo", BS_OWNERDRAW | WS_TABSTOP, 562, turbo_y,
+                           40, 26, turbo_oc_id);
 }
 
 int Panel::height() const {
-    return eco_y + 30 + gap;
+    return turbo_y + 30 + gap;
 }
 
 void Panel::show(bool on) {
@@ -185,10 +190,31 @@ void Panel::paint(HDC dc) {
     if (shown)
         gdi_engine::draw_predator(dc, px(25), px(top + cycle_y + 10), px(16),
                                   gdi_engine::PredatorGlyph::ActionRepeat, dark_ui::fg, dark_ui::bg);
+    if (!shown)
+        return;
+    const auto values = L"+" + std::to_wstring(turbo_oc::core_mhz) + L" / +" +
+                        std::to_wstring(turbo_oc::memory_mhz) + L" MHz";
+    const auto old_font = SelectObject(dc, font);
+    const int old_mode = SetBkMode(dc, TRANSPARENT);
+    const COLORREF old_color = SetTextColor(dc, dark_ui::fg);
+    constexpr UINT flags = DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX;
+    RECT area{px(16), px(top + turbo_y), px(550), px(top + turbo_y + 26)}, size = area;
+    DrawTextW(dc, L"Overclock GPU en Turbo", -1, &size, flags | DT_CALCRECT);
+    DrawTextW(dc, L"Overclock GPU en Turbo", -1, &area, flags);
+    area.left = size.right + px(10);
+    SetTextColor(dc, dark_ui::theme.muted);
+    DrawTextW(dc, values.c_str(), -1, &area, flags);
+    SetTextColor(dc, old_color);
+    SetBkMode(dc, old_mode);
+    SelectObject(dc, old_font);
 }
 
 bool Panel::draw(const DRAWITEMSTRUCT &d) {
     int id = static_cast<int>(d.CtlID);
+    if (id == turbo_oc_id) {
+        gdi_engine::paint_host_toggle(d, prefs.turbo_oc, loaded);
+        return true;
+    }
     if (id == profile_card) {
         gdi_engine::PredatorActiveCardData data;
         std::array<std::wstring, 3> vals{L"—", L"—", L"—"};
@@ -250,6 +276,14 @@ bool Panel::command(int id, int code) {
                 p.eco_threshold = static_cast<unsigned>(n);
                 persist(p);
             }
+        }
+        return true;
+    }
+    if (id == turbo_oc_id) {
+        if (code == BN_CLICKED && loaded) {
+            auto p = prefs;
+            p.turbo_oc = !p.turbo_oc;
+            persist(p);
         }
         return true;
     }

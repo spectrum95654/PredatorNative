@@ -133,6 +133,10 @@ int run(HINSTANCE instance) {
         cb.session = [&](predator::SessionChange s) { host.session_changed(s); };
         host.runtime = std::make_unique<predator::Runtime>(h, WM_APP + 100, std::move(cb),
                                                            predator::Preferences{}, options);
+        // El fallo se muestra solo en el encabezado de la ventana, si está abierta.
+        host.overclock.start([](turbo_oc::Result r) {
+            gui_notify(predator_ipc::overclock_error_message, static_cast<WPARAM>(r));
+        });
         host.reload();
         host.schedule_auto(3000);
         gui_notify(state_message);
@@ -141,6 +145,7 @@ int run(HINSTANCE instance) {
                 return;
             host.release_thermal();
             host.closing = true;
+            host.overclock.stop();
             KillTimer(h, auto_profile_timer);
             host.cancel_battery_osd();
             host.cancel_resume_rgb();

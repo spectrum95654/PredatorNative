@@ -44,6 +44,8 @@ void Host::finish_direct() {
     }
     if (auto_query) {
         auto_query = false;
+        if (auto_profile)
+            overclock_profile(*auto_profile);
         // A newer power change is still settling: its own run will show the charger.
         if (!auto_pending)
             charger_known();
@@ -58,6 +60,8 @@ void Host::finish_direct() {
     }
     if (auto_pending)
         schedule_auto();
+    if (direct_result <= 14) // cambio desde la bandeja; +10 si ya estaba puesto
+        overclock_profile(static_cast<predator::Profile>(direct_result % 10));
     if (direct_result <= 4)
         show(predator::profile_osd(static_cast<predator::Profile>(direct_result)));
     gui_notify(profile_message);

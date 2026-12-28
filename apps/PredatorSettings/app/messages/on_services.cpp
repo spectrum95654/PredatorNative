@@ -1,5 +1,6 @@
 // Avisos de térmica, atajos, micrófono y touchpad.
 #include "handlers.hpp"
+#include "../../hotkeys/turbo_oc/turbo_oc_logic.hpp"
 
 namespace app::messages {
 std::optional<LRESULT> on_services(HWND h, UINT msg, WPARAM w, LPARAM l) {
@@ -31,6 +32,11 @@ std::optional<LRESULT> on_services(HWND h, UINT msg, WPARAM w, LPARAM l) {
     }
     case hotkeys_host::profile_error_message:
         ui_status::show(h, L"Perfil no confirmado");
+        return 0;
+    case predator_ipc::overclock_error_message:
+        ui_status::show(h, static_cast<turbo_oc::Result>(w) == turbo_oc::Result::ApplyFailed
+                               ? L"No se pudo aplicar el overclock de GPU."
+                               : L"No se pudo quitar el overclock de GPU.");
         return 0;
     case predator_ipc::mic_state_message:
         if (ui.controls_page && ui.controls.panel)

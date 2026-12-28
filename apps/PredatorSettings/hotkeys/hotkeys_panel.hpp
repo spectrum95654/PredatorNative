@@ -17,16 +17,17 @@ namespace hotkeys_panel {
 inline constexpr int gap = predator::settings::layout::vertical_gap;
 inline constexpr int card_y = 19 + gap, select_y = card_y + hotkeys_model::layout::card_height + gap,
                      tiles_y = select_y + 17 + gap, cycle_y = tiles_y + 60 + gap,
-                     checks_y = cycle_y + 23 + gap, eco_y = checks_y + 24 + gap;
+                     checks_y = cycle_y + 23 + gap, eco_y = checks_y + 24 + gap,
+                     turbo_y = eco_y + 30 + gap;
 inline constexpr int profile_card = 820, tile = 821, cycle = 826;
-inline constexpr int eco_threshold_id = 841;
+inline constexpr int eco_threshold_id = 841, turbo_oc_id = 842;
 inline constexpr GUID source_guid = {
     0x5d3e9a59, 0xe9d5, 0x4b00, {0xa6, 0xbd, 0xff, 0x34, 0xff, 0x51, 0x65, 0x48}};
 inline constexpr GUID percent_guid = {
     0xa7ad8041, 0xb45a, 0x4cae, {0x87, 0xa3, 0xee, 0xcb, 0xb4, 0x68, 0xa9, 0xe1}};
 
 class Panel {
-    HWND parent{}, current{}, eco_threshold{};
+    HWND parent{}, current{}, eco_threshold{}, turbo_switch{};
     std::array<HWND, 5> tiles{}, cycles{};
     std::vector<HWND> controls;
     HFONT font{}, heading{}, value_font{}, battery_font{};

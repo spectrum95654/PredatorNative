@@ -66,3 +66,7 @@ get_property(_tests DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
 foreach(test_target IN LISTS _tests)
   target_link_libraries(${test_target} PRIVATE predator_models)
 endforeach()
+
+add_executable(turbo_oc_tests turbo_oc_tests.cpp ${PROJECT_SOURCE_DIR}/apps/PredatorSettings/hotkeys/turbo_oc/turbo_oc_logic.cpp)
+target_include_directories(turbo_oc_tests PRIVATE ${PROJECT_SOURCE_DIR}/apps/PredatorSettings)
+add_test(NAME turbo_oc COMMAND turbo_oc_tests)

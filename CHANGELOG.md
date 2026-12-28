@@ -1,3 +1,12 @@
+# v0.6.32 — Overclock GPU en Turbo
+
+- Perfiles: switch bajo Eco automático, apagado por defecto y guardado en `settings.ini` (`turbo_oc`).
+- En Turbo aplica +100 MHz de núcleo y +200 MHz de memoria (NVML) y confirma por lectura, con hasta 3 intentos.
+- Se quita al salir de Turbo, apagar el switch, detener el proceso residente o cerrar sesión.
+- Si falla, el aviso sale en el encabezado de la ventana abierta.
+- Sin OC puesto y con el switch apagado no se usa NVML. El proceso residente es el único que lo usa.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.31 — Ventana Bluetooth
 
 - Iconos por tipo de dispositivo y en los botones; altura autoajustable.
