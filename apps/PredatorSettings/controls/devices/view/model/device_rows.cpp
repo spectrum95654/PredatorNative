@@ -174,22 +174,55 @@ void Panel::layout() {
         y += row_height(i);
     }
     fit_scroll(window, anchor, dpi, area, panel_width, y + 4, header_height, bar);
+    // Batch child-window moves and suppress their implicit redraws. The old
+    // parent-wide invalidation plus one invalidation per child made the fixed
+    // header and every row repaint on each wheel tick.
+    HDWP batch = BeginDeferWindowPos(static_cast<int>(lines.size()));
     size_t next = 0;
+    bool batched = batch != nullptr;
     for (size_t i = 0; i < rows.size(); ++i) {
         if (rows[i].item < 0)
             continue;
         const int height = row_height(i);
         int top = tops[i];
         const bool in = scroll_row(bar, top, height, header_height);
-        if (next < lines.size()) {
-            gdi_engine::place(lines[next], area.left, area.top + px(top), area.right - area.left, px(height));
-            ShowWindow(lines[next], in ? SW_SHOW : SW_HIDE);
-            ++next;
+        if (next >= lines.size())
+            break;
+        const HWND line = lines[next++];
+        if (!IsWindow(line) || !batched)
+            continue;
+        const UINT visibility = in ? SWP_SHOWWINDOW : SWP_HIDEWINDOW;
+        batch = DeferWindowPos(batch, line, nullptr, area.left, area.top + px(top),
+                               area.right - area.left, px(height),
+                               SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW | visibility);
+        if (!batch)
+            batched = false;
+    }
+    if (batched) {
+        EndDeferWindowPos(batch);
+    } else {
+        // A failed batch is not partially applied; redo every row sequentially.
+        next = 0;
+        for (size_t i = 0; i < rows.size() && next < lines.size(); ++i) {
+            if (rows[i].item < 0)
+                continue;
+            const int height = row_height(i);
+            int top = tops[i];
+            const bool in = scroll_row(bar, top, height, header_height);
+            const HWND line = lines[next++];
+            if (!IsWindow(line))
+                continue;
+            gdi_engine::place(line, area.left, area.top + px(top), area.right - area.left, px(height));
+            ShowWindow(line, in ? SW_SHOWNA : SW_HIDE);
         }
     }
-    InvalidateRect(window, nullptr, FALSE);
-    for (HWND line : lines)
-        if (IsWindow(line))
+
+    // Repaint only the scrolling viewport; the title/header stays untouched.
+    RECT viewport{area.left, area.top + px(header_height), area.right, area.top + px(popup_limit)};
+    InvalidateRect(window, &viewport, FALSE);
+    for (HWND line : lines) {
+        if (IsWindow(line) && IsWindowVisible(line))
             InvalidateRect(line, nullptr, FALSE);
+    }
 }
 } // namespace devices_panel

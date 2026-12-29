@@ -1,3 +1,10 @@
+# v0.6.68 — Repintado del panel Dispositivos conectados
+
+- Agrupa los cambios de posición y visibilidad de las filas con `DeferWindowPos`, suprimiendo los repintados implícitos durante el desplazamiento.
+- Evita invalidar toda la ventana: solo se invalida el viewport de la lista y se repintan las filas visibles.
+- Mantiene fija la cabecera y conserva el comportamiento de expansión, ocultación de filas y barra de desplazamiento.
+- La compilación MSVC x64 y la comprobación visual del desplazamiento quedan pendientes de validar.
+
 # v0.6.67 — Primitivas de dibujo y batería en carga
 
 - Los marcos de validación de Energía CPU y los separadores de la fila térmica usan `gdi_engine::fill`; PredatorNative conserva los colores y las decisiones visuales.
