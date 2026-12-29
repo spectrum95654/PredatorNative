@@ -1,6 +1,6 @@
 # PredatorNative
 
-**v0.6.63 · Windows x64 · C++17 / Win32**
+**v0.6.64 · Windows x64 · C++17 / Win32**
 
 Aplicación nativa de control de hardware Acer Predator, desarrollada por **Abel Elias Ledo Amachi**. Sustituye las funciones de control investigadas sin depender de PredatorSense original, sus servicios ni sus recursos gráficos. No es una herramienta de inventario del sistema.
 
@@ -66,6 +66,12 @@ Consulta [Auditoría](docs/AUDIT.md) para los 24 puntos, cambios de protocolo y 
 - [Historial de cambios](CHANGELOG.md)
 
 **Autor:** Abel Elias Ledo Amachi. Este paquete no contiene una licencia explícita; no presupone derechos adicionales de redistribución.
+
+## Rendimiento compacto (v0.6.64)
+
+- Se conserva la distribución original del popup de 580 px: CPU/GPU en dos columnas, RAM dentro de la tarjeta CPU, procesos en dos columnas y Red/Disco en la franja inferior.
+- Se reduce la altura de las tarjetas, los espacios verticales y las filas de procesos; no se añaden métricas, gráficos históricos ni nuevas fuentes de telemetría.
+- La altura del popup se ajusta al contenido compacto y conserva el pie con temperatura auxiliar y tiempo de encendido.
 
 ## Motor gráfico
 

@@ -1,3 +1,10 @@
+# v0.6.64 — Popup Rendimiento más compacto
+
+- Conserva la distribución existente: CPU/GPU arriba, RAM dentro de CPU, procesos en dos columnas y Red/Disco abajo.
+- Reduce alturas, separaciones y filas para aprovechar mejor el espacio sin eliminar métricas ni incorporar datos nuevos.
+- Ajusta la altura del popup al nuevo contenido; conserva sensores auxiliares y tiempo de encendido.
+- Pendiente: compilación MSVC x64 y validación visual en Windows.
+
 # v0.6.63 — Inclusión explícita de GDICanvas
 
 - Incluye directamente la cabecera pública `GDICanvas.hpp` en la implementación de la tarjeta Sistema; no depende de inclusiones transitivas.
