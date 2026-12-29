@@ -18,7 +18,7 @@ constexpr bool unique() noexcept {
     const std::array<int, 17> ids{{select_base, select_base + 1, select_base + 2, select_base + 3,
                                    select_base + 4, select_base + 5, battery_expand, cal_start, cal_cancel,
                                    cal_yes, cal_no, prefs_expand, prefs_reset, hardware_info, prefs_export,
-                                   prefs_import}};
+                                   prefs_import, windows_update}};
     for (std::size_t i = 0; i < ids.size(); ++i) {
         if (ids[i] == timer_switch)
             return false;
