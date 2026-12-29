@@ -57,7 +57,7 @@ struct Bstr {
 
 std::wstring hex(HRESULT hr) {
     wchar_t value[32]{};
-    swprintf_s(value, L"0x%08lX", static_cast<unsigned long>(hr));
+    swprintf_s(value, _countof(value), L"0x%08lX", static_cast<unsigned long>(hr));
     return value;
 }
 
@@ -246,7 +246,7 @@ HRESULT scan(IUpdateSearcher *searcher, bool hidden, std::vector<Update> &out,
             if (SUCCEEDED(driver->get_DriverVerDate(&date)) &&
                 VariantTimeToSystemTime(date, &system_time)) {
                 wchar_t value[32]{};
-                swprintf_s(value, L"%02u/%02u/%04u", system_time.wDay, system_time.wMonth,
+                swprintf_s(value, _countof(value), L"%02u/%02u/%04u", system_time.wDay, system_time.wMonth,
                            system_time.wYear);
                 update.date = value;
             }
