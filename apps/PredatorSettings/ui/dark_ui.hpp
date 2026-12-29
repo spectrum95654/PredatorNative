@@ -33,6 +33,7 @@ static_assert(application_theme(false).background == RGB(255, 255, 255));
 static_assert(application_theme(true).background == window_theme(true).background);
 inline auto theme = application_theme(false);
 inline COLORREF bg = theme.background, line = theme.border, fg = theme.text, blue = theme.accent;
+inline HardwarePalette semantic_colors() noexcept { return hardware_palette(theme, dark_mode); }
 inline constexpr int text_px = standard_visual_metrics.text_size, help_px = font_secondary,
                      value_px = font_value, battery_px = font_battery_value;
 inline bool dark_mode = false;
