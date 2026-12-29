@@ -6,7 +6,7 @@
 // Ajustes térmicos en un panel flotante que se abre bajo la tuerca.
 namespace thermal_panel {
 namespace {
-constexpr int title_height = 30, row_height = 36, box_width = 180, gap = 10;
+constexpr int title_height = 30, row_height = 36, box_width = 140, gap = 8;
 constexpr const wchar_t *labels[]{L"Perfil", L"Intervalo de bajada", L"Retardo de subida",
                                   L"Histéresis térmica", L"Paso de velocidad"};
 

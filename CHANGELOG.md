@@ -1,3 +1,8 @@
+# v0.6.69 — Panel de ajustes térmicos más compacto
+
+- Reduce el ancho de los selectores de ajustes térmicos de 180 a 140 px y el espacio entre columnas de 10 a 8 px.
+- Mantiene las etiquetas, opciones, controles, distribución vertical y comportamiento del panel.
+
 # v0.6.68 — Repintado del panel Dispositivos conectados
 
 - Agrupa los cambios de posición y visibilidad de las filas con `DeferWindowPos`, suprimiendo los repintados implícitos durante el desplazamiento.
