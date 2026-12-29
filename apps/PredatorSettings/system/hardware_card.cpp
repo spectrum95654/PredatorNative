@@ -1,4 +1,5 @@
 #include "hardware_card.hpp"
+#include <GDICanvas.hpp>
 
 namespace hardware_card {
 

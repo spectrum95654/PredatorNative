@@ -1,3 +1,8 @@
+# v0.6.63 — Inclusión explícita de GDICanvas
+
+- Incluye directamente la cabecera pública `GDICanvas.hpp` en la implementación de la tarjeta Sistema; no depende de inclusiones transitivas.
+- Incrementa la versión de PredatorNative.
+
 # v0.6.62 — Reutilización de PaintCanvas en la tarjeta Sistema
 
 - La tarjeta de información del sistema utiliza `gdi_engine::PaintCanvas` para coordenadas DIP, texto y marcos con fondo, cara y borde.
