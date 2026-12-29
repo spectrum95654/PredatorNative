@@ -7,6 +7,7 @@
 #include <oleauto.h>
 #include <algorithm>
 #include <cstdio>
+#include <new>
 #include <utility>
 
 using Microsoft::WRL::ComPtr;
