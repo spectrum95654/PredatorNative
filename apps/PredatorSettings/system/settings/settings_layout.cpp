@@ -174,7 +174,8 @@ void layout_sections(HWND h) {
     }
     place(ui.prefs_header, 312, pref);
     const int battery_end = ui.expanded
-                                ? settings::layout::expanded_panel_height
+                                ? settings::layout::expanded_panel_height +
+                                      (ui.cal_confirm ? settings::layout::calibration_confirm_height : 0)
                                 : settings::layout::battery_header_y + settings::layout::battery_header_height;
     const int prefs_end = settings::layout::prefs_top(false) +
                           settings::layout::prefs_body_end(ui.prefs_open);
