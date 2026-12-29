@@ -7,7 +7,7 @@ Esta actualización inicia la evolución del apartado de dispositivos a un inven
 - `apps/PredatorSettings/controls/devices/core/device_core.hpp/.cpp`: modelo independiente de Windows (`DeviceRecord`, categoría, transporte y estado) y `Registry`.
 - `Registry::replace`: normaliza la identidad sin distinguir mayúsculas/minúsculas, elimina duplicados exactos y calcula altas, bajas y modificaciones.
 - Los proveedores Windows completan el modelo común y la vista consume el snapshot registrado.
-- La vista mantiene ocho grupos, pero ya no es propietaria de la identidad del hardware.
+- La vista mantiene once grupos, pero ya no es propietaria de la identidad del hardware.
 
 ## Datos detectados
 
@@ -21,6 +21,9 @@ Esta actualización inicia la evolución del apartado de dispositivos a un inven
 | Red | Adaptadores activos e inactivos, tipo, IPv4, MAC, velocidades de enlace y SSID/calidad para Wi-Fi a través de `wifi_popup::link_summary`. |
 | Almacenamiento | Discos físicos consultados con `IOCTL_STORAGE_QUERY_PROPERTY` y volúmenes lógicos separados con GUID de volumen, letra, etiqueta y espacio libre/total. |
 | USB4 / Thunderbolt | Se conserva el criterio de detección de `USB4DEVICEROUTER` y se incorporan los metadatos comunes. |
+| Impresoras y escáneres | Clases PnP `Printer` e `Image`; los dispositivos de imagen con servicio `usbvideo` se clasifican como cámaras. |
+| Cámaras y webcams | Clase PnP `Camera` y dispositivos que usan el servicio UVC `usbvideo`. |
+| Teclados y ratones | Clases PnP `Keyboard` y `Mouse`; se excluyen las interfaces HID genéricas para evitar llenar el inventario con colecciones internas. |
 
 ## Actualización y rendimiento
 
