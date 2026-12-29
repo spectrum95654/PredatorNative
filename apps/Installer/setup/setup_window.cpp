@@ -25,10 +25,10 @@ void error(HWND h, const char *s) {
     dialog.message = message.c_str();
     dialog.kind = gdi_engine::DialogKind::Error;
     dialog.accept = L"Aceptar";
-    auto result = h && IsWindow(h) ? gdi_engine::show_dialog(h, dialog) : gdi_engine::DialogResult::Failed;
-    if (result == gdi_engine::DialogResult::Failed)
-        result = gdi_engine::show_standalone_dialog(dialog);
-    if (result == gdi_engine::DialogResult::Failed) {
+    auto dialog_result = h && IsWindow(h) ? gdi_engine::show_dialog(h, dialog) : gdi_engine::DialogResult::Failed;
+    if (dialog_result == gdi_engine::DialogResult::Failed)
+        dialog_result = gdi_engine::show_standalone_dialog(dialog);
+    if (dialog_result == gdi_engine::DialogResult::Failed) {
         OutputDebugStringW(message.c_str());
         OutputDebugStringW(L"\n");
     }
@@ -78,7 +78,7 @@ HWND action(HWND h, int id, const wchar_t *label, gdi_engine::Action glyph, gdi_
     return button;
 }
 
-void enabled(HWND h, bool value) {
+void enabled(bool value) {
     EnableWindow(install_button, value && !removing);
     EnableWindow(remove_button, value && (removing || !owner().empty()));
     EnableWindow(close_button, value);
@@ -141,8 +141,8 @@ LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
             RECT client{};
             GetClientRect(h, &client);
             header.place(client.right, GetDpiForSystem());
-            auto title = ctl(h, L"STATIC", L"Instalación y mantenimiento", 0, 16, 42, 686, 24,
-                             0); // Regular, like the rest of the ecosystem.
+            ctl(h, L"STATIC", L"Instalación y mantenimiento", 0, 16, 42, 686, 24,
+                0); // Regular, like the rest of the ecosystem.
             ctl(h, L"STATIC", L"PredatorNative v" PREDATOR_VERSION_W L" · Acer PHN16-73 · x64", 0, 16, 69,
                 686, 20, 0);
             ctl(h, L"STATIC", display_path.c_str(), SS_ENDELLIPSIS, 16, 93, 686, 20, 0);
@@ -175,7 +175,7 @@ LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
                                    gdi_engine::ActionRole::Danger, 184, 132);
             close_button = action(h, IDCANCEL, L"Cerrar", gdi_engine::Action::Close,
                                   gdi_engine::ActionRole::Secondary, 606, 96);
-            enabled(h, true);
+            enabled(true);
             log(gdi_engine::LogSeverity::Info, L"Listo. Selecciona la operación que deseas realizar.");
             return 0;
         }
@@ -245,7 +245,7 @@ LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
             log(gdi_engine::LogSeverity::Info, operation_remove
                                                    ? L"Desinstalando PredatorNative…"
                                                    : L"Instalando / actualizando PredatorNative…");
-            enabled(h, false);
+            enabled(false);
             try {
                 operation = std::thread([choices] {
                     try {

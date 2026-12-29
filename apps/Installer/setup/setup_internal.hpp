@@ -128,7 +128,7 @@ void log(gdi_engine::LogSeverity severity, const wchar_t *text);
 HWND action(HWND h, int id, const wchar_t *label, gdi_engine::Action glyph, gdi_engine::ActionRole role,
             int x, int w);
 
-void enabled(HWND h, bool value);
+void enabled(bool value);
 
 void show_credits(HWND h);
 

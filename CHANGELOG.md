@@ -1,3 +1,9 @@
+# v0.6.60 — Limpieza de advertencias del instalador
+
+- Renombra la variable local del resultado del diálogo para evitar C4459 con `setup_app::result`.
+- Elimina el parámetro no utilizado de `enabled` y la variable local `title` no utilizada.
+- Actualiza la versión del proyecto; no cambia el comportamiento ni el flujo del instalador.
+
 # v0.6.59 — Integración de GDIList en Windows Update Hide
 
 - Sustituye el LISTBOX de texto por una lista de propietario-dibujo basada en las primitivas públicas de GDIEngine: medición DPI, filas con título, metadatos, tamaño, estado y selección visual.
