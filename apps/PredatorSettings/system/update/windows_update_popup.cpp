@@ -148,9 +148,9 @@ std::wstring size_text(const Update &update) {
         return L"Tamaño no informado";
     wchar_t value[64]{};
     if (update.bytes >= 1024ull * 1024ull)
-        swprintf_s(value, L"%.1f MB", static_cast<double>(update.bytes) / 1048576.0);
+        swprintf_s(value, _countof(value), L"%.1f MB", static_cast<double>(update.bytes) / 1048576.0);
     else
-        swprintf_s(value, L"%.0f KB", static_cast<double>(update.bytes) / 1024.0);
+        swprintf_s(value, _countof(value), L"%.0f KB", static_cast<double>(update.bytes) / 1024.0);
     return value;
 }
 
