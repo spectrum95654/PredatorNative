@@ -1,3 +1,13 @@
+# v0.6.56 — Windows Update Hide integrado en Sistema
+
+- Nuevo botón «Windows Update Hide» dentro de Sistema; abre un panel flotante de GDIEngine, no una ventana independiente ni un módulo de navegación nuevo.
+- Búsqueda WUA en segundo plano, filtros Todas/Disponibles/Ocultas, búsqueda por nombre/KB/fabricante, selección múltiple y detalle técnico.
+- Ocultar y restaurar actualizaciones seleccionadas; cada cambio se verifica por Update ID y revisión.
+- Las actualizaciones obligatorias están protegidas contra ocultación. No se instala ninguna actualización, no se modifican políticas globales, servicios, tareas ni cachés.
+- El panel conserva la interacción y el foco mediante el ciclo de foco de GDIEngine; Tab recorre sus controles, Esc o clic exterior lo cierra y el foco vuelve al botón de Sistema.
+- La búsqueda usa COM/WUA en un hilo de trabajo; cerrar el panel solicita cancelar la búsqueda y espera la liberación segura del trabajo.
+- Pendiente: compilación MSVC x64 y validación real de búsqueda, ocultación/restauración, cancelación, DPI y foco.
+
 # v0.6.55 — Inventario de dispositivos ampliado
 
 - Se añaden categorías PnP para impresoras/escáneres, cámaras/webcams y teclados/ratones.
