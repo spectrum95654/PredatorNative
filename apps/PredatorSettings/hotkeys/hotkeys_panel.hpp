@@ -15,10 +15,11 @@
 
 namespace hotkeys_panel {
 inline constexpr int gap = predator::settings::layout::vertical_gap;
+// Every label is 18 high and every row is separated by the same gap.
 inline constexpr int card_y = 19 + gap, select_y = card_y + hotkeys_model::layout::card_height + gap,
-                     tiles_y = select_y + 17 + gap, checks_y = tiles_y + 60 + 2,
-                     source_label_y = checks_y + 26 + gap, source_y = source_label_y + 19, eco_y = source_y + 28 + gap,
-                     turbo_y = eco_y + 30 + gap;
+                     tiles_y = select_y + 18 + gap, checks_y = tiles_y + 60 + gap,
+                     source_label_y = checks_y + 26 + gap, source_y = source_label_y + 18 + gap,
+                     eco_y = source_y + 30 + gap, turbo_y = eco_y + 30 + gap;
 inline constexpr int profile_card = 820, tile = 821, cycle = 826;
 inline constexpr int eco_threshold_id = 841, turbo_oc_id = 842, ac_profile_id = 843, battery_profile_id = 844;
 inline constexpr GUID source_guid = {

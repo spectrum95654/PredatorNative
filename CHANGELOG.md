@@ -1,3 +1,8 @@
+# v0.6.51 — Detalles de Perfiles
+
+- Eco automático indica batería / USB-C PD, iconos de GDIEngine en cada fila y espaciado vertical uniforme.
+- Pendiente: compilación MSVC y validación visual en el equipo.
+
 # v0.6.50 — Perfiles
 
 - Ciclo bajo cada mosaico, perfil al conectar cargador o usar batería y Eco automático con deslizador (mínimo 30 %).

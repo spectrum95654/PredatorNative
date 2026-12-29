@@ -57,8 +57,8 @@ void Panel::sync() {
 }
 
 void Panel::eco_text(unsigned n) {
-    const auto text = n ? L"Eco automático: al " + std::to_wstring(n) + L" % de batería"
-                        : std::wstring(L"Eco automático: desactivado");
+    const auto text = L"Eco automático (batería / USB-C PD): " +
+                      (n ? std::to_wstring(n) + L" %" : std::wstring(L"desactivado"));
     SetWindowTextW(eco_label, text.c_str());
     InvalidateRect(eco_label, nullptr, TRUE);
 }
@@ -147,10 +147,10 @@ void Panel::create(HWND h, HFONT f, HFONT title, HFONT values, HFONT battery, in
     battery_font = battery;
     dpi = d;
     top = y;
-    control(L"STATIC", L"Perfiles de rendimiento", 0, 16, 0, 586, 19, 0, true);
+    control(L"STATIC", L"Perfiles de rendimiento", 0, 38, 0, 564, 19, 0, true);
     current = control(L"BUTTON", L"Perfil actual", BS_OWNERDRAW, 16, card_y, 586,
                       hotkeys_model::layout::card_height, profile_card);
-    control(L"STATIC", L"Seleccionar perfil · Ciclo: los que recorre la tecla", 0, 16, select_y, 586, 17);
+    control(L"STATIC", L"Seleccionar perfil · Ciclo: los que recorre la tecla", 0, 38, select_y, 564, 18);
     for (unsigned i = 0; i < 5; ++i)
         tiles[i] = control(L"BUTTON", hotkeys_model::names[i], BS_OWNERDRAW | WS_TABSTOP,
                            16 + 118 * static_cast<int>(i), tiles_y, 114, 60, tile + static_cast<int>(i));
@@ -163,8 +163,8 @@ void Panel::create(HWND h, HFONT f, HFONT title, HFONT values, HFONT battery, in
         SendMessageW(cycles[i], WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
         controls.push_back(cycles[i]);
     }
-    control(L"STATIC", L"Con cargador", 0, 16, source_label_y, 289, 17);
-    control(L"STATIC", L"En batería", 0, 313, source_label_y, 289, 17);
+    control(L"STATIC", L"Con cargador", 0, 38, source_label_y, 267, 18);
+    control(L"STATIC", L"En batería / USB-C PD", 0, 335, source_label_y, 267, 18);
     ac_combo = control(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, 16, source_y, 289, 200, ac_profile_id);
     battery_combo =
         control(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, 313, source_y, 289, 200, battery_profile_id);
@@ -173,14 +173,14 @@ void Panel::create(HWND h, HFONT f, HFONT title, HFONT values, HFONT battery, in
         for (unsigned i = 0; i < (combo == ac_combo ? 5u : 3u); ++i)
             SendMessageW(combo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(hotkeys_model::names[i]));
     }
-    eco_label = control(L"STATIC", L"Eco automático", 0, 16, eco_y + 4, 270, 22);
+    eco_label = control(L"STATIC", L"Eco automático", 0, 38, eco_y + 6, 306, 18);
     // Position 0 disables it; 1 to 71 stand for 30 % to 100 %.
-    eco_threshold = control(TRACKBAR_CLASSW, L"Eco automático", TBS_HORZ | TBS_NOTICKS | WS_TABSTOP, 290, eco_y,
-                            312, 30, eco_threshold_id);
+    eco_threshold = control(TRACKBAR_CLASSW, L"Eco automático", TBS_HORZ | TBS_NOTICKS | WS_TABSTOP, 350, eco_y,
+                            252, 30, eco_threshold_id);
     SendMessageW(eco_threshold, TBM_SETRANGE, TRUE, MAKELPARAM(0, 71));
     SendMessageW(eco_threshold, TBM_SETPAGESIZE, 0, 5);
     // El texto visible se dibuja en paint(); este queda para los lectores de pantalla.
-    turbo_switch = control(L"BUTTON", L"Overclock GPU en Turbo", BS_OWNERDRAW | WS_TABSTOP, 562, turbo_y,
+    turbo_switch = control(L"BUTTON", L"Overclock GPU en Turbo", BS_OWNERDRAW | WS_TABSTOP, 562, turbo_y + 2,
                            40, 26, turbo_oc_id);
 }
 
@@ -225,13 +225,26 @@ void Panel::visible(bool on) {
 void Panel::paint(HDC dc) {
     if (!shown)
         return;
+    // One icon in front of each row title, centred on its text.
+    const auto icon = [&](int x, int y, gdi_engine::Glyph glyph) {
+        gdi_engine::draw(dc, px(x), px(top + y), px(16), glyph, dark_ui::fg, dark_ui::bg);
+    };
+    const auto predator_icon = [&](int x, int y, gdi_engine::PredatorGlyph glyph) {
+        gdi_engine::draw_predator(dc, px(x), px(top + y), px(16), glyph, dark_ui::fg, dark_ui::bg);
+    };
+    predator_icon(25, 9, gdi_engine::PredatorGlyph::ModuleProfiles);
+    icon(25, select_y + 9, gdi_engine::Glyph::Gauge);
+    predator_icon(25, source_label_y + 9, gdi_engine::PredatorGlyph::ExtraAcPlug);
+    predator_icon(322, source_label_y + 9, gdi_engine::PredatorGlyph::ActionBattery);
+    icon(25, eco_y + 15, gdi_engine::Glyph::Leaf);
+    predator_icon(25, turbo_y + 15, gdi_engine::PredatorGlyph::PowerGpu);
     const auto values = L"GPU +" + std::to_wstring(turbo_oc::core_mhz) + L" · VRAM +" +
                         std::to_wstring(turbo_oc::memory_mhz) + L" MHz";
     const auto old_font = SelectObject(dc, font);
     const int old_mode = SetBkMode(dc, TRANSPARENT);
     const COLORREF old_color = SetTextColor(dc, dark_ui::fg);
     constexpr UINT flags = DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX;
-    RECT area{px(16), px(top + turbo_y), px(550), px(top + turbo_y + 26)}, size = area;
+    RECT area{px(38), px(top + turbo_y), px(550), px(top + turbo_y + 30)}, size = area;
     DrawTextW(dc, L"Overclock GPU en Turbo", -1, &size, flags | DT_CALCRECT);
     DrawTextW(dc, L"Overclock GPU en Turbo", -1, &area, flags);
     area.left = size.right + px(10);
