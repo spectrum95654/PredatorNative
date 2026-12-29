@@ -46,8 +46,43 @@ void pnp(std::vector<Category> &groups) {
         if (reg != INVALID_HANDLE_VALUE)
             RegCloseKey(reg);
         const bool serial = com_name(port);
-        const bool isusb = begins(id, L"USB\\VID_") && id.find(L"&MI_") == std::wstring::npos;
         const auto service = upper(property(list.h, dev, SPDRP_SERVICE));
+        const auto device_class = upper(property(list.h, dev, SPDRP_CLASS));
+        const bool isusb = begins(id, L"USB\\VID_") && id.find(L"&MI_") == std::wstring::npos;
+
+        // Classify common peripherals before the generic USB bucket.
+        devices_core::Category special = devices_core::Category::Count;
+        if (device_class == L"PRINTER") {
+            special = devices_core::Category::PrinterScanner;
+        } else if (device_class == L"CAMERA" || service == L"USBVIDEO") {
+            special = devices_core::Category::Camera;
+        } else if (device_class == L"IMAGE") {
+            // Legacy image-class devices are commonly scanners; UVC cameras
+            // are identified by the USB video service above.
+            special = devices_core::Category::PrinterScanner;
+        } else if (device_class == L"KEYBOARD" || device_class == L"MOUSE") {
+            special = devices_core::Category::Hid;
+        }
+
+        if (special != devices_core::Category::Count) {
+            devices_core::Transport transport = devices_core::Transport::Unknown;
+            if (begins(id, L"USB\\"))
+                transport = devices_core::Transport::Usb;
+            else if (begins(id, L"BTHENUM\\") || begins(id, L"BTHLEDEVICE\\"))
+                transport = devices_core::Transport::Bluetooth;
+            const wchar_t *kind = device_class == L"KEYBOARD" ? L"Teclado"
+                                : device_class == L"MOUSE" ? L"Ratón"
+                                : device_class == L"CAMERA" || service == L"USBVIDEO" ? L"Cámara"
+                                : device_class == L"IMAGE" ? L"Escáner / imagen"
+                                : L"Impresora";
+            Item item{instance, name, kind, L"", property(list.h, dev, SPDRP_MFG),
+                      driver_version(list.h, dev), instance};
+            enrich(item, list.h, dev, special, transport);
+            const size_t target = special == devices_core::Category::PrinterScanner ? 8
+                                : special == devices_core::Category::Camera ? 9 : 10;
+            groups[target].items.push_back(std::move(item));
+            continue;
+        }
         if (service == L"USB4DEVICEROUTER") {
             DEVINST parent{};
             wchar_t parent_service[128]{};
