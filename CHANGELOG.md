@@ -1,3 +1,9 @@
+# v0.6.70 — Alineación de controles RGB
+
+- Unifica la altura visual de los deslizadores de brillo y velocidad con el selector de dirección.
+- Centra verticalmente los campos numéricos respecto a esa misma línea de controles.
+- Conserva las columnas, separaciones, orden y comportamiento de los controles.
+
 # v0.6.69 — Panel de ajustes térmicos más compacto
 
 - Reduce el ancho de los selectores de ajustes térmicos de 180 a 140 px y el espacio entre columnas de 10 a 8 px.

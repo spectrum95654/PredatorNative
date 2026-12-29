@@ -120,6 +120,7 @@ void page_display() {
                          gdi_engine::is_rounded_dropdown(c) ? px(30) : px(ht), SWP_NOZORDER | SWP_NOACTIVATE);
     };
     constexpr int width = 190; // Brightness, speed and direction share one row.
+    constexpr int control_height = 30, value_height = 25;
     move(ui.effect_label, 16, l.effect_label, settings::layout::content, 18);
     const int effects_shown = ui.page == 0 ? 9 : 4;
     for (int i = 0; i < 9; ++i) {
@@ -131,11 +132,13 @@ void page_display() {
         style_effect_button(i, effects[i] == r.mode);
     }
     move(ui.brightness_label, 16, l.brightness_label, width, 18);
-    move(r.brightness, 16, l.brightness, width - 58, 28);
-    move(r.brightness_value, 16 + width - 48, l.brightness, 48, 25);
+    move(r.brightness, 16, l.brightness, width - 58, control_height);
+    move(r.brightness_value, 16 + width - 48, l.brightness + (control_height - value_height) / 2, 48,
+         value_height);
     move(ui.speed_label, 214, l.speed_label, width, 18);
-    move(r.speed, 214, l.speed, width - 58, 28);
-    move(r.speed_value, 214 + width - 48, l.speed, 48, 25);
+    move(r.speed, 214, l.speed, width - 58, control_height);
+    move(r.speed_value, 214 + width - 48, l.speed + (control_height - value_height) / 2, 48,
+         value_height);
     move(ui.direction_label, 412, l.direction_label, width, 18);
     move(r.direction, 412, l.direction, width, 110);
     for (int i = 0; i < 8; ++i) {
