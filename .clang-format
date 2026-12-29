@@ -1,0 +1,15 @@
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 110
+AccessModifierOffset: -4
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Empty
+SortIncludes: Never
+ReflowComments: false
+BreakStringLiterals: false
+FixNamespaceComments: false
+SeparateDefinitionBlocks: Always
+DeriveLineEnding: true
+SortUsingDeclarations: Never
