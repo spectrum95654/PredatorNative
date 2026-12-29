@@ -6,7 +6,9 @@ std::string encode(Preferences p) {
     if (!valid(p))
         throw std::invalid_argument("Hotkeys preferences");
     return "profiles=" + std::to_string(p.profiles) + "\neco_threshold=" + std::to_string(p.eco_threshold) +
-           "\nturbo_oc=" + (p.turbo_oc ? "1" : "0") + "\n";
+           "\nturbo_oc=" + (p.turbo_oc ? "1" : "0") + "\n" +
+           (p.ac_profile ? "ac_profile=" + std::to_string(p.ac_profile) + "\n" : std::string()) +
+           (p.battery_profile ? "battery_profile=" + std::to_string(p.battery_profile) + "\n" : std::string());
 }
 
 Preferences decode(std::string_view content) {
@@ -25,6 +27,20 @@ Preferences decode(std::string_view content) {
     for (char c : value)
         n = n * 10 + static_cast<unsigned>(c - '0');
     Preferences p{n};
+    // Optional one-digit lines; removed here so the older parsing stays unchanged.
+    std::string rest(extra);
+    for (auto [key, field] : {std::pair<std::string_view, unsigned *>{"ac_profile=", &p.ac_profile},
+                              {"battery_profile=", &p.battery_profile}}) {
+        const auto pos = rest.find(key);
+        if (pos == rest.npos)
+            continue;
+        const auto digit = pos + key.size();
+        if (digit + 1 >= rest.size() || rest[digit] < '0' || rest[digit] > '9' || rest[digit + 1] != '\n')
+            throw std::runtime_error("Invalid source profile");
+        *field = static_cast<unsigned>(rest[digit] - '0');
+        rest.erase(pos, key.size() + 2);
+    }
+    extra = rest;
     // turbo_oc es opcional: los settings.ini anteriores no lo tienen.
     constexpr std::string_view turbo = "turbo_oc=";
     if (const auto pos = extra.find(turbo); pos != extra.npos) {
@@ -46,6 +62,7 @@ Preferences decode(std::string_view content) {
         for (char c : v)
             p.eco_threshold = p.eco_threshold * 10 + static_cast<unsigned>(c - '0');
     }
+    p.eco_threshold = predator::normalized_eco_threshold(p.eco_threshold);
     if (!valid(p))
         throw std::runtime_error("Invalid profile mask");
     return p;

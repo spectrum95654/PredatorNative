@@ -28,8 +28,18 @@ void Host::automatic() {
     auto_profile.reset();
     const auto threshold = prefs.eco_threshold;
     try {
-        direct = std::thread([this, threshold] {
+        const auto on_ac = prefs.ac_profile, on_battery = prefs.battery_profile;
+        direct = std::thread([this, threshold, on_ac, on_battery] {
             try {
+                const auto status = predator::profile_status();
+                const int ac = status.source == predator::PowerSource::AC;
+                const unsigned wanted = ac ? on_ac : on_battery;
+                if (last_on_ac >= 0 && last_on_ac != ac && wanted) {
+                    const auto target = hotkeys_model::from_tile(wanted - 1);
+                    if (predator::profile_available(target, status.source) && predator::set_profile(target))
+                        direct_result = static_cast<unsigned>(target);
+                }
+                last_on_ac = ac;
                 auto change = predator::apply_automatic_profile(threshold, &auto_source, &auto_profile);
                 if (change)
                     direct_result = static_cast<unsigned>(change->after);

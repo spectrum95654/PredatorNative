@@ -14,11 +14,12 @@ int main() {
         auto p = static_cast<Profile>(i);
         check(profile_available(p, PowerSource::AC));
         for (auto source : {PowerSource::Battery, PowerSource::UsbPd})
-            check(profile_available(p, source) == (p == Profile::Eco || p == Profile::Balanced));
+            check(profile_available(p, source) == (p == Profile::Eco || p == Profile::Quiet || p == Profile::Balanced));
         check(next_available_profile(p, PowerSource::AC) == next_ac_profile(p));
     }
     for (auto source : {PowerSource::Battery, PowerSource::UsbPd}) {
-        check(next_available_profile(Profile::Eco, source) == Profile::Balanced);
+        check(next_available_profile(Profile::Eco, source) == Profile::Quiet);
+        check(next_available_profile(Profile::Quiet, source) == Profile::Balanced);
         check(next_available_profile(Profile::Balanced, source) == Profile::Eco);
         check(automatic_profile(Profile::Balanced, source, 59, 60) == Profile::Eco);
         check(!automatic_profile(Profile::Balanced, source, 60, 60));

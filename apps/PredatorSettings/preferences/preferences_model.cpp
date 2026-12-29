@@ -68,6 +68,11 @@ Settings decode(std::string_view text) {
             else if (l.substr(0, 14) == "eco_threshold=")
                 s.hotkeys.eco_threshold =
                     hotkeys_model::decode("profiles=31\n" + std::string(l) + "\n").eco_threshold;
+            else if (l.substr(0, 11) == "ac_profile=")
+                s.hotkeys.ac_profile = hotkeys_model::decode("profiles=31\n" + std::string(l) + "\n").ac_profile;
+            else if (l.substr(0, 16) == "battery_profile=")
+                s.hotkeys.battery_profile =
+                    hotkeys_model::decode("profiles=31\n" + std::string(l) + "\n").battery_profile;
             else if (l.substr(0, 9) == "turbo_oc=")
                 s.hotkeys.turbo_oc = hotkeys_model::decode("profiles=31\n" + std::string(l) + "\n").turbo_oc;
         } catch (const std::exception &) {}

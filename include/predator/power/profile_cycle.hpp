@@ -26,7 +26,7 @@ constexpr std::optional<Profile> next_ac_profile(Profile current) noexcept {
 // Single policy for all callers; no minimum battery percentage.
 constexpr bool profile_available(Profile p, PowerSource source) noexcept {
     return static_cast<unsigned>(p) < 5 &&
-           (source == PowerSource::AC || p == Profile::Eco || p == Profile::Balanced);
+           (source == PowerSource::AC || p == Profile::Eco || p == Profile::Quiet || p == Profile::Balanced);
 }
 
 constexpr unsigned all_profiles_mask = 0x1f;
@@ -41,10 +41,17 @@ constexpr bool valid_profile_mask(unsigned mask) noexcept {
 
 constexpr unsigned available_profiles(PowerSource source) noexcept {
     return source == PowerSource::AC ? all_profiles_mask
-                                     : profile_bit(Profile::Eco) | profile_bit(Profile::Balanced);
+                                     : profile_bit(Profile::Eco) | profile_bit(Profile::Quiet) |
+                                           profile_bit(Profile::Balanced);
 }
 
 constexpr unsigned default_eco_threshold = 60;
+constexpr unsigned min_eco_threshold = 30;
+
+// Zero stays disabled; older values below the minimum are raised to it.
+constexpr unsigned normalized_eco_threshold(unsigned n) noexcept {
+    return n && n < min_eco_threshold ? min_eco_threshold : n;
+}
 
 constexpr bool valid_eco_threshold(unsigned n) noexcept {
     return n <= 100;

@@ -63,6 +63,8 @@ std::optional<LRESULT> on_input(HWND h, UINT msg, WPARAM w, LPARAM l) {
     }
     case WM_HSCROLL: {
         auto slider = reinterpret_cast<HWND>(l);
+        if (ui.hotkeys.scroll(slider, LOWORD(w)))
+            return 0;
         if (slider == ui.cooling.sliders[0] || slider == ui.cooling.sliders[1]) {
             const auto code = LOWORD(w);
             queue_cooling(h, ui.cooling.request_speed(slider, false,

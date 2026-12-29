@@ -37,21 +37,44 @@ void Panel::sync() {
         auto p = hotkeys_model::from_tile(i);
         auto bit = predator::profile_bit(p);
         enable(tiles[i], observed && (observed->available & bit) && !worker.joinable());
-        const auto checked = (prefs.profiles & bit) ? BST_CHECKED : BST_UNCHECKED;
-        if (SendMessageW(cycles[i], BM_GETCHECK, 0, 0) != checked)
-            SendMessageW(cycles[i], BM_SETCHECK, checked, 0);
-        const bool can_check = loaded && prefs.profiles != bit;
-        if ((IsWindowEnabled(cycles[i]) != FALSE) != can_check)
-            enable(cycles[i], can_check);
+        gdi_engine::ActionPresentation look;
+        look.custom_glyph = gdi_engine::Glyph::Refresh;
+        look.selected = (prefs.profiles & bit) != 0;
+        look.layout.icon_size = 14;
+        look.layout.padding = 3;
+        gdi_engine::set_action_presentation(cycles[i], look);
+        gdi_engine::set_native_enabled(cycles[i], loaded && prefs.profiles != bit);
     }
-    if (eco_threshold) {
-        if ((IsWindowEnabled(eco_threshold) != FALSE) != loaded)
-            EnableWindow(eco_threshold, loaded);
-        if (SendMessageW(eco_threshold, CB_GETCURSEL, 0, 0) != prefs.eco_threshold)
-            SendMessageW(eco_threshold, CB_SETCURSEL, prefs.eco_threshold, 0);
-    }
+    enable(eco_threshold, loaded);
+    SendMessageW(eco_threshold, TBM_SETPOS, TRUE, prefs.eco_threshold ? prefs.eco_threshold - 29 : 0);
+    eco_text(prefs.eco_threshold);
+    enable(ac_combo, loaded);
+    enable(battery_combo, loaded);
+    SendMessageW(ac_combo, CB_SETCURSEL, prefs.ac_profile, 0);
+    SendMessageW(battery_combo, CB_SETCURSEL, prefs.battery_profile, 0);
     enable(turbo_switch, loaded);
     InvalidateRect(current, nullptr, FALSE);
+}
+
+void Panel::eco_text(unsigned n) {
+    const auto text = n ? L"Eco automático: al " + std::to_wstring(n) + L" % de batería"
+                        : std::wstring(L"Eco automático: desactivado");
+    SetWindowTextW(eco_label, text.c_str());
+    InvalidateRect(eco_label, nullptr, TRUE);
+}
+
+bool Panel::scroll(HWND slider, int code) {
+    if (!shown || slider != eco_threshold)
+        return false;
+    const auto pos = static_cast<unsigned>(SendMessageW(slider, TBM_GETPOS, 0, 0));
+    const unsigned threshold = pos ? pos + 29 : 0;
+    eco_text(threshold);
+    if (code != TB_THUMBTRACK && loaded && threshold != prefs.eco_threshold) {
+        auto p = prefs;
+        p.eco_threshold = threshold;
+        persist(p);
+    }
+    return true;
 }
 
 void Panel::start_work(std::optional<predator::Profile> target) {
@@ -127,22 +150,35 @@ void Panel::create(HWND h, HFONT f, HFONT title, HFONT values, HFONT battery, in
     control(L"STATIC", L"Perfiles de rendimiento", 0, 16, 0, 586, 19, 0, true);
     current = control(L"BUTTON", L"Perfil actual", BS_OWNERDRAW, 16, card_y, 586,
                       hotkeys_model::layout::card_height, profile_card);
-    control(L"STATIC", L"Seleccionar perfil", 0, 16, select_y, 586, 17);
+    control(L"STATIC", L"Seleccionar perfil · Ciclo: los que recorre la tecla", 0, 16, select_y, 586, 17);
     for (unsigned i = 0; i < 5; ++i)
         tiles[i] = control(L"BUTTON", hotkeys_model::names[i], BS_OWNERDRAW | WS_TABSTOP,
                            16 + 118 * static_cast<int>(i), tiles_y, 114, 60, tile + static_cast<int>(i));
-    control(L"STATIC", L"Ciclo de perfiles", 0, 40, cycle_y, 562, 23, 0, true);
-    for (unsigned i = 0; i < 5; ++i)
-        cycles[i] =
-            control(L"BUTTON", hotkeys_model::names[i], BS_AUTOCHECKBOX | WS_TABSTOP,
-                    16 + 118 * static_cast<int>(i), checks_y, 114, 24, cycle + static_cast<int>(i));
-    control(L"STATIC", L"Eco automático (batería / USB-C PD)", 0, 16, eco_y + 4, 430, 22);
-    eco_threshold = control(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, 476, eco_y, 126,
-                            220, eco_threshold_id);
-    for (unsigned i = 0; i <= 100; ++i) {
-        auto label = i ? std::to_wstring(i) + L" %" : std::wstring(L"Desactivado");
-        SendMessageW(eco_threshold, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
+    for (unsigned i = 0; i < 5; ++i) {
+        cycles[i] = gdi_engine::create_action_button(parent, cycle + static_cast<int>(i), L"Ciclo", {});
+        if (!cycles[i])
+            throw std::runtime_error("Hotkeys control");
+        SetWindowPos(cycles[i], nullptr, px(16 + 118 * static_cast<int>(i)), px(top + checks_y), px(114), px(26),
+                     SWP_NOZORDER);
+        SendMessageW(cycles[i], WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
+        controls.push_back(cycles[i]);
     }
+    control(L"STATIC", L"Con cargador", 0, 16, source_label_y, 289, 17);
+    control(L"STATIC", L"En batería", 0, 313, source_label_y, 289, 17);
+    ac_combo = control(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, 16, source_y, 289, 200, ac_profile_id);
+    battery_combo =
+        control(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, 313, source_y, 289, 200, battery_profile_id);
+    for (auto combo : {ac_combo, battery_combo}) {
+        SendMessageW(combo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"No cambiar"));
+        for (unsigned i = 0; i < (combo == ac_combo ? 5u : 3u); ++i)
+            SendMessageW(combo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(hotkeys_model::names[i]));
+    }
+    eco_label = control(L"STATIC", L"Eco automático", 0, 16, eco_y + 4, 270, 22);
+    // Position 0 disables it; 1 to 71 stand for 30 % to 100 %.
+    eco_threshold = control(TRACKBAR_CLASSW, L"Eco automático", TBS_HORZ | TBS_NOTICKS | WS_TABSTOP, 290, eco_y,
+                            312, 30, eco_threshold_id);
+    SendMessageW(eco_threshold, TBM_SETRANGE, TRUE, MAKELPARAM(0, 71));
+    SendMessageW(eco_threshold, TBM_SETPAGESIZE, 0, 5);
     // El texto visible se dibuja en paint(); este queda para los lectores de pantalla.
     turbo_switch = control(L"BUTTON", L"Overclock GPU en Turbo", BS_OWNERDRAW | WS_TABSTOP, 562, turbo_y,
                            40, 26, turbo_oc_id);
@@ -187,9 +223,6 @@ void Panel::visible(bool on) {
 }
 
 void Panel::paint(HDC dc) {
-    if (shown)
-        gdi_engine::draw_predator(dc, px(25), px(top + cycle_y + 10), px(16),
-                                  gdi_engine::PredatorGlyph::ActionRepeat, dark_ui::fg, dark_ui::bg);
     if (!shown)
         return;
     const auto values = L"GPU +" + std::to_wstring(turbo_oc::core_mhz) + L" · VRAM +" +
@@ -268,17 +301,20 @@ bool Panel::draw(const DRAWITEMSTRUCT &d) {
 bool Panel::command(int id, int code) {
     if (!shown)
         return false;
-    if (id == eco_threshold_id) {
+    if (id == ac_profile_id || id == battery_profile_id) {
         if (code == CBN_SELCHANGE && loaded) {
-            auto n = SendMessageW(eco_threshold, CB_GETCURSEL, 0, 0);
-            if (n >= 0 && n <= 100) {
+            const bool ac = id == ac_profile_id;
+            const auto n = SendMessageW(ac ? ac_combo : battery_combo, CB_GETCURSEL, 0, 0);
+            if (n >= 0) {
                 auto p = prefs;
-                p.eco_threshold = static_cast<unsigned>(n);
+                (ac ? p.ac_profile : p.battery_profile) = static_cast<unsigned>(n);
                 persist(p);
             }
         }
         return true;
     }
+    if (id == eco_threshold_id)
+        return true;
     if (id == turbo_oc_id) {
         if (code == BN_CLICKED && loaded) {
             auto p = prefs;

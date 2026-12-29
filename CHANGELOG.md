@@ -1,3 +1,9 @@
+# v0.6.50 — Perfiles
+
+- Ciclo bajo cada mosaico, perfil al conectar cargador o usar batería y Eco automático con deslizador (mínimo 30 %).
+- Silencioso habilitado en batería y USB-C PD (pendiente de validar en el equipo).
+- Pendiente: compilación MSVC.
+
 # v0.6.49 — Lista Wi-Fi agrupada
 
 - Grupos Conectada, Guardadas y Otras redes, una línea por red; detalles al pasar el ratón.
