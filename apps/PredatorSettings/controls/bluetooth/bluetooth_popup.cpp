@@ -1,7 +1,9 @@
 #include "bluetooth_popup.hpp"
 #include "ui/dark_ui.hpp"
 #include "controls/connectivity/radio/radio.hpp"
+#include <GDIControls.hpp>
 #include <GDIPopup.hpp>
+#include <GDIVisualMetrics.hpp>
 #include <setupapi.h>
 #include <bluetoothapis.h>
 #include <cwctype>
@@ -370,6 +372,9 @@ void resize(Panel &p, int wide, int content) {
     if (GetMonitorInfoW(MonitorFromWindow(p.window, MONITOR_DEFAULTTONEAREST), &monitor) &&
         top < monitor.rcWork.top)
         top = monitor.rcWork.top;
+    // The panel grows after opening downwards: keep it above the taskbar.
+    if (monitor.rcWork.bottom > 0 && top + height > monitor.rcWork.bottom)
+        top = monitor.rcWork.bottom - height;
     int left = w.right - width;
     if (left < monitor.rcWork.left)
         left = monitor.rcWork.left;
@@ -444,9 +449,12 @@ void refresh(Panel &p) {
         busy = p.state->busy;
         confirm = static_cast<bool>(p.state->deferral);
     }
-    p.off = p.radios.Read(true) == 0;
+    const int radio = p.radios.Read(true);
+    // Busy is also set while radios are first enumerated (radio < 0).
+    const bool switching = radio >= 0 && p.radios.Busy();
+    p.off = radio == 0;
     if (p.off) {
-        busy = p.radios.Busy();
+        busy = switching;
         p.status = busy                       ? L"Activando…"
                    : FAILED(p.radios.Error()) ? L"No se pudo activar Bluetooth"
                                               : L"Disponibles";
@@ -457,6 +465,15 @@ void refresh(Panel &p) {
         p.candidates.clear();
         p.waiting = p.asking = {};
         confirm = false;
+        answer(*p.state, false);
+        std::lock_guard guard(p.state->lock);
+        p.state->status = L"Disponibles";
+        p.state->busy = false;
+    } else if (switching) {
+        p.status = L"Desactivando…";
+        busy = true;
+    } else if (FAILED(p.radios.Error()) && p.status == L"Disponibles") {
+        p.status = L"No se pudo desactivar Bluetooth";
     }
     std::stable_partition(p.rows.begin(), p.rows.end(), [](const Row &r) { return r.connected; });
     if (p.rows.size() > shown)
@@ -482,7 +499,7 @@ void refresh(Panel &p) {
             SetTimer(p.window, status_timer, 4000, nullptr);
     }
     const int count = static_cast<int>(p.rows.size()), extra = static_cast<int>(p.candidates.size());
-    p.status_top = p.off ? 96 : 52 + (count ? count : 1) * 30 + 4;
+    p.status_top = p.off ? 58 : 52 + (count ? count : 1) * 30 + 4;
     int wide = 340;
     {
         const HDC dc = GetDC(p.window);
@@ -503,14 +520,16 @@ void refresh(Panel &p) {
         ReleaseDC(p.window, dc);
     }
     wide = wide > 560 ? 560 : wide;
-    resize(p, wide, p.off ? 128 : p.status_top + 36 + extra * 30);
+    resize(p, wide, p.off ? 90 : p.status_top + 36 + extra * 30);
     auto px = [&](int n) { return gdi_engine::scale(n, p.dpi); };
     auto put = [&](HWND b, bool visible, int right, int top, int width) {
         gdi_engine::place(b, p.area.right - px(right + width), p.area.top + px(top), px(width), px(28));
         ShowWindow(b, visible ? SW_SHOW : SW_HIDE);
     };
-    put(p.power, p.off, (wide - 180) / 2, 62, 180);
-    gdi_engine::set_native_enabled(p.power, !busy);
+    // Header switch: shows the target state while Windows changes the radio.
+    put(p.power, true, 0, 0, gdi_engine::switch_width);
+    gdi_engine::set_toggle(p.power, p.off == switching);
+    gdi_engine::set_native_enabled(p.power, radio >= 0 && !switching);
     put(p.scan, !confirm && !p.off, 0, p.status_top, 170);
     put(p.yes, confirm, 76, p.status_top, 70);
     put(p.no, confirm, 0, p.status_top, 70);
@@ -567,15 +586,9 @@ bool init(HWND h, RECT r, unsigned dpi, void *context) noexcept {
         for (int i = 0; i < offered; ++i)
             p.pair[i] = button(pair_id + i, L"Emparejar", gdi_engine::Glyph::Add);
         gdi_engine::set_gdi_engine_tooltip(p.scan, L"Pon el dispositivo en modo de emparejamiento");
-        p.power = button(power_id, L"Activar Bluetooth", gdi_engine::Glyph::Bluetooth);
-        {
-            gdi_engine::ActionPresentation look;
-            look.custom_glyph = gdi_engine::Glyph::Bluetooth;
-            look.selected = true;
-            look.layout.icon_size = 16;
-            look.layout.padding = 4;
-            gdi_engine::set_action_presentation(p.power, look);
-        }
+        // The label is the accessible name; the switch width leaves no room to draw it.
+        p.power = gdi_engine::create_toggle(h, power_id, L"Bluetooth");
+        gdi_engine::set_gdi_engine_tooltip(p.power, L"Activar o desactivar Bluetooth");
         p.radios.Open(h, changed, 0);
         p.paired = watch(p.state, true);
         refresh(p);
@@ -675,7 +688,7 @@ bool message(HWND, UINT m, WPARAM w, LPARAM, LRESULT &out, void *context) noexce
         } else if (m == WM_COMMAND && HIWORD(w) == BN_CLICKED) {
             const int id = LOWORD(w);
             if (id == power_id) {
-                p.radios.Toggle(true); // Only visible while Bluetooth is off.
+                p.radios.Toggle(true); // true selects the Bluetooth radio.
                 refresh(p);
             }
             else if (id == scan_id) {
@@ -740,7 +753,7 @@ void show(HWND anchor, HFONT font) {
     config.title = L"Bluetooth";
     config.width = 480;
     config.height = 200;
-    config.prefer_above = true;
+    config.prefer_above = false;
     config.context = &p;
     config.initialize = init;
     config.destroy = destroy;

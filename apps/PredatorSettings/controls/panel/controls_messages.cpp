@@ -14,8 +14,12 @@ void Panel::command(int id, int code) {
         return;
     }
     if (code == BN_CLICKED) {
-        if (id == wifi_id || id == bt_id) {
-            radios.Toggle(id == bt_id);
+        if (id == wifi_id) {
+            radios.Toggle(false);
+            refresh_radios();
+        } else if (id == bt_id) {
+            // Anchored to the last icon so the wide panel stays inside the window.
+            bluetooth_popup::show(power, font);
             refresh_radios();
         } else if (id == mic_id) {
             auto v = audio.Read();
@@ -45,8 +49,6 @@ void Panel::command(int id, int code) {
         } else if (id == devices_id) {
             devices_panel::show(devices, audio, font);
             refresh_audio(true);
-        } else if (id == bt_panel_id) {
-            bluetooth_popup::show(GetDlgItem(panel, bt_panel_id), font);
         } else if (id == performance_id)
             performance_popup::show(performance, font);
     }

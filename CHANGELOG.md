@@ -1,3 +1,10 @@
+# v0.6.39 — Panel Bluetooth desde el icono
+
+- El icono Bluetooth de la tarjeta de batería abre el panel, que se despliega hacia abajo.
+- Interruptor de encendido y apagado en el cabecero del panel; sustituye a "Activar Bluetooth".
+- Se quita el botón Bluetooth inferior; Rendimiento y Dispositivos conectados ocupan su espacio.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.38 — Interruptor Bluetooth compartido
 
 - La ventana Bluetooth reutiliza el control de radio de Controles en lugar de tener uno propio.

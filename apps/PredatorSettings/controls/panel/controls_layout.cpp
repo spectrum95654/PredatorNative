@@ -129,9 +129,8 @@ void Panel::create(HWND p, HFONT f, HFONT v, int d, int top) {
     frequency_loading = button(L"Consultando…", drr_id, 53, combo2_y, 240);
     ShowWindow(frequency_loading, SW_HIDE);
     input = combo(input_id, 349, combo2_y, 241);
-    performance = button(L"Rendimiento", performance_id, 16, perf_y, 192, gdi_engine::Glyph::Activity);
-    devices = button(L"Dispositivos conectados", devices_id, 214, perf_y, 192, gdi_engine::Glyph::Usb);
-    button(L"Bluetooth", bt_panel_id, 412, perf_y, 190, gdi_engine::Glyph::Bluetooth);
+    performance = button(L"Rendimiento", performance_id, 16, perf_y, 290, gdi_engine::Glyph::Activity);
+    devices = button(L"Dispositivos conectados", devices_id, 312, perf_y, 290, gdi_engine::Glyph::Usb);
     layout();
 }
 
