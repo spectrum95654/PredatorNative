@@ -92,7 +92,7 @@ void Panel::draw(const DRAWITEMSTRUCT &d) const {
         const HGDIOBJ previous = SelectObject(d.hDC, font);
         GetTextExtentPoint32W(d.hDC, state.c_str(), static_cast<int>(state.size()), &state_size);
         SelectObject(d.hDC, previous);
-        const int state_width = (std::max)(px(58), state_size.cx + px(4));
+        const int state_width = (std::max<int>)(px(58), static_cast<int>(state_size.cx) + px(4));
         const int state_left = detail_right - state_width;
         const COLORREF state_color = item.state == devices_core::State::Connected
                                          ? RGB(60, 179, 113)

@@ -1,3 +1,9 @@
+# v0.6.58 — Corrección de compilación del panel de dispositivos
+
+- Se unifican los operandos de `std::max` a `int` al calcular la anchura del estado, convirtiendo explícitamente `SIZE::cx` (LONG) para resolver C2672 y la inicialización derivada C2737 en MSVC.
+- Se conserva el cálculo de anchura mínima y el diseño del estado; no se cambia el modelo ni la presentación de filas.
+- Pendiente: compilación MSVC x64 y validación funcional del inventario de dispositivos.
+
 # v0.6.57 — Correcciones de compilación de Windows Update
 
 - Se cualifica `gdi_engine::gdi_engine_theme_changed()` con su namespace real para resolver C3861.
