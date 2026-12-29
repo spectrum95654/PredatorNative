@@ -1,26 +1,14 @@
 #pragma once
-// Drawing helpers shared by the sections of the "Rendimiento" window. Coordinates are in DIP.
+// Domain-specific performance layout and thermal presentation.
+// Generic drawing primitives are provided by GDIEngine's PaintCanvas.
 #include "../../performance_popup.hpp"
+#include <GDICanvas.hpp>
 
 namespace performance_popup {
-struct Canvas {
-    HDC dc;
-    RECT r;
-    unsigned dpi;
-    const gdi_engine::Theme &t;
-    HFONT font;
-    gdi_engine::DrawContext c;
+struct Canvas : gdi_engine::PaintCanvas {
     int width, half;
 
     Canvas(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, HFONT font);
-    int px(int n) const;
-    int x(int n) const;
-    int y(int n) const;
-    void text(int left, int top, int w, const std::wstring &value, COLORREF color, UINT align = DT_LEFT);
-    void row(int left, int top, int w, const std::wstring &label, const std::wstring &value);
-    void bar(int left, int top, int w, unsigned percent, COLORREF color = CLR_INVALID);
-    void box(int left, int top, int w, int h);
-    void head(int left, int top, gdi_engine::Glyph g, const wchar_t *name);
     COLORREF heat(const std::optional<unsigned> &value) const;
 };
 

@@ -1,3 +1,9 @@
+# v0.6.61 — Extracción de primitivas gráficas a GDIEngine
+
+- El panel Rendimiento reutiliza `gdi_engine::PaintCanvas` para coordenadas DIP, escalado DPI, texto, filas, barras, recuadros y encabezados con iconos.
+- PredatorNative conserva la composición CPU/GPU, telemetría, formato de valores y umbrales térmicos; no se mueve lógica de hardware.
+- Requiere GDIEngine v0.9.27 o posterior.
+
 # v0.6.60 — Limpieza de advertencias del instalador
 
 - Renombra la variable local del resultado del diálogo para evitar C4459 con `setup_app::result`.
