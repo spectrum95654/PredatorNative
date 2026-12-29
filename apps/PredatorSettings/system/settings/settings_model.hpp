@@ -12,10 +12,10 @@ constexpr unsigned count = 6;
 namespace control_ids {
 inline constexpr int select_base = 100, battery_expand = 150, cal_start = 160, cal_cancel = 161,
                      cal_yes = 162, cal_no = 163, prefs_expand = 169, prefs_reset = 170, hardware_info = 171,
-                     prefs_export = 172, prefs_import = 173, timer_switch = 400;
+                     prefs_export = 172, prefs_import = 173, windows_update = 174, timer_switch = 400;
 
 constexpr bool unique() noexcept {
-    const std::array<int, 16> ids{{select_base, select_base + 1, select_base + 2, select_base + 3,
+    const std::array<int, 17> ids{{select_base, select_base + 1, select_base + 2, select_base + 3,
                                    select_base + 4, select_base + 5, battery_expand, cal_start, cal_cancel,
                                    cal_yes, cal_no, prefs_expand, prefs_reset, hardware_info, prefs_export,
                                    prefs_import}};
