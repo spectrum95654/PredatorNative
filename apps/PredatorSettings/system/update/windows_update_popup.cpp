@@ -293,25 +293,34 @@ void start_work(Panel &p, std::vector<Update> targets = {}, bool desired_hidden 
         p.worker.join();
 
     p.cancel.store(false, std::memory_order_release);
+    const bool is_search = targets.empty();
+    try {
+        p.worker = std::thread([&p, targets = std::move(targets), desired_hidden]() mutable {
+            Result result = predator::windows_update::wua::run(targets, desired_hidden, p.cancel);
+            {
+                std::lock_guard<std::mutex> lock(p.result_mutex);
+                p.pending = std::move(result);
+                p.pending_ready = true;
+            }
+            if (!p.closing.load(std::memory_order_acquire) && p.window)
+                PostMessageW(p.window, completed_message, 0, 0);
+        });
+    } catch (...) {
+        p.busy = false;
+        p.searching = false;
+        set_status(p, L"No se pudo iniciar la operación de Windows Update.");
+        update_action_buttons(p);
+        return;
+    }
     p.busy = true;
-    p.searching = targets.empty();
+    p.searching = is_search;
     EnableWindow(p.refresh, p.searching);
-    SetWindowTextW(p.refresh, p.searching ? L"Cancelar" : L"Actualizando");
+    set_button_state(p.refresh, p.searching ? L"Cancelar" : L"Actualizando",
+                     false, gdi_engine::Glyph::Refresh);
     update_action_buttons(p);
     set_status(p, p.searching ? L"Consultando Windows Update…"
                               : desired_hidden ? L"Ocultando actualizaciones…"
                                                : L"Restaurando actualizaciones…");
-
-    p.worker = std::thread([&p, targets = std::move(targets), desired_hidden]() mutable {
-        Result result = predator::windows_update::wua::run(targets, desired_hidden, p.cancel);
-        {
-            std::lock_guard<std::mutex> lock(p.result_mutex);
-            p.pending = std::move(result);
-            p.pending_ready = true;
-        }
-        if (!p.closing.load(std::memory_order_acquire) && p.window)
-            PostMessageW(p.window, completed_message, 0, 0);
-    });
 }
 
 void complete_work(Panel &p) {
@@ -329,7 +338,7 @@ void complete_work(Panel &p) {
     p.busy = false;
     p.searching = false;
     EnableWindow(p.refresh, TRUE);
-    SetWindowTextW(p.refresh, L"Buscar");
+    set_button_state(p.refresh, L"Buscar", false, gdi_engine::Glyph::Refresh);
     if (result.valid) {
         p.rows = std::move(result.rows);
         rebuild_list(p);
@@ -394,7 +403,7 @@ bool initialize(HWND h, RECT area, unsigned dpi, void *context) noexcept {
             !p.select_all || !p.list || !p.details || !p.status || !p.hide || !p.restore)
             return false;
 
-        SetWindowTextW(p.search, L"Buscar por nombre, KB o fabricante…");
+        gdi_engine::set_gdi_engine_tooltip(p.search, L"Buscar por nombre, KB o fabricante");
         set_button_state(p.tabs[0], L"Todas (0)", true, gdi_engine::Glyph::Package);
         set_button_state(p.tabs[1], L"Disponibles (0)", false, gdi_engine::Glyph::PackageCheck);
         set_button_state(p.tabs[2], L"Ocultas (0)", false, gdi_engine::Glyph::Eye);
@@ -492,17 +501,6 @@ bool message(HWND, UINT msg, WPARAM w, LPARAM l, LRESULT &out, void *context) no
     }
 }
 
-void paint(HDC dc, RECT area, unsigned dpi, const gdi_engine::Theme &theme, void *) noexcept {
-    if (!dc)
-        return;
-    gdi_engine::DrawContext draw(dc, dpi, theme);
-    const int unit = gdi_engine::scale(18, dpi);
-    draw.text({area.left, area.top + gdi_engine::scale(39, dpi),
-               area.right, area.top + gdi_engine::scale(60, dpi)},
-              L"Selecciona una o varias actualizaciones para ocultar o restaurar.",
-              gdi_engine::create_font(dpi, 11), theme.muted);
-    (void)unit;
-}
 
 } // namespace
 
@@ -522,7 +520,6 @@ void show(HWND anchor, HFONT font) {
     config.initialize = initialize;
     config.destroy = destroy;
     config.message = message;
-    config.paint = paint;
     gdi_engine::show_popup_panel(anchor, config);
 }
 
