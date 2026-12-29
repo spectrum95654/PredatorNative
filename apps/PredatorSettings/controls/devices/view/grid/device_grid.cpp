@@ -81,6 +81,9 @@ void Panel::draw(const DRAWITEMSTRUCT &d) const {
         DrawFocusRect(d.hDC, &focus);
     }
 
+    // Thin separators keep the device inventory readable without card borders.
+    gdi_engine::fill(d.hDC, {r.left + px(10), r.bottom - px(1), r.right - px(10), r.bottom}, t.border);
+
     if (expanded) {
         const auto metadata = expanded_metadata(item);
         const int first_top = r.top + px(54);
