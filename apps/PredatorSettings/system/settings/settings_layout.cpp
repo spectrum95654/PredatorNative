@@ -131,7 +131,8 @@ int hardware_extra() {
 }
 
 int extra_height() {
-    return hardware_extra() + settings::layout::system_extra(ui.prefs_open, ui.expanded && ui.cal_confirm);
+    return hardware_extra() + settings::layout::system_extra(ui.prefs_open, ui.expanded && ui.cal_confirm) +
+           settings::layout::vertical_gap + 30;
 }
 
 void draw_hardware(const DRAWITEMSTRUCT &d) {
@@ -172,6 +173,14 @@ void layout_sections(HWND h) {
         ui.battery_children_offset = offset;
     }
     place(ui.prefs_header, 312, pref);
+    const int battery_end = ui.expanded
+                                ? settings::layout::expanded_panel_height
+                                : settings::layout::battery_header_y + settings::layout::battery_header_height;
+    const int prefs_end = settings::layout::prefs_top(false) +
+                          settings::layout::prefs_body_end(ui.prefs_open);
+    const int update_y = (std::max)(battery_end, prefs_end) +
+                         settings::layout::vertical_gap + offset;
+    place(ui.windows_update_button, 16, update_y);
     update_section_icons();
     for (unsigned i = 0; i < 3; ++i) {
         place(ui.prefs_buttons[i], i == 1 ? 315 : 16,
@@ -321,6 +330,14 @@ void make_ui(HWND h) {
         control(h, L"BUTTON", L"Importar configuración", WS_TABSTOP, 315, 0, 287, 30, prefs_import_id);
     ui.prefs_buttons[2] = control(h, L"BUTTON", L"Restaurar valores predeterminados", WS_TABSTOP, 16, 0, 586,
                                   30, prefs_first_id);
+    ui.windows_update_button =
+        control(h, L"BUTTON", L"Windows Update Hide", WS_TABSTOP, 16, 0, 586, 30, windows_update);
+    gdi_engine::ActionPresentation update_look;
+    update_look.custom_glyph = gdi_engine::Glyph::ShieldCheck;
+    update_look.show_text = true;
+    update_look.layout.icon_size = 17;
+    update_look.layout.padding = 8;
+    gdi_engine::set_action_presentation(ui.windows_update_button, update_look);
     gdi_engine::set_action_presentation(ui.prefs_buttons[0],
                                         dark_ui::action_presentation<dark_ui::PG::ActionExport>());
     gdi_engine::set_action_presentation(ui.prefs_buttons[1],
