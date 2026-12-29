@@ -1,14 +1,16 @@
-#pragma once
+﻿#pragma once
 // Only instantiated while the user opens the floating Devices panel.
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <iphlpapi.h>
 #include "ui/dark_ui.hpp"
+#include "controls/devices/core/device_core.hpp"
 #include "controls/connectivity/audio/audio.hpp"
 #include <GDIPopup.hpp>
 #include "../popup_fit.hpp"
 #include <GDINativeHost.hpp>
 #include <setupapi.h>
+#include <devpropdef.h>
 #include <cfgmgr32.h>
 #include <bluetoothapis.h>
 #include <atomic>
@@ -20,14 +22,24 @@
 #include <cstring>
 
 namespace devices_panel {
-struct Item {
-    std::wstring key, title, detail, port, manufacturer, driver, instance;
-};
+using Item = devices_core::DeviceRecord;
 
 struct Category {
     const wchar_t *title;
     gdi_engine::Glyph icon;
     std::vector<Item> items;
+    devices_core::Category type;
+};
+
+enum RefreshMask : unsigned {
+    RefreshNone = 0,
+    RefreshPnp = 1u << 0,
+    RefreshBluetooth = 1u << 1,
+    RefreshDisplay = 1u << 2,
+    RefreshAudio = 1u << 3,
+    RefreshNetwork = 1u << 4,
+    RefreshStorage = 1u << 5,
+    RefreshAll = (1u << 6) - 1
 };
 
 bool begins(const std::wstring &s, const wchar_t *p);
@@ -35,6 +47,14 @@ bool begins(const std::wstring &s, const wchar_t *p);
 std::wstring upper(std::wstring s);
 
 std::wstring property(HDEVINFO list, SP_DEVINFO_DATA &dev, DWORD key);
+
+std::wstring device_property(HDEVINFO list, SP_DEVINFO_DATA &dev, const DEVPROPKEY &key);
+
+std::wstring device_hardware_id(HDEVINFO list, SP_DEVINFO_DATA &dev);
+
+std::wstring device_container_id(HDEVINFO list, SP_DEVINFO_DATA &dev);
+
+std::wstring device_location(HDEVINFO list, SP_DEVINFO_DATA &dev);
 
 std::wstring regstr(HKEY key, const wchar_t *name);
 
@@ -71,16 +91,19 @@ struct Panel {
     HCMNOTIFICATION notification{}, interfaces{};
     HANDLE network_notification{}, address_notification{};
     std::atomic<bool> pending{false};
+    std::atomic<unsigned> dirty{RefreshAll};
     std::atomic<HWND> receiver{nullptr};
     static constexpr UINT changed = WM_APP + 194;
-    std::vector<Category> groups{{L"Puertos COM", gdi_engine::Glyph::Terminal, {}},
-                                 {L"USB", gdi_engine::Glyph::Usb, {}},
-                                 {L"Bluetooth", gdi_engine::Glyph::Bluetooth, {}},
-                                 {L"Pantallas", gdi_engine::Glyph::System, {}},
-                                 {L"Audio", gdi_engine::Glyph::Activity, {}},
-                                 {L"Red", gdi_engine::Glyph::Ethernet, {}},
-                                 {L"Almacenamiento", gdi_engine::Glyph::Drive, {}},
-                                 {L"USB4 / Thunderbolt", gdi_engine::Glyph::Usb, {}}};
+    static constexpr UINT_PTR refresh_timer = 0xD154;
+    devices_core::Registry registry;
+    std::vector<Category> groups{{L"Puertos COM", gdi_engine::Glyph::Terminal, {}, devices_core::Category::Serial},
+                                 {L"USB", gdi_engine::Glyph::Usb, {}, devices_core::Category::Usb},
+                                 {L"Bluetooth", gdi_engine::Glyph::Bluetooth, {}, devices_core::Category::Bluetooth},
+                                 {L"Pantallas", gdi_engine::Glyph::System, {}, devices_core::Category::Display},
+                                 {L"Audio", gdi_engine::Glyph::Activity, {}, devices_core::Category::Audio},
+                                 {L"Red", gdi_engine::Glyph::Ethernet, {}, devices_core::Category::Network},
+                                 {L"Almacenamiento", gdi_engine::Glyph::Drive, {}, devices_core::Category::Storage},
+                                 {L"USB4 / Thunderbolt", gdi_engine::Glyph::Usb, {}, devices_core::Category::Usb4}};
     struct Row {
         int group, item; // item < 0: título del grupo
     };
@@ -93,9 +116,9 @@ struct Panel {
 
     void draw(const DRAWITEMSTRUCT &d) const;
 
-    void refresh();
+    void refresh(unsigned mask = RefreshAll);
 
-    void notify() noexcept;
+    void notify(unsigned mask = RefreshAll) noexcept;
 
     static DWORD CALLBACK pnp_event(HCMNOTIFICATION, PVOID context, CM_NOTIFY_ACTION, PCM_NOTIFY_EVENT_DATA,
                                     DWORD);

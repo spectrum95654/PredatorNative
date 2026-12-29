@@ -134,7 +134,7 @@ constexpr int thermal_graph_height(bool expanded) noexcept {
     return graph_extent(thermal_base_height, thermal_graph_top(expanded));
 }
 
-constexpr RgbLayout rgb_layout(bool speed, bool direction, bool colors) noexcept {
+constexpr RgbLayout rgb_layout(bool colors) noexcept {
     RgbLayout r{};
     r.effect_label = next_row(devices_y, 34);
     r.effect = next_row(r.effect_label, 18); // Two rows of effect buttons.

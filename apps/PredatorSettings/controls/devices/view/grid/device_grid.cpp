@@ -1,4 +1,4 @@
-#include "../../devices_panel.hpp"
+﻿#include "../../devices_panel.hpp"
 
 namespace devices_panel {
 
@@ -16,7 +16,7 @@ void Panel::draw(const DRAWITEMSTRUCT &d) const {
     if (item.title.find(L"Mouse") != std::wstring::npos || item.title.find(L"mouse") != std::wstring::npos)
         icon = gdi_engine::Glyph::Mouse;
     else if (row.group == 4)
-        icon = item.detail == L"Entrada" ? gdi_engine::Glyph::Microphone : gdi_engine::Glyph::Volume;
+        icon = begins(item.detail, L"Entrada") ? gdi_engine::Glyph::Microphone : gdi_engine::Glyph::Volume;
     else if (row.group == 5 && item.title.find(L"Wi-Fi") != std::wstring::npos)
         icon = gdi_engine::Glyph::Wifi;
     gdi_engine::draw(d.hDC, r.left + px(10), (r.top + r.bottom) / 2, px(16), icon, t.text, t.surface);

@@ -113,7 +113,7 @@ void page_display() {
     visible(ui.speed_label, rgb::has_speed(r.mode));
     visible(ui.rgb_preview, true);
     visible(ui.rgb_divider, true);
-    const auto l = settings::layout::rgb_layout(rgb::has_speed(r.mode), wave, n != 0);
+    const auto l = settings::layout::rgb_layout(n != 0);
     auto move = [&](HWND c, int x, int y, int w, int ht) {
         if (c)
             SetWindowPos(c, nullptr, px(x), px(y), px(w),

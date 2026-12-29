@@ -2,26 +2,31 @@
 
 namespace devices_panel {
 
-void Panel::notify() noexcept {
-    auto h = receiver.load();
-    if (h && !pending.exchange(true)) {
+void Panel::notify(unsigned mask) noexcept {
+    if (!mask)
+        return;
+    dirty.fetch_or(mask, std::memory_order_relaxed);
+    const auto h = receiver.load(std::memory_order_acquire);
+    if (h && !pending.exchange(true, std::memory_order_acq_rel)) {
         if (!PostMessageW(h, changed, 0, 0))
-            pending = false;
+            pending.store(false, std::memory_order_release);
     }
 }
 
 DWORD CALLBACK Panel::pnp_event(HCMNOTIFICATION, PVOID context, CM_NOTIFY_ACTION, PCM_NOTIFY_EVENT_DATA,
                                 DWORD) {
-    static_cast<Panel *>(context)->notify();
+    // PnP changes can affect serial ports, USB, USB4, Bluetooth, audio and disks.
+    // Display changes have their own WM_DISPLAYCHANGE notification.
+    static_cast<Panel *>(context)->notify(RefreshPnp | RefreshBluetooth | RefreshAudio | RefreshStorage);
     return ERROR_SUCCESS;
 }
 
 void CALLBACK Panel::net_event(PVOID context, PMIB_IPINTERFACE_ROW, MIB_NOTIFICATION_TYPE) {
-    static_cast<Panel *>(context)->notify();
+    static_cast<Panel *>(context)->notify(RefreshNetwork);
 }
 
 void CALLBACK Panel::address_event(PVOID context, PMIB_UNICASTIPADDRESS_ROW, MIB_NOTIFICATION_TYPE) {
-    static_cast<Panel *>(context)->notify();
+    static_cast<Panel *>(context)->notify(RefreshNetwork);
 }
 
 bool Panel::message(HWND, UINT m, WPARAM w, LPARAM l, LRESULT &out, void *p) noexcept {
@@ -37,10 +42,35 @@ bool Panel::message(HWND, UINT m, WPARAM w, LPARAM l, LRESULT &out, void *p) noe
             out = 0;
             return true;
         }
-        if (m == changed || m == WM_DEVICECHANGE || m == WM_DISPLAYCHANGE) {
-            s.pending = false;
-            s.audio.RefreshDevices();
-            s.refresh();
+        if (m == changed) {
+            // PnP and network providers often report bursts for one physical action.
+            // Debounce on the UI thread while keeping all callbacks non-blocking.
+            KillTimer(s.window, refresh_timer);
+            SetTimer(s.window, refresh_timer, 250, nullptr);
+            out = 0;
+            return true;
+        }
+        if (m == WM_TIMER && w == refresh_timer) {
+            KillTimer(s.window, refresh_timer);
+            const unsigned mask = s.dirty.exchange(RefreshNone, std::memory_order_acq_rel);
+            s.pending.store(false, std::memory_order_release);
+            s.refresh(mask);
+            // An event may have arrived between taking the dirty mask and clearing
+            // the pending flag. Make sure that work is not stranded.
+            if (s.dirty.load(std::memory_order_acquire) &&
+                !s.pending.exchange(true, std::memory_order_acq_rel) &&
+                !PostMessageW(s.window, changed, 0, 0))
+                s.pending.store(false, std::memory_order_release);
+            out = 0;
+            return true;
+        }
+        if (m == WM_DISPLAYCHANGE) {
+            s.notify(RefreshDisplay);
+            out = 0;
+            return true;
+        }
+        if (m == WM_DEVICECHANGE) {
+            s.notify(RefreshPnp | RefreshBluetooth | RefreshDisplay | RefreshAudio | RefreshStorage);
             out = 0;
             return true;
         }

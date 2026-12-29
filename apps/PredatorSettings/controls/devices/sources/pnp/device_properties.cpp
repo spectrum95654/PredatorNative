@@ -1,4 +1,6 @@
-#include "../../devices_panel.hpp"
+﻿#include "../../devices_panel.hpp"
+#include <devpkey.h>
+#include <objbase.h>
 
 namespace devices_panel {
 
@@ -20,6 +22,43 @@ std::wstring property(HDEVINFO list, SP_DEVINFO_DATA &dev, DWORD key) {
                    type == REG_SZ
                ? std::wstring(b)
                : L"";
+}
+
+std::wstring device_property(HDEVINFO list, SP_DEVINFO_DATA &dev, const DEVPROPKEY &key) {
+    DEVPROPTYPE type{};
+    DWORD bytes = 0;
+    SetupDiGetDevicePropertyW(list, &dev, &key, &type, nullptr, 0, &bytes, 0);
+    if (GetLastError() != ERROR_INSUFFICIENT_BUFFER || !bytes || bytes > 64 * 1024)
+        return {};
+    std::vector<BYTE> data(bytes + sizeof(wchar_t), 0);
+    if (!SetupDiGetDevicePropertyW(list, &dev, &key, &type, data.data(), bytes, nullptr, 0))
+        return {};
+    if (type != DEVPROP_TYPE_STRING && type != DEVPROP_TYPE_STRING_LIST)
+        return {};
+    const auto *text = reinterpret_cast<const wchar_t *>(data.data());
+    return text[0] ? std::wstring(text) : std::wstring();
+}
+
+std::wstring device_hardware_id(HDEVINFO list, SP_DEVINFO_DATA &dev) {
+    const auto value = device_property(list, dev, DEVPKEY_Device_HardwareIds);
+    const auto end = value.find(L'\0');
+    return value.substr(0, end);
+}
+
+std::wstring device_container_id(HDEVINFO list, SP_DEVINFO_DATA &dev) {
+    DEVPROPTYPE type{};
+    GUID container{};
+    if (!SetupDiGetDevicePropertyW(list, &dev, &DEVPKEY_Device_ContainerId, &type,
+                                   reinterpret_cast<PBYTE>(&container), sizeof(container), nullptr, 0) ||
+        type != DEVPROP_TYPE_GUID)
+        return {};
+    wchar_t text[40]{};
+    return StringFromGUID2(container, text, static_cast<int>(sizeof(text) / sizeof(text[0]))) ? text : L"";
+}
+
+std::wstring device_location(HDEVINFO list, SP_DEVINFO_DATA &dev) {
+    auto value = device_property(list, dev, DEVPKEY_Device_LocationInfo);
+    return value.empty() ? property(list, dev, SPDRP_LOCATION_INFORMATION) : value;
 }
 
 std::wstring regstr(HKEY key, const wchar_t *name) {

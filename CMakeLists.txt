@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.21)
+﻿cmake_minimum_required(VERSION 3.21)
 project(PredatorNative VERSION 0.6.54 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -85,7 +85,8 @@ add_library(predator_models STATIC
   apps/PredatorSettings/hotkeys/hotkeys_model.cpp
   apps/PredatorSettings/preferences/preferences_model.cpp
   apps/PredatorSettings/system/calibration/calibration_confirm.cpp
-  apps/PredatorSettings/system/settings/settings_model.cpp)
+  apps/PredatorSettings/system/settings/settings_model.cpp
+  apps/PredatorSettings/controls/devices/core/device_core.cpp)
 target_include_directories(predator_models PUBLIC include apps/PredatorSettings apps/PredatorRGB
   PRIVATE "${PREDATOR_GDI_HEADER_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(predator_models PUBLIC predator_protocol predator_rgb_preferences)

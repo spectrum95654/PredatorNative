@@ -413,8 +413,8 @@ int main() {
           !predator::cooling::dismiss_on_blur(true, false) && predator::cooling::dismiss_on_blur(true, true));
     check(history.range == 300 && !history.close_on_blur && !history.menu_open);
     check(temperature_history::ranges == std::array<unsigned, 8>{30, 60, 120, 300, 600, 900, 1800, 3600});
-    auto direct = layout::rgb_layout(false, false, true), dynamic = layout::rgb_layout(true, false, false),
-         breathing = layout::rgb_layout(true, false, true), wave = layout::rgb_layout(true, true, false);
+    auto direct = layout::rgb_layout(true), dynamic = layout::rgb_layout(false),
+         breathing = layout::rgb_layout(true), wave = layout::rgb_layout(false);
     check(direct.height == direct.quick + 28 + layout::margin);
     check(dynamic.height == direct.height);
     check(breathing.height == direct.height);
@@ -430,17 +430,15 @@ int main() {
     check(direct.brightness == direct.speed && breathing.brightness == direct.brightness);
     check(wave.direction == wave.speed && direct.speed_label == direct.brightness_label);
     check(layout::content == 586 && layout::half == 289);
-    for (bool speed : {false, true})
-        for (bool direction : {false, true})
-            for (bool colored : {false, true}) {
-                auto a = layout::rgb_layout(speed, direction, colored);
-                check(a.height == direct.height);
-                check(a.preview_height >= layout::rgb_preview_height);
-                if (colored)
-                    check(a.preview + a.preview_height + 6 == a.picker);
-                else
-                    check(a.preview + a.preview_height == a.height - layout::margin);
-            }
+    for (bool colored : {false, true}) {
+        auto a = layout::rgb_layout(colored);
+        check(a.height == direct.height);
+        check(a.preview_height >= layout::rgb_preview_height);
+        if (colored)
+            check(a.preview + a.preview_height + 6 == a.picker);
+        else
+            check(a.preview + a.preview_height == a.height - layout::margin);
+    }
     check(layout::cooling_height ==
           layout::thermal_mode_height + layout::thermal_base_height + layout::thermal_status_height);
     {

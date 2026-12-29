@@ -1,4 +1,4 @@
-#include "../../devices_panel.hpp"
+﻿#include "../../devices_panel.hpp"
 
 namespace devices_panel {
 
@@ -7,6 +7,7 @@ bool Panel::init(HWND h, RECT r, unsigned dpi, void *p) noexcept {
     try {
         s.window = h;
         s.receiver = h;
+        s.dirty.store(RefreshNone, std::memory_order_release);
         CM_NOTIFY_FILTER filter{};
         filter.cbSize = sizeof(filter);
         filter.FilterType = CM_NOTIFY_FILTER_TYPE_DEVICEINSTANCE;
@@ -31,6 +32,7 @@ bool Panel::init(HWND h, RECT r, unsigned dpi, void *p) noexcept {
 void Panel::destroy(HWND, void *p) noexcept {
     auto &s = *static_cast<Panel *>(p);
     s.receiver = nullptr;
+    KillTimer(s.window, refresh_timer);
     s.bar.destroy();
     if (s.notification)
         CM_Unregister_Notification(s.notification);
@@ -51,7 +53,7 @@ void Panel::paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void
     auto px = [dpi](int n) { return gdi_engine::scale(n, dpi); };
     r.right = s.area.right;
     gdi_engine::DrawContext c(dc, dpi, t);
-    c.text({r.left, r.top, r.right, r.top + px(26)}, L"Dispositivos conectados", s.font, t.text,
+    c.text({r.left, r.top, r.right, r.top + px(26)}, L"Dispositivos", s.font, t.text,
            DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     const int saved = SaveDC(dc);
     if (s.bar.visible())
@@ -59,7 +61,9 @@ void Panel::paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void
     for (size_t i = 0; i < s.rows.size() && i < s.tops.size(); ++i)
         if (s.rows[i].item < 0) {
             const int y = r.top + px(s.tops[i] - s.bar.position());
-            c.text({r.left, y, r.right, y + px(22)}, s.groups[s.rows[i].group].title, s.font, t.muted,
+            const auto &group = s.groups[s.rows[i].group];
+            const std::wstring heading = std::wstring(group.title) + L" · " + std::to_wstring(group.items.size());
+            c.text({r.left, y, r.right, y + px(22)}, heading.c_str(), s.font, t.muted,
                    DT_LEFT | DT_VCENTER | DT_SINGLELINE);
         }
     RestoreDC(dc, saved);
@@ -69,7 +73,7 @@ void show(HWND anchor, Audio::Session &audio, HFONT font) {
     Panel p(audio, font);
     p.anchor = anchor;
     gdi_engine::PopupPanelConfig cfg;
-    cfg.title = L"Dispositivos conectados";
+    cfg.title = L"Dispositivos";
     cfg.width = 400;
     cfg.height = 120;
     cfg.prefer_above = true;
