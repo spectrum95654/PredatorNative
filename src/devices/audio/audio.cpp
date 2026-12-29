@@ -4,6 +4,7 @@
 #include <wrl/client.h>
 #include <atomic>
 #include <stdexcept>
+#include <vector>
 #include "audio_com.hpp"
 
 namespace predator {
@@ -21,6 +22,27 @@ ComPtr<IAudioEndpointVolume> endpoint() {
     checked(dev->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_INPROC_SERVER, nullptr,
                           reinterpret_cast<void **>(v.GetAddressOf())));
     return v;
+}
+
+std::vector<ComPtr<IAudioEndpointVolume>> capture_endpoints() {
+    ComPtr<IMMDeviceEnumerator> en;
+    checked(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER,
+                             IID_PPV_ARGS(en.GetAddressOf())));
+    ComPtr<IMMDeviceCollection> list;
+    checked(en->EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE, list.GetAddressOf()));
+    UINT count = 0;
+    checked(list->GetCount(&count));
+    std::vector<ComPtr<IAudioEndpointVolume>> result;
+    for (UINT i = 0; i < count; ++i) {
+        ComPtr<IMMDevice> dev;
+        ComPtr<IAudioEndpointVolume> v;
+        // A device that vanishes during the enumeration is skipped.
+        if (SUCCEEDED(list->Item(i, dev.GetAddressOf())) &&
+            SUCCEEDED(dev->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_INPROC_SERVER, nullptr,
+                                    reinterpret_cast<void **>(v.GetAddressOf()))))
+            result.push_back(v);
+    }
+    return result;
 }
 
 class Callback final : public IAudioEndpointVolumeCallback {
@@ -79,15 +101,28 @@ bool default_microphone_muted() {
     return muted != FALSE;
 }
 
-bool set_default_microphone_muted(bool muted) {
-    auto v = endpoint();
-    BOOL observed = FALSE;
-    checked(v->GetMute(&observed));
-    if ((observed != FALSE) != muted) {
-        checked(v->SetMute(muted ? TRUE : FALSE, nullptr));
-        checked(v->GetMute(&observed));
+bool all_microphones_muted() {
+    const auto list = capture_endpoints();
+    for (const auto &v : list) {
+        BOOL muted = FALSE;
+        if (FAILED(v->GetMute(&muted)) || !muted)
+            return false;
     }
-    return (observed != FALSE) == muted;
+    return !list.empty();
+}
+
+bool set_all_microphones_muted(bool muted) {
+    const auto list = capture_endpoints();
+    bool applied = !list.empty();
+    for (const auto &v : list) {
+        BOOL observed = FALSE;
+        if (SUCCEEDED(v->GetMute(&observed)) && (observed != FALSE) == muted)
+            continue;
+        if (FAILED(v->SetMute(muted ? TRUE : FALSE, nullptr)) || FAILED(v->GetMute(&observed)) ||
+            (observed != FALSE) != muted)
+            applied = false;
+    }
+    return applied;
 }
 
 struct MicMuteMonitor::Impl {

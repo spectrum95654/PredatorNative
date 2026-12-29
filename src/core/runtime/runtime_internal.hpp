@@ -27,6 +27,8 @@ struct Runtime::Impl {
     std::unique_ptr<RawLockKeyMonitor> raw;
     std::unique_ptr<MicDeviceMonitor> device;
     std::unique_ptr<MicMuteMonitor> mic;
+    // Last mute state the user left; a newly connected microphone inherits it.
+    std::optional<bool> mic_muted;
     std::unique_ptr<TouchpadMonitor> pad;
     std::unique_ptr<SessionMonitor> session;
     HDEVNOTIFY hid_notify = nullptr;

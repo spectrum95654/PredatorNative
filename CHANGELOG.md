@@ -1,3 +1,10 @@
+# v0.6.40 — Silenciar todos los micrófonos
+
+- Corrección: el botón de micrófono silencia o activa todos los micrófonos activos, no solo el predeterminado.
+- Un micrófono que se conecta mientras está silenciado también se silencia (lo hace el residente).
+- El icono indica "silenciado" solo cuando todos lo están.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.39 — Panel Bluetooth desde el icono
 
 - El icono Bluetooth de la tarjeta de batería abre el panel, que se despliega hacia abajo.
