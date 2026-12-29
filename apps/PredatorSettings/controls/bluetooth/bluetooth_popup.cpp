@@ -698,7 +698,7 @@ void paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void *conte
     } catch (...) {}
 }
 
-bool message(HWND, UINT m, WPARAM w, LPARAM, LRESULT &out, void *context) noexcept {
+bool message(HWND, UINT m, WPARAM w, LPARAM l, LRESULT &out, void *context) noexcept {
     auto &p = *static_cast<Panel *>(context);
     try {
         if (m == changed || popup_scrolled(m, w, l, p.bar)) {
