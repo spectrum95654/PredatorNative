@@ -1,268 +1,232 @@
 #include <winsock2.h>
-#include <ws2tcpip.h>
-#include <iphlpapi.h>
 #include "wifi_popup.hpp"
+#include "wifi_data.hpp"
 #include "ui/dark_ui.hpp"
 #include "controls/connectivity/radio/radio.hpp"
 #include "../popup_fit.hpp"
 #include <GDIControls.hpp>
 #include <GDINativeHost.hpp>
 #include <GDIPopup.hpp>
+#include <GDITheme.hpp>
 #include <GDIVisualMetrics.hpp>
-#include <wlanapi.h>
 #include <shellapi.h>
 #include <algorithm>
-#include <string>
-#include <vector>
 
+// Lista agrupada: conectada, guardadas y otras redes. Se actualiza con los avisos de Windows.
 namespace wifi_popup {
 namespace {
-constexpr UINT changed = WM_APP + 197;
-constexpr int power_id = 3, scan_id = 4, row_id = 10, shown = 6;
+constexpr UINT changed = WM_APP + 197, wlan_changed = WM_APP + 198;
+constexpr int power_id = 3, scan_id = 4, more_id = 5, action_id = 10, line_id = 40;
+constexpr int rows = 12, others_shown = 3;
+constexpr int row_height = 30, label_height = 20, button_width = 122;
 constexpr UINT_PTR tick = 1;
+constexpr ULONGLONG scan_timeout_ms = 10000;
 
-struct Network {
-    std::wstring name, profile, detail;
-    DOT11_SSID ssid{};
-    int quality = 0;
-    bool connected = false, secured = false;
+struct Label {
+    int top;
+    const wchar_t *text;
 };
 
 struct Panel {
     HFONT font{};
-    HWND anchor{}, window{}, power{}, scan{}, action[shown]{};
-    int labelled[shown]{}, bottom = 0;
+    HWND anchor{}, window{}, power{}, scan{}, more{}, action[rows]{}, line[rows]{};
     RECT area{};
     unsigned dpi = 96;
     HANDLE wlan{};
     GUID adapter{};
-    bool ready = false, off = false;
+    bool ready = false, off = false, scanning = false, expanded = false;
+    ULONGLONG scan_started = 0;
     ::Radios::Session radios;
-    std::vector<Network> networks;
-    std::wstring status, notice, link; // link: IP and speeds of the adapter.
+    std::vector<Network> networks, visible;
+    std::vector<Label> labels;
+    std::wstring status, notice, link, tips[rows];
+    int labelled[rows]{}, link_top = -1, status_top = -1, notice_top = -1, more_count = 0;
 };
 
-bool same(const DOT11_SSID &a, const DOT11_SSID &b) {
-    return a.uSSIDLength == b.uSSIDLength && !memcmp(a.ucSSID, b.ucSSID, a.uSSIDLength);
-}
-
-std::wstring text_of(const DOT11_SSID &s) {
-    wchar_t out[64]{};
-    MultiByteToWideChar(CP_UTF8, 0, reinterpret_cast<const char *>(s.ucSSID), static_cast<int>(s.uSSIDLength), out, 63);
-    return out;
-}
-
-std::wstring security(const WLAN_AVAILABLE_NETWORK &n) {
-    if (!n.bSecurityEnabled)
-        return L"Abierta";
-    switch (static_cast<int>(n.dot11DefaultAuthAlgorithm)) {
-    case 3: case 4: return L"WPA";
-    case 6: case 7: return L"WPA2";
-    case 8: case 9: case 11: return L"WPA3";
-    default: return L"Protegida";
-    }
-}
-
-std::wstring link_info(const GUID &adapter) {
-    NET_LUID luid{};
-    if (ConvertInterfaceGuidToLuid(&adapter, &luid) != NO_ERROR)
-        return {};
-    const ULONG flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
-    ULONG size = 16 * 1024;
-    std::vector<unsigned char> bytes(size);
-    auto *head = reinterpret_cast<IP_ADAPTER_ADDRESSES *>(bytes.data());
-    ULONG error = GetAdaptersAddresses(AF_INET, flags, nullptr, head, &size);
-    if (error == ERROR_BUFFER_OVERFLOW) {
-        bytes.resize(size);
-        head = reinterpret_cast<IP_ADAPTER_ADDRESSES *>(bytes.data());
-        error = GetAdaptersAddresses(AF_INET, flags, nullptr, head, &size);
-    }
-    for (auto a = error == NO_ERROR ? head : nullptr; a; a = a->Next) {
-        if (a->Luid.Value != luid.Value || a->OperStatus != IfOperStatusUp || !a->FirstUnicastAddress)
-            continue;
-        wchar_t ip[INET_ADDRSTRLEN]{};
-        const auto *v = reinterpret_cast<const sockaddr_in *>(a->FirstUnicastAddress->Address.lpSockaddr);
-        if (!InetNtopW(AF_INET, &v->sin_addr, ip, INET_ADDRSTRLEN))
-            break;
-        std::wstring out = std::wstring(L"IP ") + ip;
-        MIB_IF_ROW2 row{};
-        row.InterfaceLuid = luid;
-        if (GetIfEntry2(&row) == NO_ERROR)
-            out += L" · ↓ " + std::to_wstring(row.ReceiveLinkSpeed / 1000000) + L" Mbps · ↑ " +
-                   std::to_wstring(row.TransmitLinkSpeed / 1000000) + L" Mbps";
-        return out;
-    }
-    return {};
-}
-
-// Frequency, channel, band, level and generation of one access point.
-std::wstring radio_detail(const WLAN_BSS_ENTRY &b) {
-    const int mhz = static_cast<int>(b.ulChCenterFrequency / 1000);
-    const int channel = mhz == 2484 ? 14 : mhz == 5935 ? 2 : mhz < 2500 ? (mhz - 2407) / 5
-                        : mhz < 5925 ? (mhz - 5000) / 5 : (mhz - 5950) / 5;
-    std::wstring out = mhz < 2500 ? L"2,4 GHz" : mhz < 5925 ? L"5 GHz" : L"6 GHz";
-    out += L" · canal " + std::to_wstring(channel) + L" · " + std::to_wstring(mhz) + L" MHz · " +
-           std::to_wstring(b.lRssi) + L" dBm";
-    switch (static_cast<int>(b.dot11BssPhyType)) {
-    case 7: out += L" · Wi-Fi 4"; break;
-    case 8: out += L" · Wi-Fi 5"; break;
-    case 10: out += L" · Wi-Fi 6"; break;
-    case 11: out += L" · Wi-Fi 7"; break;
-    }
-    return out;
-}
-
-void read_networks(Panel &p) {
-    p.networks.clear();
-    p.status.clear();
-    if (!p.ready) {
-        p.status = L"No hay adaptador Wi-Fi disponible";
+// Llega desde un hilo de Windows: solo avisa a la ventana.
+void WINAPI wlan_event(PWLAN_NOTIFICATION_DATA data, PVOID window) {
+    if (!data || data->NotificationSource != WLAN_NOTIFICATION_SOURCE_ACM)
         return;
+    switch (data->NotificationCode) {
+    case wlan_notification_acm_scan_complete:
+    case wlan_notification_acm_scan_fail:
+    case wlan_notification_acm_connection_complete:
+    case wlan_notification_acm_connection_attempt_fail:
+    case wlan_notification_acm_disconnected:
+        PostMessageW(static_cast<HWND>(window), wlan_changed, data->NotificationCode, 0);
     }
-    PWLAN_AVAILABLE_NETWORK_LIST list = nullptr;
-    const DWORD error = WlanGetAvailableNetworkList(p.wlan, &p.adapter, 0, nullptr, &list);
-    if (error != ERROR_SUCCESS) {
-        p.status = error == ERROR_ACCESS_DENIED ? L"Activa la ubicación de Windows para ver las redes"
-                                                : L"No se pudo leer la lista de redes";
+}
+
+void start_scan(Panel &p) {
+    if (!p.ready)
         return;
-    }
-    PWLAN_BSS_LIST bss = nullptr;
-    if (WlanGetNetworkBssList(p.wlan, &p.adapter, nullptr, dot11_BSS_type_any, FALSE, nullptr, &bss) != ERROR_SUCCESS)
-        bss = nullptr;
-    PWLAN_CONNECTION_ATTRIBUTES link = nullptr;
-    DWORD size = 0;
-    if (WlanQueryInterface(p.wlan, &p.adapter, wlan_intf_opcode_current_connection, nullptr, &size,
-                           reinterpret_cast<PVOID *>(&link), nullptr) != ERROR_SUCCESS)
-        link = nullptr;
-    for (DWORD i = 0; i < list->dwNumberOfItems; ++i) {
-        const auto &n = list->Network[i];
-        if (!n.dot11Ssid.uSSIDLength)
+    p.scanning = WlanScan(p.wlan, &p.adapter, nullptr, nullptr, nullptr) == ERROR_SUCCESS;
+    p.scan_started = GetTickCount64();
+    p.notice = p.scanning ? L"" : L"No se pudo buscar redes";
+}
+
+std::wstring meta_of(const Network &n) {
+    std::wstring out;
+    if (n.connected || !n.profile.empty()) {
+        if (!n.band.empty())
+            out = L"· " + n.band + L" ";
+    } else if (!n.secured)
+        out = L"· abierta ";
+    return out + L"· " + std::to_wstring(n.quality) + L" %";
+}
+
+// La conectada y las guardadas primero; de las demás, unas pocas hasta pulsar "Ver más".
+void choose_visible(Panel &p) {
+    p.visible.clear();
+    int others = 0, total = 0;
+    for (const auto &n : p.networks) {
+        const bool other = !n.connected && n.profile.empty();
+        if (other)
+            ++total;
+        if (static_cast<int>(p.visible.size()) >= rows || (other && !p.expanded && others >= others_shown))
             continue;
-        const bool connected = (n.dwFlags & WLAN_AVAILABLE_NETWORK_CONNECTED) != 0;
-        auto found = std::find_if(p.networks.begin(), p.networks.end(),
-                                  [&](const Network &x) { return same(x.ssid, n.dot11Ssid); });
-        if (found == p.networks.end())
-            found = p.networks.insert(found, Network{text_of(n.dot11Ssid), L"", L"", n.dot11Ssid});
-        Network &item = *found;
-        item.connected = item.connected || connected;
-        item.secured = item.secured || n.bSecurityEnabled;
-        item.quality = (std::max)(item.quality, static_cast<int>(n.wlanSignalQuality));
-        if (n.strProfileName[0])
-            item.profile = n.strProfileName;
-        // The access point in use, or else the strongest one with this name.
-        const WLAN_BSS_ENTRY *best = nullptr;
-        for (DWORD j = 0; bss && j < bss->dwNumberOfItems; ++j) {
-            const auto &b = bss->wlanBssEntries[j];
-            if (!same(b.dot11Ssid, n.dot11Ssid))
-                continue;
-            if (item.connected && link &&
-                !memcmp(b.dot11Bssid, link->wlanAssociationAttributes.dot11Bssid, sizeof(b.dot11Bssid))) {
-                best = &b;
-                break;
-            }
-            if (!best || b.lRssi > best->lRssi)
-                best = &b;
-        }
-        item.detail = security(n) + (best ? L" · " + radio_detail(*best) : L"");
+        others += other;
+        p.visible.push_back(n);
     }
-    if (link)
-        WlanFreeMemory(link);
-    if (bss)
-        WlanFreeMemory(bss);
-    WlanFreeMemory(list);
-    std::stable_sort(p.networks.begin(), p.networks.end(), [](const Network &a, const Network &b) {
-        if (a.connected != b.connected)
-            return a.connected;
-        if (a.profile.empty() != b.profile.empty())
-            return b.profile.empty();
-        return a.quality > b.quality;
-    });
-    if (p.networks.size() > shown)
-        p.networks.resize(shown);
+    p.more_count = total - others;
 }
 
-// The connected network is listed first and has one more line, for its IP and speeds.
-bool linked(const Panel &p) {
-    return !p.link.empty() && !p.networks.empty() && p.networks[0].connected;
+int text_width(HDC dc, const Panel &p, const std::wstring &value) {
+    SIZE size{};
+    GetTextExtentPoint32W(dc, value.c_str(), static_cast<int>(value.size()), &size);
+    return MulDiv(size.cx, 96, static_cast<int>(p.dpi));
 }
 
-int row_top(const Panel &p, int i) {
-    return 34 + i * 46 + (i > 0 && linked(p) ? 22 : 0);
-}
-
-std::wstring title_of(const Network &n) {
-    return n.name + L"  " + std::to_wstring(n.quality) + L" %" +
-           (n.connected ? L"  · Conectada" : n.profile.empty() ? L"" : L"  · Guardada");
-}
-
-// Ancho según el texto más largo.
 int content_width(const Panel &p) {
     int wide = 360;
     const HDC dc = GetDC(p.window);
     if (!dc)
         return wide;
     const HGDIOBJ previous = SelectObject(dc, p.font);
-    auto fit = [&](const std::wstring &value, int rest) {
-        SIZE size{};
-        GetTextExtentPoint32W(dc, value.c_str(), static_cast<int>(value.size()), &size);
-        wide = (std::max)(wide, static_cast<int>(MulDiv(size.cx, 96, static_cast<int>(p.dpi))) + rest);
-    };
-    for (const auto &n : p.networks) {
-        fit(title_of(n), 28 + 44);
-        fit(n.detail, 30);
-    }
-    fit(p.link, 30);
-    fit(p.status, 0);
-    fit(p.notice, 140);
+    for (const auto &n : p.visible)
+        wide = (std::max)(wide, text_width(dc, p, n.name + L"  " + meta_of(n)) + 28 + 20 + button_width);
+    wide = (std::max)(wide, text_width(dc, p, p.link) + 34);
+    wide = (std::max)(wide, text_width(dc, p, p.status) + 8);
     SelectObject(dc, previous);
     ReleaseDC(p.window, dc);
     return wide;
 }
 
-void icon_button(HWND b, const wchar_t *name, bool on) {
+// Coloca solo si cambia, para no cerrar el aviso emergente en cada relectura.
+void put(Panel &p, HWND control, bool visible, int left, int top, int width, int height) {
+    if (visible) {
+        const RECT want{p.area.left + gdi_engine::scale(left, p.dpi), p.area.top + gdi_engine::scale(top, p.dpi), 0,
+                        0};
+        RECT now{};
+        GetWindowRect(control, &now);
+        MapWindowPoints(nullptr, p.window, reinterpret_cast<POINT *>(&now), 2);
+        const int w = gdi_engine::scale(width, p.dpi), h = gdi_engine::scale(height, p.dpi);
+        if (now.left != want.left || now.top != want.top || now.right - now.left != w || now.bottom - now.top != h)
+            gdi_engine::place(control, want.left, want.top, w, h);
+    }
+    if (((GetWindowLongPtrW(control, GWL_STYLE) & WS_VISIBLE) != 0) != visible)
+        ShowWindow(control, visible ? SW_SHOW : SW_HIDE);
+}
+
+void button_look(HWND b, const wchar_t *text, gdi_engine::Glyph glyph, bool on = false, bool show_text = true) {
     gdi_engine::ActionPresentation look;
     look.selected = on;
-    look.custom_glyph = gdi_engine::Glyph::Wifi;
-    look.show_text = false;
+    look.custom_glyph = glyph;
+    look.show_text = show_text;
     look.layout.icon_size = 16;
     look.layout.padding = 4;
-    SetWindowTextW(b, name); // Nombre accesible.
+    SetWindowTextW(b, text);
     gdi_engine::set_action_presentation(b, look);
-    gdi_engine::set_gdi_engine_tooltip(b, name);
 }
 
 void refresh(Panel &p) {
     const int radio = p.radios.Read(false);
     const bool switching = radio >= 0 && p.radios.Busy();
+    const bool was_off = p.off;
     p.off = radio == 0;
+    if (was_off && !p.off)
+        start_scan(p);
+    p.networks.clear();
+    p.status.clear();
     if (p.off) {
-        p.networks.clear();
+        p.scanning = false;
         p.status = switching ? L"Activando…" : L"Wi-Fi está desactivado";
-    } else
-        read_networks(p);
+    } else if (p.ready)
+        read_networks(p.wlan, p.adapter, p.networks, p.status);
+    else
+        p.status = L"No hay adaptador Wi-Fi disponible";
     p.link = p.off || !p.ready ? std::wstring() : link_info(p.adapter);
-    const int count = static_cast<int>(p.networks.size());
-    const int end = count ? 34 + count * 46 + (linked(p) ? 22 : 0) : 58 + (p.link.empty() ? 0 : 22);
-    p.bottom = end + 4;
-    fit_popup(p.window, p.anchor, p.dpi, p.area, content_width(p), p.off ? 64 : p.bottom + 30);
-    auto px = [&](int n) { return gdi_engine::scale(n, p.dpi); };
-    auto put = [&](HWND b, bool visible, int right, int top, int width) {
-        gdi_engine::place(b, p.area.right - px(right + width), p.area.top + px(top), px(width), px(28));
-        ShowWindow(b, visible ? SW_SHOW : SW_HIDE);
-    };
-    put(p.power, true, 0, 0, gdi_engine::switch_width);
+    choose_visible(p);
+
+    const int wide = content_width(p);
+    p.labels.clear();
+    p.link_top = p.status_top = p.notice_top = -1;
+    int y = 34, group = -1, more_top = -1;
+    int tops[rows]{};
+    if (p.off || p.visible.empty()) {
+        p.status_top = y;
+        y += 24;
+        if (!p.off && !p.link.empty()) {
+            p.link_top = y;
+            y += 22;
+        }
+    }
+    for (int i = 0; i < static_cast<int>(p.visible.size()); ++i) {
+        const Network &n = p.visible[i];
+        const int next = n.connected ? 0 : n.profile.empty() ? 2 : 1;
+        if (next != group) {
+            group = next;
+            p.labels.push_back({y, next == 0 ? L"Conectada" : next == 1 ? L"Guardadas" : L"Otras redes"});
+            y += label_height;
+        }
+        tops[i] = y;
+        y += row_height;
+        if (n.connected && !p.link.empty()) {
+            p.link_top = y;
+            y += 22;
+        }
+    }
+    if (!p.off && (p.more_count > 0 || p.expanded)) {
+        more_top = y + 2;
+        y += 32;
+    }
+    const std::wstring notice = p.scanning ? L"Buscando redes…" : p.notice;
+    if (!p.off && !notice.empty()) {
+        p.notice_top = y;
+        y += 22;
+    }
+    fit_popup(p.window, p.anchor, p.dpi, p.area, wide, y + 4);
+
+    put(p, p.power, true, wide - gdi_engine::switch_width, 0, gdi_engine::switch_width, 28);
     gdi_engine::set_toggle(p.power, p.off == switching);
     gdi_engine::set_native_enabled(p.power, radio >= 0 && !switching);
-    for (int i = 0; i < shown; ++i) {
-        const bool used = i < count;
-        const int label = used && p.networks[i].connected ? 2 : 1;
-        if (p.labelled[i] != label) {
-            p.labelled[i] = label;
-            icon_button(p.action[i], label == 2 ? L"Desconectar" : L"Conectar", label == 2);
+    put(p, p.scan, !p.off && p.ready, 0, 0, 32, 28);
+    gdi_engine::set_native_enabled(p.scan, !p.scanning);
+    for (int i = 0; i < rows; ++i) {
+        const bool used = i < static_cast<int>(p.visible.size());
+        const std::wstring tip = used ? p.visible[i].detail : std::wstring();
+        if (tip != p.tips[i]) {
+            p.tips[i] = tip;
+            gdi_engine::set_gdi_engine_tooltip(p.line[i], tip.c_str());
         }
-        put(p.action[i], used, 0, row_top(p, i) + 8, 34);
+        if (used) {
+            const int label = p.visible[i].connected ? 2 : 1;
+            if (p.labelled[i] != label) {
+                p.labelled[i] = label;
+                button_look(p.action[i], label == 2 ? L"Desconectar" : L"Conectar", gdi_engine::Glyph::Wifi,
+                            label == 2);
+            }
+            SetWindowTextW(p.line[i], (p.visible[i].name + L" " + meta_of(p.visible[i])).c_str());
+        }
+        put(p, p.line[i], used, 0, used ? tops[i] : 0, wide - button_width - 6, 28);
+        put(p, p.action[i], used, wide - button_width, used ? tops[i] : 0, button_width, 28);
+        InvalidateRect(p.line[i], nullptr, FALSE);
     }
-    put(p.scan, p.ready && !p.off, 0, p.bottom, 130);
+    if (more_top >= 0) {
+        const auto text = p.expanded ? std::wstring(L"Ver menos") : L"Ver " + std::to_wstring(p.more_count) + L" más";
+        button_look(p.more, text.c_str(), p.expanded ? gdi_engine::Glyph::ArrowUp : gdi_engine::Glyph::ArrowDown);
+    }
+    put(p, p.more, more_top >= 0, 0, more_top, 130, 28);
     InvalidateRect(p.window, nullptr, FALSE);
 }
 
@@ -271,7 +235,7 @@ void connect(Panel &p, const Network &n) {
         p.notice = WlanDisconnect(p.wlan, &p.adapter, nullptr) == ERROR_SUCCESS ? L"Desconectando…"
                                                                               : L"No se pudo desconectar";
     } else if (n.profile.empty()) {
-        // New network: Windows asks for the password, the app never sees it.
+        // Red nueva: Windows pide la contraseña, la app nunca la ve.
         ShellExecuteW(nullptr, L"open", L"ms-availablenetworks:", nullptr, nullptr, SW_SHOWNORMAL);
     } else {
         WLAN_CONNECTION_PARAMETERS params{};
@@ -289,20 +253,25 @@ bool init(HWND h, RECT r, unsigned dpi, void *context) noexcept {
         p.window = h;
         p.dpi = dpi;
         p.area = r;
-        auto button = [&](int id, const wchar_t *text, gdi_engine::Glyph glyph) {
+        auto button = [&](int id, const wchar_t *text) {
             gdi_engine::ActionPresentation look;
-            look.custom_glyph = glyph;
-            look.layout.icon_size = 16;
-            look.layout.padding = 4;
             const HWND b = gdi_engine::create_action_button(h, id, text, look);
             if (b)
                 SendMessageW(b, WM_SETFONT, reinterpret_cast<WPARAM>(p.font), TRUE);
             return b;
         };
+        p.scan = button(scan_id, L"Buscar redes");
+        button_look(p.scan, L"Buscar redes", gdi_engine::Glyph::Refresh, false, false);
+        gdi_engine::set_gdi_engine_tooltip(p.scan, L"Buscar redes");
         p.power = gdi_engine::create_toggle(h, power_id, L"Wi-Fi");
-        for (int i = 0; i < shown; ++i)
-            p.action[i] = button(row_id + i, L"Conectar", gdi_engine::Glyph::Wifi);
-        p.scan = button(scan_id, L"Buscar redes", gdi_engine::Glyph::Search);
+        for (int i = 0; i < rows; ++i) {
+            // Fila dibujada por el panel; SS_NOTIFY permite el aviso al pasar el ratón.
+            p.line[i] = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | SS_OWNERDRAW | SS_NOTIFY, 0, 0, 0, 0, h,
+                                        reinterpret_cast<HMENU>(static_cast<INT_PTR>(line_id + i)),
+                                        GetModuleHandleW(nullptr), nullptr);
+            p.action[i] = button(action_id + i, L"Conectar");
+        }
+        p.more = button(more_id, L"Ver más");
         DWORD version = 0;
         PWLAN_INTERFACE_INFO_LIST adapters = nullptr;
         if (WlanOpenHandle(2, nullptr, &version, &p.wlan) == ERROR_SUCCESS &&
@@ -310,11 +279,14 @@ bool init(HWND h, RECT r, unsigned dpi, void *context) noexcept {
             if (adapters->dwNumberOfItems) {
                 p.adapter = adapters->InterfaceInfo[0].InterfaceGuid;
                 p.ready = true;
-                WlanScan(p.wlan, &p.adapter, nullptr, nullptr, nullptr);
+                WlanRegisterNotification(p.wlan, WLAN_NOTIFICATION_SOURCE_ACM, TRUE, wlan_event, h, nullptr,
+                                         nullptr);
             }
             WlanFreeMemory(adapters);
         }
         p.radios.Open(h, changed, 0);
+        if (p.radios.Read(false) != 0)
+            start_scan(p);
         SetTimer(h, tick, 3000, nullptr);
         refresh(p);
         return true;
@@ -327,8 +299,10 @@ void destroy(HWND h, void *context) noexcept {
     auto &p = *static_cast<Panel *>(context);
     KillTimer(h, tick);
     p.radios.Close();
-    if (p.wlan)
+    if (p.wlan) {
+        WlanRegisterNotification(p.wlan, WLAN_NOTIFICATION_SOURCE_NONE, TRUE, nullptr, nullptr, nullptr, nullptr);
         WlanCloseHandle(p.wlan, nullptr);
+    }
     p.wlan = nullptr;
 }
 
@@ -337,14 +311,9 @@ void paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void *conte
     try {
         auto px = [dpi](int n) { return gdi_engine::scale(n, dpi); };
         gdi_engine::DrawContext c(dc, dpi, t);
-        auto text = [&](int left, int top, int right_gap, const std::wstring &value, COLORREF color,
-                        UINT align = DT_LEFT) {
-            c.text({r.left + px(left), r.top + px(top), r.right - px(right_gap), r.top + px(top + 22)},
-                   value.c_str(), p.font, color,
+        auto text = [&](int left, int top, const std::wstring &value, COLORREF color, UINT align = DT_LEFT) {
+            c.text({r.left + px(left), r.top + px(top), r.right, r.top + px(top + 20)}, value.c_str(), p.font, color,
                    align | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-        };
-        auto icon = [&](int top, int size, gdi_engine::Glyph glyph, COLORREF color) {
-            gdi_engine::draw(dc, r.left + px(10), r.top + px(top), px(size), glyph, color, t.surface);
         };
         // Encabezado centrado con su icono.
         SIZE title{};
@@ -356,47 +325,87 @@ void paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void *conte
                          p.off ? gdi_engine::Glyph::WifiOff : gdi_engine::Glyph::Wifi, t.text, t.surface);
         c.text({start + px(22), r.top, r.right, r.top + px(28)}, L"Wi-Fi", p.font, t.text,
                DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-        if (p.off) {
-            text(0, 34, 0, p.status, t.muted, DT_CENTER);
-            return;
+        for (const auto &label : p.labels)
+            text(0, label.top, label.text, t.muted);
+        if (p.status_top >= 0)
+            text(0, p.status_top, p.status, t.muted, DT_CENTER);
+        if (p.link_top >= 0) {
+            gdi_engine::draw(dc, r.left + px(10), r.top + px(p.link_top + 10), px(12), gdi_engine::Glyph::Globe,
+                             t.muted, t.surface);
+            text(28, p.link_top, p.link, t.muted);
         }
-        for (int i = 0; i < static_cast<int>(p.networks.size()); ++i) {
-            const Network &n = p.networks[i];
-            const int top = row_top(p, i);
-            icon(top + 11, 16, gdi_engine::Glyph::Wifi, n.connected ? t.accent : t.text);
-            text(28, top, 44, title_of(n), t.text);
-            icon(top + 33, 12, n.secured ? gdi_engine::Glyph::Lock : gdi_engine::Glyph::Unlock, t.muted);
-            text(28, top + 22, 40, n.detail, t.muted);
-        }
-        if (linked(p)) {
-            icon(34 + 55, 12, gdi_engine::Glyph::Globe, t.muted);
-            text(28, 78, 0, p.link, t.text);
-        } else if (p.networks.empty()) {
-            text(0, 34, 0, p.status, t.muted);
-            // Sin lista (ubicación desactivada) se siguen mostrando IP y velocidades.
-            text(0, 56, 0, p.link, t.text);
-        }
-        text(0, p.bottom + 3, 136, p.notice, t.muted);
+        if (p.notice_top >= 0)
+            text(0, p.notice_top, p.scanning ? std::wstring(L"Buscando redes…") : p.notice, t.muted);
     } catch (...) {}
 }
 
-bool message(HWND, UINT m, WPARAM w, LPARAM, LRESULT &out, void *context) noexcept {
+void draw_row(Panel &p, const DRAWITEMSTRUCT &d, const Network &n) {
+    const auto t = gdi_engine::theme_for_window(p.window);
+    auto px = [&](int v) { return gdi_engine::scale(v, p.dpi); };
+    const RECT r = d.rcItem;
+    gdi_engine::fill(d.hDC, r, t.surface);
+    gdi_engine::DrawContext c(d.hDC, p.dpi, t);
+    const int middle = (r.top + r.bottom) / 2;
+    gdi_engine::draw(d.hDC, r.left + px(10), middle, px(16), gdi_engine::Glyph::Wifi,
+                     n.connected ? t.accent : t.text, t.surface);
+    SIZE name{}, meta{};
+    const std::wstring info = meta_of(n);
+    const HGDIOBJ previous = SelectObject(d.hDC, p.font);
+    GetTextExtentPoint32W(d.hDC, n.name.c_str(), static_cast<int>(n.name.size()), &name);
+    GetTextExtentPoint32W(d.hDC, info.c_str(), static_cast<int>(info.size()), &meta);
+    SelectObject(d.hDC, previous);
+    const bool lock = !n.connected && n.profile.empty() && n.secured;
+    const int left = r.left + px(28);
+    const int room = r.right - left - meta.cx - px(lock ? 24 : 8);
+    const int used = (std::min)(static_cast<int>(name.cx), (std::max)(0, room));
+    constexpr UINT flags = DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX;
+    c.text({left, r.top, left + used, r.bottom}, n.name.c_str(), p.font, t.text, flags);
+    const int after = left + used + px(6);
+    c.text({after, r.top, r.right, r.bottom}, info.c_str(), p.font, t.muted, flags);
+    if (lock)
+        gdi_engine::draw(d.hDC, after + meta.cx + px(10), middle, px(12), gdi_engine::Glyph::Lock, t.muted,
+                         t.surface);
+}
+
+bool message(HWND, UINT m, WPARAM w, LPARAM l, LRESULT &out, void *context) noexcept {
     auto &p = *static_cast<Panel *>(context);
     try {
+        if (m == WM_DRAWITEM) {
+            const auto &d = *reinterpret_cast<const DRAWITEMSTRUCT *>(l);
+            const int i = static_cast<int>(d.CtlID) - line_id;
+            if (i < 0 || i >= static_cast<int>(p.visible.size()))
+                return false;
+            draw_row(p, d, p.visible[i]);
+            out = TRUE;
+            return true;
+        }
         if (m == WM_COMMAND && HIWORD(w) == BN_CLICKED) {
             const int id = LOWORD(w);
             if (id == power_id)
-                p.radios.Toggle(false); // false selects the Wi-Fi radio.
-            else if (id == scan_id && p.ready) {
-                WlanScan(p.wlan, &p.adapter, nullptr, nullptr, nullptr);
-                p.notice = L"Buscando…";
-            } else if (id >= row_id && id - row_id < static_cast<int>(p.networks.size()))
-                connect(p, p.networks[id - row_id]);
+                p.radios.Toggle(false); // false: radio Wi-Fi.
+            else if (id == scan_id)
+                start_scan(p);
+            else if (id == more_id)
+                p.expanded = !p.expanded;
+            else if (id >= action_id && id - action_id < static_cast<int>(p.visible.size()))
+                connect(p, p.visible[id - action_id]);
             else
                 return false;
-        } else if (m == WM_TIMER && w == tick)
-            p.notice.clear();
-        else if (m != changed)
+        } else if (m == wlan_changed) {
+            if (w == wlan_notification_acm_scan_complete)
+                p.scanning = false;
+            else if (w == wlan_notification_acm_scan_fail) {
+                p.scanning = false;
+                p.notice = L"No se pudo buscar redes";
+            } else if (w == wlan_notification_acm_connection_attempt_fail)
+                p.notice = L"No se pudo conectar";
+            else if (w == wlan_notification_acm_connection_complete || w == wlan_notification_acm_disconnected)
+                p.notice.clear();
+        } else if (m == WM_TIMER && w == tick) {
+            // Por si Windows no avisa del fin de la búsqueda.
+            if (p.scanning && GetTickCount64() - p.scan_started > scan_timeout_ms)
+                p.scanning = false;
+        } else if (m != changed)
             return false;
         refresh(p);
         out = 0;

@@ -1,3 +1,11 @@
+# v0.6.49 — Lista Wi-Fi agrupada
+
+- Grupos Conectada, Guardadas y Otras redes, una línea por red; detalles al pasar el ratón.
+- "Ver más" (hasta 12 redes) en lugar de cortar en 6.
+- Icono ↻ junto al encabezado en vez del botón "Buscar redes", desactivado mientras busca.
+- La lista se actualiza cuando Windows avisa del fin de la búsqueda o de un cambio de conexión, y se informa si algo falla.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.48 — Ajustes térmicos y Wi-Fi en paneles flotantes
 
 - Térmico: una sola fila (Iniciar, perfil, AUTO CPU/GPU, canal, vista y tuerca); la gráfica ya no se mueve.
