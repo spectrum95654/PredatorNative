@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(PredatorNative VERSION 0.6.42 LANGUAGES CXX)
+project(PredatorNative VERSION 0.6.45 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -64,7 +64,7 @@ file(READ "${PREDATOR_GDI_HEADER_DIR}/GDIWindow.hpp" _predator_window_header)
 file(READ "${PREDATOR_GDI_HEADER_DIR}/GDIEngine.hpp" _predator_glyph_header)
 file(READ "${PREDATOR_GDI_HEADER_DIR}/GDIPopup.hpp" _predator_popup_header)
 if(NOT _predator_window_header MATCHES "set_right_text" OR NOT _predator_glyph_header MATCHES "NightLight,[ \t\r\n]*Leaf" OR NOT _predator_composite_header MATCHES "create_slider_row" OR NOT _predator_list_header MATCHES "reconcile_list_rows" OR NOT _predator_popup_header MATCHES "popup_context_menu_compact")
-  message(FATAL_ERROR "PredatorNative 0.6.42 requires GDIEngine 0.9.24 or compatible (update GDIEngine main).")
+  message(FATAL_ERROR "PredatorNative 0.6.45 requires GDIEngine 0.9.24 or compatible (update GDIEngine main).")
 endif()
 unset(_predator_composite_header)
 unset(_predator_list_header)
@@ -153,10 +153,11 @@ target_include_directories(PredatorNative PRIVATE apps/PredatorRGB apps/Predator
 target_link_libraries(PredatorNative PRIVATE GDIEngine predator_controls predator_rgb_preferences predator_controller predator_lighting predator_keyboard predator_mux predator_battery predator_usb predator_display predator_fans predator_sensors predator_platform predator_wmi user32 gdi32 shell32 comctl32 dwmapi taskschd advapi32 powrprof bcrypt uuid setupapi comdlg32 cfgmgr32 bthprops iphlpapi ws2_32)
 
 # C++/WinRT needs C++20 here, like the radio sources: mixing coroutine ABIs fails to link.
-add_library(predator_bluetooth STATIC apps/PredatorSettings/controls/bluetooth/bluetooth_popup.cpp)
+add_library(predator_bluetooth STATIC apps/PredatorSettings/controls/bluetooth/bluetooth_popup.cpp
+  apps/PredatorSettings/controls/wifi/wifi_popup.cpp)
 target_compile_features(predator_bluetooth PRIVATE cxx_std_20)
 target_include_directories(predator_bluetooth PRIVATE apps/PredatorSettings)
-target_link_libraries(predator_bluetooth PUBLIC GDIEngine windowsapp setupapi ole32 bthprops)
+target_link_libraries(predator_bluetooth PUBLIC GDIEngine windowsapp setupapi ole32 bthprops wlanapi shell32 iphlpapi ws2_32)
 target_link_libraries(predator_bluetooth PRIVATE predator_controls)
 target_link_libraries(PredatorNative PRIVATE predator_bluetooth)
 

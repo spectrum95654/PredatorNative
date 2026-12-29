@@ -38,7 +38,7 @@ public:
     HRESULT SelectInput(int index);
     HRESULT Volume(int value);
     HRESULT Mute(bool value);
-    HRESULT Mic(bool enabled, std::wstring *failed = nullptr);
+    HRESULT Mic(bool enabled);
     HRESULT Select(int index);
 };
 }

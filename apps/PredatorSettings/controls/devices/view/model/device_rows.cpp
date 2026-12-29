@@ -38,7 +38,7 @@ void Panel::refresh() {
         groups[4].items.push_back({a.id, a.name, L"Salida de audio"});
     for (auto &a : audio.Inputs())
         groups[4].items.push_back({a.id, a.name, L"Entrada de audio"});
-    network(groups[5], net_name, net_ip, net_rx, net_tx);
+    network(groups[5]);
     storage(groups[6]);
     for (auto &g : groups)
         std::sort(g.items.begin(), g.items.end(),

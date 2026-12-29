@@ -55,10 +55,8 @@ void displays(Category &group);
 
 void storage(Category &group);
 
-std::wstring rate_text(ULONG64 speed);
 
-void network(Category &group, std::wstring &net_name, std::wstring &net_ip, std::wstring &net_rx,
-                    std::wstring &net_tx);
+void network(Category &group);
 
 struct Panel {
     Audio::Session &audio;
@@ -66,7 +64,6 @@ struct Panel {
     HWND grid{}, window{};
     HCMNOTIFICATION notification{}, interfaces{};
     HANDLE network_notification{}, address_notification{};
-    std::wstring net_name = L"Sin conexión de red", net_ip = L"—", net_rx = L"—", net_tx = L"—";
     std::atomic<bool> pending{false};
     std::atomic<HWND> receiver{nullptr};
     static constexpr UINT changed = WM_APP + 194;

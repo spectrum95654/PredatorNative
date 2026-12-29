@@ -1,5 +1,6 @@
 #include "controls_panel.hpp"
 #include "controls/bluetooth/bluetooth_popup.hpp"
+#include "controls/wifi/wifi_popup.hpp"
 
 namespace controls_panel {
 
@@ -15,7 +16,7 @@ void Panel::command(int id, int code) {
     }
     if (code == BN_CLICKED) {
         if (id == wifi_id) {
-            radios.Toggle(false);
+            wifi_popup::show(power, font);
             refresh_radios();
         } else if (id == bt_id) {
             // Anchored to the last icon so the wide panel stays inside the window.
@@ -23,12 +24,8 @@ void Panel::command(int id, int code) {
             refresh_radios();
         } else if (id == mic_id) {
             auto v = audio.Read();
-            std::wstring failed;
-            if (v.mic >= 0 && FAILED(audio.Mic(v.mic == 0, &failed))) {
-                const std::wstring text = L"No se pudo cambiar el micrófono" +
-                                          (failed.empty() ? std::wstring() : L": " + failed);
-                ui_status::show(parent, text.c_str());
-            }
+            if (v.mic >= 0 && FAILED(audio.Mic(v.mic == 0)))
+                ui_status::show(parent, L"No se pudo cambiar el micrófono");
             refresh_audio(false);
         } else if (id == touch_id)
             toggle_touchpad();

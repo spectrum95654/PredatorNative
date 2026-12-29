@@ -66,10 +66,6 @@ void Runtime::Impl::start_sources() {
         } catch (...) {
             report("Microphone endpoint unavailable");
         }
-        if (!mic_muted)
-            try {
-                mic_muted = default_microphone_muted();
-            } catch (...) {}
     }
     if (o.touchpad)
         try {

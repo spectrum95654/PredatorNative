@@ -1,3 +1,20 @@
+# v0.6.45 — Micrófono como en 0.6.38
+
+- Se revierten los cambios de 0.6.40 y 0.6.41: el botón vuelve a silenciar solo el micrófono predeterminado.
+- Pendiente: compilación MSVC y validación en el equipo.
+
+# v0.6.44 — Datos de red en el panel Wi-Fi
+
+- La IP y las velocidades de recepción y transmisión pasan de Dispositivos conectados al panel Wi-Fi.
+- La lista de dispositivos ocupa el espacio liberado.
+- Pendiente: compilación MSVC y validación en el equipo.
+
+# v0.6.43 — Panel Wi-Fi
+
+- El icono Wi-Fi abre un panel con interruptor y hasta seis redes: seguridad, banda, canal, frecuencia, dBm y generación.
+- Conecta redes guardadas y desconecta; las nuevas se abren en el selector de Windows.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.42 — Clave Bluetooth
 
 - Corrección: el panel permite escribir la clave cuando el dispositivo la pide al emparejar.

@@ -62,28 +62,18 @@ bool Runtime::Impl::process(UINT m, WPARAM w, LPARAM l) {
         return false;
     } // host still calls DefWindowProc
     if (m == base) {
-        if (mic && w <= 1) {
-            mic_muted = w != 0;
+        if (mic && w <= 1)
             emit(MicChanged{w != 0});
-        }
         return true;
     }
     if (m == base + 1) {
         if (device) {
-            if (w == 0) {
-                mic.reset();
-                try {
-                    mic = std::make_unique<MicMuteMonitor>(hwnd, base);
-                } catch (...) {
-                    report("Microphone rebind failed");
-                }
+            mic.reset();
+            try {
+                mic = std::make_unique<MicMuteMonitor>(hwnd, base);
+            } catch (...) {
+                report("Microphone rebind failed");
             }
-            if (mic_muted.value_or(false))
-                try {
-                    set_all_microphones_muted(true);
-                } catch (...) {
-                    report("Microphone mute propagation failed");
-                }
         }
         return true;
     }

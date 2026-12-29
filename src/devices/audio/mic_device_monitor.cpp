@@ -54,14 +54,7 @@ public:
         return S_OK;
     }
 
-    // Posted, not handled here: notification callbacks must not block.
-    void arrived() {
-        if (auto h = receiver_.load())
-            PostMessageW(h, message_, 1, 0);
-    }
-
     HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR) override {
-        arrived();
         return S_OK;
     }
 
@@ -69,9 +62,7 @@ public:
         return S_OK;
     }
 
-    HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR, DWORD state) override {
-        if (state == DEVICE_STATE_ACTIVE)
-            arrived();
+    HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR, DWORD) override {
         return S_OK;
     }
 

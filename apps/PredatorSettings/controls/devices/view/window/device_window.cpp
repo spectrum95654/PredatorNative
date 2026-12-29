@@ -31,7 +31,7 @@ bool Panel::init(HWND h, RECT r, unsigned dpi, void *p) noexcept {
         gdi_engine::grid_set_style(s.grid, style);
         gdi_engine::grid_set_tree(s.grid, tree, toggle);
         gdi_engine::grid_set_visual(s.grid, visual);
-        gdi_engine::place(s.grid, r.left, r.top + px(24), r.right - r.left, r.bottom - r.top - px(78));
+        gdi_engine::place(s.grid, r.left, r.top + px(24), r.right - r.left, r.bottom - r.top - px(24));
         SendMessageW(s.grid, WM_SETFONT, reinterpret_cast<WPARAM>(s.font), TRUE);
         return true;
     } catch (...) {
@@ -62,23 +62,6 @@ void Panel::paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void
     gdi_engine::DrawContext c(dc, dpi, t);
     c.text({r.left, r.top, r.right, r.top + px(22)}, L"Dispositivos conectados", s.font, t.text,
            DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-    try {
-        const int y = r.bottom - px(48), mid = (r.left + r.right) / 2;
-        dark_ui::rounded(dc, {r.left, y, r.right, r.bottom}, px(6), t.surface, t.border);
-        gdi_engine::draw(dc, r.left + px(15), y + px(12), px(16),
-                         s.net_name == L"Wi-Fi" ? gdi_engine::Glyph::Wifi : gdi_engine::Glyph::Ethernet,
-                         t.text, t.surface);
-        c.text({r.left + px(28), y, mid, y + px(24)}, s.net_name.c_str(), s.font, t.text,
-               DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-        auto ip = L"IP: " + s.net_ip;
-        c.text({mid, y, r.right - px(8), y + px(24)}, ip.c_str(), s.font, t.text,
-               DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-        auto rx = L"↓ Recepción: " + s.net_rx, tx = L"↑ Transmisión: " + s.net_tx;
-        c.text({r.left + px(8), y + px(24), mid, y + px(48)}, rx.c_str(), s.font, t.text,
-               DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-        c.text({mid, y + px(24), r.right - px(8), y + px(48)}, tx.c_str(), s.font, t.text,
-               DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-    } catch (...) {}
 }
 
 void show(HWND anchor, Audio::Session &audio, HFONT font) {

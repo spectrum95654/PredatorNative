@@ -4,7 +4,6 @@
 #include <wrl/client.h>
 #include <atomic>
 #include <stdexcept>
-#include <vector>
 #include "audio_com.hpp"
 
 namespace predator {
@@ -22,47 +21,6 @@ ComPtr<IAudioEndpointVolume> endpoint() {
     checked(dev->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_INPROC_SERVER, nullptr,
                           reinterpret_cast<void **>(v.GetAddressOf())));
     return v;
-}
-
-std::wstring endpoint_name(IMMDevice *dev) {
-    // PKEY_Device_FriendlyName
-    const PROPERTYKEY key{{0xa45c254e, 0xdf1c, 0x4efd, {0x80, 0x20, 0x67, 0xd1, 0x46, 0xa8, 0x50, 0xe0}}, 14};
-    std::wstring name = L"micrófono sin nombre";
-    ComPtr<IPropertyStore> store;
-    if (SUCCEEDED(dev->OpenPropertyStore(STGM_READ, store.GetAddressOf()))) {
-        PROPVARIANT value;
-        PropVariantInit(&value);
-        if (SUCCEEDED(store->GetValue(key, &value)) && value.vt == VT_LPWSTR && value.pwszVal)
-            name = value.pwszVal;
-        PropVariantClear(&value);
-    }
-    return name;
-}
-
-struct Capture {
-    ComPtr<IMMDevice> device;
-    ComPtr<IAudioEndpointVolume> volume;
-};
-
-std::vector<Capture> capture_endpoints() {
-    ComPtr<IMMDeviceEnumerator> en;
-    checked(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER,
-                             IID_PPV_ARGS(en.GetAddressOf())));
-    ComPtr<IMMDeviceCollection> list;
-    checked(en->EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE, list.GetAddressOf()));
-    UINT count = 0;
-    checked(list->GetCount(&count));
-    std::vector<Capture> result;
-    for (UINT i = 0; i < count; ++i) {
-        ComPtr<IMMDevice> dev;
-        ComPtr<IAudioEndpointVolume> v;
-        // A device that vanishes during the enumeration is skipped.
-        if (SUCCEEDED(list->Item(i, dev.GetAddressOf())) &&
-            SUCCEEDED(dev->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_INPROC_SERVER, nullptr,
-                                    reinterpret_cast<void **>(v.GetAddressOf()))))
-            result.push_back({dev, v});
-    }
-    return result;
 }
 
 class Callback final : public IAudioEndpointVolumeCallback {
@@ -121,21 +79,15 @@ bool default_microphone_muted() {
     return muted != FALSE;
 }
 
-bool set_all_microphones_muted(bool muted, std::wstring *failed) {
-    const auto list = capture_endpoints();
-    bool applied = !list.empty();
-    for (const auto &[device, v] : list) {
-        BOOL observed = FALSE;
-        if (SUCCEEDED(v->GetMute(&observed)) && (observed != FALSE) == muted)
-            continue;
-        if (FAILED(v->SetMute(muted ? TRUE : FALSE, nullptr)) || FAILED(v->GetMute(&observed)) ||
-            (observed != FALSE) != muted) {
-            applied = false;
-            if (failed)
-                *failed += (failed->empty() ? L"" : L", ") + endpoint_name(device.Get());
-        }
+bool set_default_microphone_muted(bool muted) {
+    auto v = endpoint();
+    BOOL observed = FALSE;
+    checked(v->GetMute(&observed));
+    if ((observed != FALSE) != muted) {
+        checked(v->SetMute(muted ? TRUE : FALSE, nullptr));
+        checked(v->GetMute(&observed));
     }
-    return applied;
+    return (observed != FALSE) == muted;
 }
 
 struct MicMuteMonitor::Impl {
