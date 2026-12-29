@@ -487,7 +487,7 @@ int main() {
     check(layout::system_panel_height(false, true) - layout::system_panel_height(false, false) ==
           2 * (30 + layout::vertical_gap));
     check(direct.divider > direct.brightness + 28 && direct.color > direct.picker + 26);
-    check(wave.direction > wave.brightness + 28);
+    check(wave.direction == wave.brightness);
     check(layout::panel_top - layout::navigation_top - layout::navigation_height == layout::vertical_gap);
     check(layout::mux_y == 0 && layout::usb_y == 0);
     check(layout::rgb_actions_y == layout::panel_top);
