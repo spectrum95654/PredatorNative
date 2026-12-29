@@ -36,7 +36,7 @@ target_link_libraries(predator_controller PUBLIC predator_events predator_protoc
 include(FetchContent)
 FetchContent_Declare(GDIEngine
   GIT_REPOSITORY https://github.com/spectrum95654/GDIEngine.git
-  GIT_TAG main
+  GIT_TAG feature/semantic-hardware-palette
   GIT_SHALLOW TRUE
   GIT_PROGRESS FALSE)
 if(PREDATOR_PROTOCOL_TESTS_ONLY)
@@ -63,7 +63,8 @@ file(READ "${PREDATOR_GDI_HEADER_DIR}/GDIListModel.hpp" _predator_list_header)
 file(READ "${PREDATOR_GDI_HEADER_DIR}/GDIWindow.hpp" _predator_window_header)
 file(READ "${PREDATOR_GDI_HEADER_DIR}/GDIEngine.hpp" _predator_glyph_header)
 file(READ "${PREDATOR_GDI_HEADER_DIR}/GDIPopup.hpp" _predator_popup_header)
-if(NOT _predator_window_header MATCHES "set_right_text" OR NOT _predator_glyph_header MATCHES "NightLight,[ \t\r\n]*Leaf" OR NOT _predator_composite_header MATCHES "create_slider_row" OR NOT _predator_list_header MATCHES "reconcile_list_rows" OR NOT _predator_popup_header MATCHES "popup_context_menu_compact")
+file(READ "${PREDATOR_GDI_HEADER_DIR}/GDIUI.hpp" _predator_ui_header)
+if(NOT _predator_window_header MATCHES "set_right_text" OR NOT _predator_glyph_header MATCHES "NightLight,[ \t\r\n]*Leaf" OR NOT _predator_composite_header MATCHES "create_slider_row" OR NOT _predator_list_header MATCHES "reconcile_list_rows" OR NOT _predator_popup_header MATCHES "popup_context_menu_compact" OR NOT _predator_ui_header MATCHES "hardware_palette")
   message(FATAL_ERROR "PredatorNative 0.6.54 requires GDIEngine 0.9.24 or compatible (update GDIEngine main).")
 endif()
 unset(_predator_composite_header)
@@ -71,6 +72,7 @@ unset(_predator_list_header)
 unset(_predator_window_header)
 unset(_predator_glyph_header)
 unset(_predator_popup_header)
+unset(_predator_ui_header)
 # Lógica portable de la aplicación: la comparten el programa y las pruebas.
 add_library(predator_models STATIC
   apps/PredatorRGB/restore_plan.cpp
