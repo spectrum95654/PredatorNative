@@ -8,6 +8,7 @@
 
 #include <GDIAction.hpp>
 #include <GDIControls.hpp>
+#include <GDIList.hpp>
 #include <GDINativeHost.hpp>
 #include <GDIPopup.hpp>
 #include <GDITheme.hpp>
@@ -51,6 +52,7 @@ struct Panel {
     HFONT font{};
     HBRUSH list_brush{};
     COLORREF list_paper = RGB(255, 255, 255), list_text = RGB(30, 30, 30);
+    gdi_engine::Theme list_theme{};
     unsigned dpi = 96;
     RECT area{};
     std::vector<Update> rows;
@@ -74,6 +76,7 @@ void update_list_theme(Panel &p) {
     if (!p.window)
         return;
     const auto theme = gdi_engine::theme_for_window(p.window);
+    p.list_theme = theme;
     p.list_paper = theme.surface;
     p.list_text = theme.text;
     if (p.list_brush)
@@ -156,14 +159,25 @@ std::wstring size_text(const Update &update) {
     return value;
 }
 
-std::wstring row_text(const Update &update) {
-    std::wstring value = update.title;
-    if (!update.kb.empty())
-        value += L"   ·   " + update.kb;
-    value += update.hidden ? L"   ·   Oculta" : L"   ·   Disponible";
-    if (update.mandatory)
-        value += L"   ·   Obligatoria";
-    return value;
+gdi_engine::ListRowView make_list_row(const Update &update, bool checked,
+                                       std::wstring &subtitle, std::wstring &description,
+                                       std::wstring &size, std::wstring &status) {
+    subtitle = update.kb.empty() ? std::wstring(L"Sin KB asociada")
+                                : std::wstring(L"KB ") + update.kb;
+    description = update.category;
+    const auto append = [&description](const std::wstring &value) {
+        if (value.empty())
+            return;
+        if (!description.empty())
+            description += L"  ·  ";
+        description += value;
+    };
+    append(update.manufacturer);
+    append(update.model);
+    size = size_text(update);
+    status = update.mandatory ? L"Obligatoria" : update.hidden ? L"Oculta" : L"Disponible";
+    return {update.title.c_str(), subtitle.c_str(), description.c_str(), size.c_str(),
+            status.c_str(), checked, false, !update.hidden, false};
 }
 
 std::wstring details_text(const Update &update) {
@@ -288,12 +302,9 @@ void rebuild_list(Panel &p) {
                           row.provider + L" " + row.model + L" " + row.id;
         if (!contains_ci(text, query))
             continue;
-        const auto display = row_text(row);
-        const LRESULT item = SendMessageW(p.list, LB_ADDSTRING, 0,
-                                          reinterpret_cast<LPARAM>(display.c_str()));
+        const LRESULT item = SendMessageW(p.list, LB_ADDSTRING, 0, static_cast<LPARAM>(i));
         if (item == LB_ERR || item == LB_ERRSPACE)
             continue;
-        SendMessageW(p.list, LB_SETITEMDATA, static_cast<WPARAM>(item), static_cast<LPARAM>(i));
         p.visible.push_back(i);
         if (!previous_id.empty() && row.id == previous_id) {
             SendMessageW(p.list, LB_SETSEL, TRUE, item);
@@ -415,8 +426,8 @@ bool initialize(HWND h, RECT area, unsigned dpi, void *context) noexcept {
         p.select_all = create_button(p, id_select_all, L"Seleccionar todo",
                                      gdi_engine::Glyph::List, 408, 38, 112, 30);
         p.list = create_control(p, L"LISTBOX", L"",
-                                LBS_EXTENDEDSEL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT |
-                                    LBS_HASSTRINGS | WS_VSCROLL | WS_TABSTOP,
+                                LBS_OWNERDRAWVARIABLE | LBS_EXTENDEDSEL | LBS_NOTIFY |
+                                    LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP,
                                 0, 78, 520, 236, 20);
         p.details = create_control(p, L"EDIT", L"Selecciona una actualización para consultar sus propiedades y detalles.",
                                    ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY | WS_VSCROLL | WS_TABSTOP,
@@ -455,13 +466,46 @@ bool message(HWND, UINT msg, WPARAM w, LPARAM l, LRESULT &out, void *context) no
             return false;
         }
 
-        if (msg == WM_CTLCOLORLISTBOX && reinterpret_cast<HWND>(l) == p.list) {
-            const auto dc = reinterpret_cast<HDC>(w);
-            SetTextColor(dc, p.list_text);
-            SetBkColor(dc, p.list_paper);
-            SetBkMode(dc, OPAQUE);
-            out = reinterpret_cast<LRESULT>(p.list_brush ? p.list_brush : GetSysColorBrush(COLOR_WINDOW));
-            return true;
+        if (msg == WM_MEASUREITEM) {
+            auto *item = reinterpret_cast<MEASUREITEMSTRUCT *>(l);
+            if (item && item->CtlType == ODT_LISTBOX && item->CtlID == 20) {
+                RECT client{};
+                GetClientRect(p.list, &client);
+                const auto index = static_cast<std::size_t>(item->itemData);
+                int height = px(p, 54);
+                HDC dc = GetDC(p.list);
+                if (dc && index < p.rows.size()) {
+                    std::wstring subtitle, description, size, status;
+                    const auto row = make_list_row(p.rows[index], false, subtitle, description, size, status);
+                    height = gdi_engine::measure_list_row(dc, p.font,
+                        std::max(1, static_cast<int>(client.right - client.left)), p.dpi, row);
+                }
+                if (dc)
+                    ReleaseDC(p.list, dc);
+                item->itemHeight = static_cast<UINT>(std::max(1, height));
+                out = TRUE;
+                return true;
+            }
+        }
+
+        if (msg == WM_DRAWITEM) {
+            auto *item = reinterpret_cast<DRAWITEMSTRUCT *>(l);
+            if (item && item->CtlType == ODT_LISTBOX && item->CtlID == 20) {
+                const auto index = static_cast<std::size_t>(item->itemData);
+                if (index < p.rows.size()) {
+                    std::wstring subtitle, description, size, status;
+                    const bool checked = (item->itemState & ODS_SELECTED) != 0;
+                    const auto row = make_list_row(p.rows[index], checked, subtitle, description, size, status);
+                    gdi_engine::paint_list_row(item->hDC, item->rcItem, p.dpi, p.font, p.list_theme, row);
+                    if (item->itemState & ODS_FOCUS)
+                        DrawFocusRect(item->hDC, &item->rcItem);
+                } else {
+                    FillRect(item->hDC, &item->rcItem,
+                             p.list_brush ? p.list_brush : GetSysColorBrush(COLOR_WINDOW));
+                }
+                out = TRUE;
+                return true;
+            }
         }
 
         if (msg == WM_CTLCOLORSTATIC && reinterpret_cast<HWND>(l) == p.status) {
@@ -543,6 +587,7 @@ bool message(HWND, UINT msg, WPARAM w, LPARAM l, LRESULT &out, void *context) no
 
         if (id == 20 && code == LBN_SELCHANGE && source == p.list) {
             update_details(p);
+            InvalidateRect(p.list, nullptr, FALSE);
             out = 0;
             return true;
         }

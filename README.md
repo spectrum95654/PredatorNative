@@ -1,6 +1,6 @@
 # PredatorNative
 
-**v0.6.58 · Windows x64 · C++17 / Win32**
+**v0.6.59 · Windows x64 · C++17 / Win32**
 
 Aplicación nativa de control de hardware Acer Predator, desarrollada por **Abel Elias Ledo Amachi**. Sustituye las funciones de control investigadas sin depender de PredatorSense original, sus servicios ni sus recursos gráficos. No es una herramienta de inventario del sistema.
 
@@ -11,7 +11,7 @@ Aplicación nativa de control de hardware Acer Predator, desarrollada por **Abel
 | Perfiles | Cinco perfiles con Cargador CA; Eco y Equilibrado con Batería o USB-C PD; Eco automático configurable. |
 | Refrigeración | Automático, Máximo, Personalizado y Térmico; temperaturas, RPM en los modos directos; Cuatro perfiles, curvas CPU/GPU, intervalo de curva de 1 s–10 min, cuantización e histéresis. Sin umbrales de 65/75 °C; subidas evaluadas cada segundo, descensos según intervalo; recuperación AUTO limitada ante pérdida de control. |
 | Iluminación | Teclado de cuatro zonas, botón y tapa; efectos y brillo; vista esquemática GDI. |
-| Sistema | MUX, batería, carga USB, Overdrive, bloqueo de la tecla Windows, POST, temporizador, preferencias y Windows Update Hide (consulta, ocultar y restaurar actualizaciones mediante WUA). |
+| Sistema | MUX, batería, carga USB, Overdrive, bloqueo de la tecla Windows, POST, temporizador, preferencias y Windows Update Hide (consulta WUA en segundo plano, filtros y búsqueda, selección múltiple, detalle técnico y lista dibujada con GDIEngine; ocultar/restaurar sin instalar ni descargar actualizaciones). |
 | Energía CPU | Nueve perfiles, 26 ajustes CA/batería, dos personalizados; aplicación explícita por API Windows. |
 | Hotkeys | Eventos físicos, apertura de GUI e indicadores OSD sin texto. |
 

@@ -1,3 +1,10 @@
+# v0.6.59 — Integración de GDIList en Windows Update Hide
+
+- Sustituye el LISTBOX de texto por una lista de propietario-dibujo basada en las primitivas públicas de GDIEngine: medición DPI, filas con título, metadatos, tamaño, estado y selección visual.
+- Conserva el LISTBOX nativo como host de interacción para selección múltiple, teclado y desplazamiento; WUA, filtros, búsqueda, detalles y operaciones permanecen en PredatorNative.
+- Activa el módulo `list_widgets` de GDIEngine y verifica en CMake la disponibilidad de `measure_list_row` y `paint_list_row`.
+- No se modifica GDIEngine ni la lógica de Windows Update. Pendiente: compilación MSVC x64 y validación funcional/visual.
+
 # v0.6.58 — Corrección de compilación del panel de dispositivos
 
 - Se unifican los operandos de `std::max` a `int` al calcular la anchura del estado, convirtiendo explícitamente `SIZE::cx` (LONG) para resolver C2672 y la inicialización derivada C2737 en MSVC.
