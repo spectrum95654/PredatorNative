@@ -146,12 +146,8 @@ void Popup::show_rows() {
         if (row.path != v.path) {
             row.icon.reset();
             row.path = v.path;
-            if (!row.path.empty()) {
-                SHFILEINFOW info{};
-                if (SHGetFileInfoW(row.path.c_str(), 0, &info, sizeof(info),
-                                   SHGFI_ICON | SHGFI_SMALLICON))
-                    row.icon.reset(info.hIcon);
-            }
+            if (!row.path.empty())
+                row.icon.load_file(row.path.c_str());
             changed = true;
         }
         if (row.name != v.name || row.shown_volume != v.volume) {

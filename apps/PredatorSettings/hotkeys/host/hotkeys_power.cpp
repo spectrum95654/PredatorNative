@@ -130,10 +130,10 @@ void Host::show_battery(battery_osd::Source source) {
     SYSTEM_POWER_STATUS status{};
     if (!closing && !suspended && !session_locked && GetSystemPowerStatus(&status) &&
         status.BatteryLifePercent <= 100) {
-        const bool dark = apply_system_theme();
-        if (indicator.show_icon(window, battery_osd::name(source), battery_osd::paint,
-                                battery_osd::pack(status.BatteryLifePercent, source, dark),
-                                battery_osd::duration_ms))
+        apply_system_theme();
+        if (indicator.show_battery_source(window, status.BatteryLifePercent,
+                                          source != battery_osd::Source::Battery, battery_osd::name(source),
+                                          battery_osd::duration_ms))
             battery_osd_until = GetTickCount64() + battery_osd::duration_ms;
     }
     if (deferred_osd) {

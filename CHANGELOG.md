@@ -1,3 +1,10 @@
+# v0.6.65 — Iconos del Shell y OSD de batería en GDIEngine
+
+- El mezclador de audio utiliza `gdi_engine::ShellIcon` para cargar y administrar iconos de ejecutables mediante Windows Shell.
+- El OSD de batería utiliza `TextToast::show_battery_source`; GDIEngine dibuja batería, carga, porcentaje y subtítulo. PredatorNative conserva la detección del origen y los textos.
+- Se elimina el pintor de batería duplicado de PredatorNative; no se traslada lógica de alimentación al motor.
+- CMake comprueba las nuevas APIs de GDIEngine 0.9.29.
+
 # v0.6.64 — Popup Rendimiento más compacto
 
 - Conserva la distribución existente: CPU/GPU arriba, RAM dentro de CPU, procesos en dos columnas y Red/Disco abajo.
