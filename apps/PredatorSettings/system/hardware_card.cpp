@@ -21,8 +21,12 @@ void paint(HDC dc, RECT bounds, unsigned dpi, const gdi_engine::Theme &t, HFONT 
             c.text({x(left), y(top), x(left + w), y(top + 16)}, value.c_str(), font, color,
                    align | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
     };
-    auto glyph = [&](int cx, int cy, Glyph g, COLORREF ink) { draw(dc, x(cx), y(cy), scale(16, dpi), g, ink, t.surface); };
-    auto title = [&](int left, int top, const wchar_t *name, COLORREF ink) { text(left + 34, top + 7, 249, name, ink); };
+    auto glyph = [&](int cx, int cy, Glyph g, COLORREF ink) {
+        draw(dc, x(cx), y(cy), scale(16, dpi), g, ink, t.surface);
+    };
+    auto title = [&](int left, int top, const wchar_t *name, COLORREF ink) {
+        text(left + 34, top + 7, 249, name, ink);
+    };
     // Icon, muted label, value and up to two muted detail lines.
     auto item = [&](int left, int top, Glyph g, const std::wstring &label, const std::wstring &value,
                     const std::wstring &first, const std::wstring &second, COLORREF accent) {
@@ -51,11 +55,13 @@ void paint(HDC dc, RECT bounds, unsigned dpi, const gdi_engine::Theme &t, HFONT 
                  i < a.p ? colors.cpu.ink : colors.performance.ink);
 
     box(0, 100, 289, 176);
-    draw_predator(dc, x(18), y(115), scale(22, dpi), PredatorGlyph::ExtraEmblem, colors.system.ink, colors.system.paper);
+    draw_predator(dc, x(18), y(115), scale(22, dpi), PredatorGlyph::ExtraEmblem, colors.system.ink,
+                  colors.system.paper);
     title(0, 100, L"Equipo", colors.system.ink);
     text(34, 128, 249, known(a.model), t.text);
     item(0, 146, Glyph::Report, L"BIOS / placa base",
-         a.bios_date.empty() ? known(a.bios) : known(a.bios) + L" · " + a.bios_date, a.board, L"", colors.system.ink);
+         a.bios_date.empty() ? known(a.bios) : known(a.bios) + L" · " + a.bios_date, a.board, L"",
+         colors.system.ink);
     item(0, 196, Glyph::Grid, L"Sistema operativo", known(a.windows), L"", L"", colors.system.ink);
     item(0, 232, Glyph::Tag, L"Número de serie", known(a.serial), L"", L"", colors.system.ink);
 
@@ -79,7 +85,7 @@ void paint(HDC dc, RECT bounds, unsigned dpi, const gdi_engine::Theme &t, HFONT 
     const int count = static_cast<int>(rows.size());
     for (int i = 0; i < count; ++i)
         text(331, 175 + i * 15, 249, rows[i], t.muted);
-    item(297, count ? 181 + count * 15 : 188, Glyph::SSD, a.disk_kind.empty() ? L"Disco" : a.disk_kind, known(a.disk1),
+    item(297, count ? 181 + count * 15 : 188, Glyph::SSD, a.disk_kind.empty() ? L"Disco" : a.disk_kind,\n         known(a.disk1),
          a.disk2.empty() ? a.free : a.disk2, a.disk2.empty() ? std::wstring{} : a.free, colors.storage.ink);
 
     box(0, 284, 289, 140);
