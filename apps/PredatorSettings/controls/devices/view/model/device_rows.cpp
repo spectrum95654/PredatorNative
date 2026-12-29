@@ -65,6 +65,9 @@ void Panel::refresh(unsigned mask) {
         groups[0].items.clear();
         groups[1].items.clear();
         groups[7].items.clear();
+        groups[8].items.clear();
+        groups[9].items.clear();
+        groups[10].items.clear();
         pnp(groups);
     }
     if (mask & RefreshBluetooth) {
