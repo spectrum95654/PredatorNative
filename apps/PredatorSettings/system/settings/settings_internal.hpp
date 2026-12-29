@@ -28,6 +28,7 @@
 #include "predator/devices/display.hpp"
 #include "predator/core/platform.hpp"
 #include "predator/power/profiles.hpp"
+#include <GDIAction.hpp>
 #include <GDIPopup.hpp>
 #include "system/calibration/calibration_dialog.hpp"
 #include "system/update/windows_update_popup.hpp"
