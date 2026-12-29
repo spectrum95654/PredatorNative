@@ -29,6 +29,20 @@ Esta actualización inicia la evolución del apartado de dispositivos a un inven
 - Un cambio de red actualiza solo Red; un cambio de pantalla actualiza solo Pantallas; los cambios PnP actualizan las categorías de hardware afectadas.
 - Si el snapshot no cambia, no se destruyen ni reconstruyen las filas existentes.
 
+## Presentación de Dispositivos conectados
+
+La vista se rediseñó para que la información principal no dependa de tooltips ni del hover:
+
+- Encabezado alineado a la izquierda con icono USB, título y total de dispositivos detectados.
+- Encabezados de categoría con icono y contador.
+- Cada dispositivo muestra nombre y una segunda línea de contexto/estado de forma permanente.
+- Las filas son botones owner-draw con soporte de teclado; al activarlas expanden/contraen metadatos técnicos en dos columnas.
+- Los metadatos expandidos incluyen estado, transporte, fabricante, Hardware ID, instancia, Container ID, ubicación, controlador, servicio, puerto y código de problema cuando existan.
+- Se retiró la asignación de tooltips de esta vista.
+- El panel conserva el scroll y calcula la altura en función de la fila expandida.
+
+La vista sigue usando GDIEngine y el modelo `DeviceRecord`; no se introdujo un segundo toolkit ni una ventana paralela.
+
 ## Prueba portable
 
 Se agregó `tests/device_core_tests.cpp`, enlazado al objetivo `predator_models` como `device_core_tests`.

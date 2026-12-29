@@ -2,6 +2,62 @@
 
 namespace devices_panel {
 
+namespace {
+
+const wchar_t *state_name(devices_core::State state) {
+    switch (state) {
+    case devices_core::State::Connected: return L"Conectado";
+    case devices_core::State::Paired: return L"Emparejado";
+    case devices_core::State::Disconnected: return L"Desconectado";
+    case devices_core::State::Available: return L"Disponible";
+    case devices_core::State::Disabled: return L"Deshabilitado";
+    case devices_core::State::Problem: return L"Problema";
+    default: return L"";
+    }
+}
+
+const wchar_t *transport_name(devices_core::Transport transport) {
+    switch (transport) {
+    case devices_core::Transport::Serial: return L"Serie";
+    case devices_core::Transport::Usb: return L"USB";
+    case devices_core::Transport::Bluetooth: return L"Bluetooth";
+    case devices_core::Transport::Display: return L"Pantalla";
+    case devices_core::Transport::Audio: return L"Audio";
+    case devices_core::Transport::Ethernet: return L"Ethernet";
+    case devices_core::Transport::Wifi: return L"Wi-Fi";
+    case devices_core::Transport::Nvme: return L"NVMe";
+    case devices_core::Transport::Sata: return L"SATA";
+    case devices_core::Transport::Scsi: return L"SCSI";
+    case devices_core::Transport::UsbStorage: return L"Almacenamiento USB";
+    case devices_core::Transport::Thunderbolt: return L"Thunderbolt / USB4";
+    case devices_core::Transport::Virtual: return L"Virtual";
+    default: return L"";
+    }
+}
+
+} // namespace
+
+std::vector<std::pair<std::wstring, std::wstring>> expanded_metadata(const Item &item) {
+    std::vector<std::pair<std::wstring, std::wstring>> result;
+    const auto add = [&](const wchar_t *label, const std::wstring &value) {
+        if (!value.empty())
+            result.emplace_back(label, value);
+    };
+    add(L"Estado", state_name(item.state));
+    add(L"Conexión", transport_name(item.transport));
+    add(L"Fabricante", item.manufacturer);
+    add(L"Hardware ID", item.hardware_id);
+    add(L"Instancia", item.instance);
+    add(L"Contenedor", item.container_id);
+    add(L"Ubicación", item.location);
+    add(L"Controlador", item.driver);
+    add(L"Servicio", item.service);
+    add(L"Puerto", item.port);
+    if (item.problem_code)
+        result.emplace_back(L"Código de problema", std::to_wstring(item.problem_code));
+    return result;
+}
+
 Panel::Panel(Audio::Session &a, HFONT f) : audio(a), font(f) {}
 
 void Panel::refresh(unsigned mask) {
@@ -83,44 +139,54 @@ void Panel::refresh(unsigned mask) {
         for (int j = 0; j < static_cast<int>(items.size()); ++j) {
             rows.push_back({i, j});
             const HWND line = CreateWindowExW(
-                0, L"STATIC", items[j].title.c_str(), WS_CHILD | SS_OWNERDRAW | SS_NOTIFY, 0, 0, 0, 0, window,
+                0, L"BUTTON", items[j].title.c_str(), WS_CHILD | BS_OWNERDRAW | WS_TABSTOP, 0, 0, 0, 0, window,
                 reinterpret_cast<HMENU>(static_cast<INT_PTR>(1000 + rows.size() - 1)), GetModuleHandleW(nullptr),
                 nullptr);
-            std::wstring tip;
-            const std::wstring details[] = {items[j].manufacturer, items[j].driver, items[j].hardware_id,
-                                            items[j].container_id, items[j].location, items[j].service,
-                                            items[j].port, items[j].instance};
-            for (const auto &part : details)
-                if (!part.empty())
-                    tip += (tip.empty() ? L"" : L" · ") + part;
-            if (items[j].problem_code)
-                tip += (tip.empty() ? L"" : L" · ") + std::wstring(L"Problema ") +
-                       std::to_wstring(items[j].problem_code);
-            if (!tip.empty())
-                gdi_engine::set_gdi_engine_tooltip(line, tip.c_str());
             lines.push_back(line);
         }
     }
     layout();
 }
 
+int Panel::row_height(size_t index) const {
+    if (index >= rows.size())
+        return 0;
+    const Row &row = rows[index];
+    if (row.item < 0)
+        return 28;
+    const Item &item = groups[row.group].items[row.item];
+    const auto id = devices_core::Registry::identity(item.category, item.key);
+    if (id != expanded_id)
+        return 56;
+    const auto metadata = expanded_metadata(item);
+    return 64 + static_cast<int>((metadata.size() + 1) / 2) * 18;
+}
+
 void Panel::layout() {
     auto px = [this](int n) { return gdi_engine::scale(n, dpi); };
     tops.clear();
-    int y = 30;
-    for (const auto &row : rows) {
+    int y = header_height;
+    for (size_t i = 0; i < rows.size(); ++i) {
         tops.push_back(y);
-        y += row.item < 0 ? 24 : 28;
+        y += row_height(i);
     }
-    fit_scroll(window, anchor, dpi, area, 400, y + 4, 28, bar);
+    fit_scroll(window, anchor, dpi, area, panel_width, y + 4, header_height, bar);
     size_t next = 0;
-    for (size_t i = 0; i < rows.size(); ++i)
-        if (rows[i].item >= 0 && next < lines.size()) {
-            int top = tops[i];
-            const bool in = scroll_row(bar, top, 28, 28);
-            gdi_engine::place(lines[next], area.left, area.top + px(top), area.right - area.left, px(28));
-            ShowWindow(lines[next++], in ? SW_SHOW : SW_HIDE);
+    for (size_t i = 0; i < rows.size(); ++i) {
+        if (rows[i].item < 0)
+            continue;
+        const int height = row_height(i);
+        int top = tops[i];
+        const bool in = scroll_row(bar, top, height, header_height);
+        if (next < lines.size()) {
+            gdi_engine::place(lines[next], area.left, area.top + px(top), area.right - area.left, px(height));
+            ShowWindow(lines[next], in ? SW_SHOW : SW_HIDE);
+            ++next;
         }
+    }
     InvalidateRect(window, nullptr, FALSE);
+    for (HWND line : lines)
+        if (IsWindow(line))
+            InvalidateRect(line, nullptr, FALSE);
 }
 } // namespace devices_panel

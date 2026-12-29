@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cwctype>
 #include <cstring>
+#include <utility>
 
 namespace devices_panel {
 using Item = devices_core::DeviceRecord;
@@ -61,6 +62,8 @@ std::wstring regstr(HKEY key, const wchar_t *name);
 bool com_name(const std::wstring &name);
 
 std::wstring driver_version(HDEVINFO list, SP_DEVINFO_DATA &dev);
+
+std::vector<std::pair<std::wstring, std::wstring>> expanded_metadata(const Item &item);
 
 struct PnpList {
     HDEVINFO h = INVALID_HANDLE_VALUE;
@@ -109,6 +112,10 @@ struct Panel {
     };
 
     std::vector<Row> rows;
+    std::wstring expanded_id;
+    static constexpr int header_height = 68;
+    static constexpr int panel_width = 430;
+    int row_height(size_t index) const;
 
     explicit Panel(Audio::Session &a, HFONT f);
 

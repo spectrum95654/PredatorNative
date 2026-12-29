@@ -1,4 +1,4 @@
-#include "../../devices_panel.hpp"
+﻿#include "../../devices_panel.hpp"
 
 namespace devices_panel {
 
@@ -35,6 +35,18 @@ bool Panel::message(HWND, UINT m, WPARAM w, LPARAM l, LRESULT &out, void *p) noe
         if (m == WM_DRAWITEM) {
             s.draw(*reinterpret_cast<const DRAWITEMSTRUCT *>(l));
             out = TRUE;
+            return true;
+        }
+        if (m == WM_COMMAND && HIWORD(w) == BN_CLICKED) {
+            const int id = LOWORD(w) - 1000;
+            if (id >= 0 && static_cast<size_t>(id) < s.rows.size() && s.rows[id].item >= 0) {
+                const Row row = s.rows[id];
+                const Item &item = s.groups[row.group].items[row.item];
+                const auto identity = devices_core::Registry::identity(item.category, item.key);
+                s.expanded_id = s.expanded_id == identity ? std::wstring{} : identity;
+                s.layout();
+            }
+            out = 0;
             return true;
         }
         if (popup_scrolled(m, w, l, s.bar)) {
