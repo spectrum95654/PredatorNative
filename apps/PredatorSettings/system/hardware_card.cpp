@@ -8,21 +8,18 @@ void paint(HDC dc, RECT bounds, unsigned dpi, const gdi_engine::Theme &t, HFONT 
     using namespace gdi_engine;
     using system_info::known;
     const auto colors = hardware_palette(t, t.background != RGB(255, 255, 255));
-    auto x = [&](int n) { return bounds.left + scale(n, dpi); };
-    auto y = [&](int n) { return bounds.top + scale(n, dpi); };
+    PaintCanvas canvas(dc, bounds, dpi, t, font);
     fill(dc, bounds, t.background);
-    DrawContext c(dc, dpi, t);
+    auto x = [&](int n) { return canvas.x(n); };
+    auto y = [&](int n) { return canvas.y(n); };
     auto box = [&](int left, int top, int w, int h) {
-        paint_rounded_frame(dc, {x(left), y(top), x(left + w), y(top + h)}, scale(4, dpi), t.background,
-                            t.surface, t.border);
+        canvas.frame(left, top, w, h, 4, t.background, t.surface, t.border);
     };
     auto text = [&](int left, int top, int w, const std::wstring &value, COLORREF color, UINT align = DT_LEFT) {
-        if (!value.empty())
-            c.text({x(left), y(top), x(left + w), y(top + 16)}, value.c_str(), font, color,
-                   align | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+        canvas.text(left, top, w, value, color, align);
     };
     auto glyph = [&](int cx, int cy, Glyph g, COLORREF ink) {
-        draw(dc, x(cx), y(cy), scale(16, dpi), g, ink, t.surface);
+        draw(dc, x(cx), y(cy), canvas.px(16), g, ink, t.surface);
     };
     auto title = [&](int left, int top, const wchar_t *name, COLORREF ink) {
         text(left + 34, top + 7, 249, name, ink);

@@ -1,3 +1,9 @@
+# v0.6.62 — Reutilización de PaintCanvas en la tarjeta Sistema
+
+- La tarjeta de información del sistema utiliza `gdi_engine::PaintCanvas` para coordenadas DIP, texto y marcos con fondo, cara y borde.
+- PredatorNative conserva composición, datos del sistema, colores semánticos y emblemas Predator.
+- CMake comprueba la API `PaintCanvas::frame` de GDIEngine v0.9.28 o posterior.
+
 # v0.6.61 — Extracción de primitivas gráficas a GDIEngine
 
 - El panel Rendimiento reutiliza `gdi_engine::PaintCanvas` para coordenadas DIP, escalado DPI, texto, filas, barras, recuadros y encabezados con iconos.

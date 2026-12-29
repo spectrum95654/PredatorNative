@@ -1,6 +1,6 @@
 # PredatorNative
 
-**v0.6.61 · Windows x64 · C++17 / Win32**
+**v0.6.62 · Windows x64 · C++17 / Win32**
 
 Aplicación nativa de control de hardware Acer Predator, desarrollada por **Abel Elias Ledo Amachi**. Sustituye las funciones de control investigadas sin depender de PredatorSense original, sus servicios ni sus recursos gráficos. No es una herramienta de inventario del sistema.
 
@@ -69,7 +69,7 @@ Consulta [Auditoría](docs/AUDIT.md) para los 24 puntos, cambios de protocolo y 
 
 ## Motor gráfico
 
-El panel Rendimiento utiliza `gdi_engine::PaintCanvas` de GDIEngine v0.9.27 para sus primitivas de dibujo; PredatorNative mantiene la composición de hardware, la telemetría y las reglas térmicas.
+El panel Rendimiento y la tarjeta Sistema utilizan `gdi_engine::PaintCanvas` de GDIEngine v0.9.28 para primitivas de dibujo, texto, coordenadas DIP y marcos. PredatorNative mantiene la composición de hardware, la telemetría, los colores semánticos y las reglas térmicas.
 
 PredatorNative v0.5.96 continúa v0.5.95 (base funcional v0.5.85) y enlaza estáticamente GDIEngine desde la rama main de https://github.com/spectrum95654/GDIEngine. Studio y pruebas del motor desactivados en el build de la aplicación. Se puede usar una copia local con -DFETCHCONTENT_SOURCE_DIR_GDIENGINE=... para desarrollo sin red. No se importa la antigua carpeta de settings.
 
