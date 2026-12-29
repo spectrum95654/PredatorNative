@@ -4,6 +4,7 @@
 #include "wifi_popup.hpp"
 #include "ui/dark_ui.hpp"
 #include "controls/connectivity/radio/radio.hpp"
+#include "../popup_fit.hpp"
 #include <GDIControls.hpp>
 #include <GDINativeHost.hpp>
 #include <GDIPopup.hpp>
@@ -24,12 +25,13 @@ struct Network {
     std::wstring name, profile, detail;
     DOT11_SSID ssid{};
     int quality = 0;
-    bool connected = false;
+    bool connected = false, secured = false;
 };
 
 struct Panel {
     HFONT font{};
-    HWND window{}, power{}, scan{}, action[shown]{};
+    HWND anchor{}, window{}, power{}, scan{}, action[shown]{};
+    int labelled[shown]{}, bottom = 0;
     RECT area{};
     unsigned dpi = 96;
     HANDLE wlan{};
@@ -143,6 +145,7 @@ void read_networks(Panel &p) {
             found = p.networks.insert(found, Network{text_of(n.dot11Ssid), L"", L"", n.dot11Ssid});
         Network &item = *found;
         item.connected = item.connected || connected;
+        item.secured = item.secured || n.bSecurityEnabled;
         item.quality = (std::max)(item.quality, static_cast<int>(n.wlanSignalQuality));
         if (n.strProfileName[0])
             item.profile = n.strProfileName;
@@ -184,7 +187,48 @@ bool linked(const Panel &p) {
 }
 
 int row_top(const Panel &p, int i) {
-    return 32 + i * 46 + (i > 0 && linked(p) ? 22 : 0);
+    return 34 + i * 46 + (i > 0 && linked(p) ? 22 : 0);
+}
+
+std::wstring title_of(const Network &n) {
+    return n.name + L"  " + std::to_wstring(n.quality) + L" %" +
+           (n.connected ? L"  · Conectada" : n.profile.empty() ? L"" : L"  · Guardada");
+}
+
+// Ancho según el texto más largo.
+int content_width(const Panel &p) {
+    int wide = 360;
+    const HDC dc = GetDC(p.window);
+    if (!dc)
+        return wide;
+    const HGDIOBJ previous = SelectObject(dc, p.font);
+    auto fit = [&](const std::wstring &value, int rest) {
+        SIZE size{};
+        GetTextExtentPoint32W(dc, value.c_str(), static_cast<int>(value.size()), &size);
+        wide = (std::max)(wide, static_cast<int>(MulDiv(size.cx, 96, static_cast<int>(p.dpi))) + rest);
+    };
+    for (const auto &n : p.networks) {
+        fit(title_of(n), 28 + 44);
+        fit(n.detail, 30);
+    }
+    fit(p.link, 30);
+    fit(p.status, 0);
+    fit(p.notice, 140);
+    SelectObject(dc, previous);
+    ReleaseDC(p.window, dc);
+    return wide;
+}
+
+void icon_button(HWND b, const wchar_t *name, bool on) {
+    gdi_engine::ActionPresentation look;
+    look.selected = on;
+    look.custom_glyph = gdi_engine::Glyph::Wifi;
+    look.show_text = false;
+    look.layout.icon_size = 16;
+    look.layout.padding = 4;
+    SetWindowTextW(b, name); // Nombre accesible.
+    gdi_engine::set_action_presentation(b, look);
+    gdi_engine::set_gdi_engine_tooltip(b, name);
 }
 
 void refresh(Panel &p) {
@@ -197,6 +241,10 @@ void refresh(Panel &p) {
     } else
         read_networks(p);
     p.link = p.off || !p.ready ? std::wstring() : link_info(p.adapter);
+    const int count = static_cast<int>(p.networks.size());
+    const int end = count ? 34 + count * 46 + (linked(p) ? 22 : 0) : 58 + (p.link.empty() ? 0 : 22);
+    p.bottom = end + 4;
+    fit_popup(p.window, p.anchor, p.dpi, p.area, content_width(p), p.off ? 64 : p.bottom + 30);
     auto px = [&](int n) { return gdi_engine::scale(n, p.dpi); };
     auto put = [&](HWND b, bool visible, int right, int top, int width) {
         gdi_engine::place(b, p.area.right - px(right + width), p.area.top + px(top), px(width), px(28));
@@ -206,12 +254,15 @@ void refresh(Panel &p) {
     gdi_engine::set_toggle(p.power, p.off == switching);
     gdi_engine::set_native_enabled(p.power, radio >= 0 && !switching);
     for (int i = 0; i < shown; ++i) {
-        const bool used = i < static_cast<int>(p.networks.size());
-        if (used)
-            SetWindowTextW(p.action[i], p.networks[i].connected ? L"Desconectar" : L"Conectar");
-        put(p.action[i], used, 0, row_top(p, i), 116);
+        const bool used = i < count;
+        const int label = used && p.networks[i].connected ? 2 : 1;
+        if (p.labelled[i] != label) {
+            p.labelled[i] = label;
+            icon_button(p.action[i], label == 2 ? L"Desconectar" : L"Conectar", label == 2);
+        }
+        put(p.action[i], used, 0, row_top(p, i) + 8, 34);
     }
-    put(p.scan, p.ready && !p.off, 0, 334, 130);
+    put(p.scan, p.ready && !p.off, 0, p.bottom, 130);
     InvalidateRect(p.window, nullptr, FALSE);
 }
 
@@ -286,22 +337,46 @@ void paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void *conte
     try {
         auto px = [dpi](int n) { return gdi_engine::scale(n, dpi); };
         gdi_engine::DrawContext c(dc, dpi, t);
-        auto text = [&](int top, int right_gap, const std::wstring &value, COLORREF color) {
-            c.text({r.left, r.top + px(top), r.right - px(right_gap), r.top + px(top + 22)}, value.c_str(), p.font,
-                   color, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+        auto text = [&](int left, int top, int right_gap, const std::wstring &value, COLORREF color,
+                        UINT align = DT_LEFT) {
+            c.text({r.left + px(left), r.top + px(top), r.right - px(right_gap), r.top + px(top + 22)},
+                   value.c_str(), p.font, color,
+                   align | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
         };
-        text(3, 50, L"Wi-Fi", t.text);
+        auto icon = [&](int top, int size, gdi_engine::Glyph glyph, COLORREF color) {
+            gdi_engine::draw(dc, r.left + px(10), r.top + px(top), px(size), glyph, color, t.surface);
+        };
+        // Encabezado centrado con su icono.
+        SIZE title{};
+        const HGDIOBJ previous = SelectObject(dc, p.font);
+        GetTextExtentPoint32W(dc, L"Wi-Fi", 5, &title);
+        SelectObject(dc, previous);
+        const int start = (r.left + r.right - title.cx - px(22)) / 2;
+        gdi_engine::draw(dc, start + px(8), r.top + px(14), px(16),
+                         p.off ? gdi_engine::Glyph::WifiOff : gdi_engine::Glyph::Wifi, t.text, t.surface);
+        c.text({start + px(22), r.top, r.right, r.top + px(28)}, L"Wi-Fi", p.font, t.text,
+               DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        if (p.off) {
+            text(0, 34, 0, p.status, t.muted, DT_CENTER);
+            return;
+        }
         for (int i = 0; i < static_cast<int>(p.networks.size()); ++i) {
             const Network &n = p.networks[i];
-            text(row_top(p, i), 122, n.name + L"  " + std::to_wstring(n.quality) + L" %" +
-                                       (n.connected ? L"  · Conectada" : n.profile.empty() ? L"" : L"  · Guardada"),
-                 t.text);
-            text(row_top(p, i) + 22, 0, n.detail, t.muted);
+            const int top = row_top(p, i);
+            icon(top + 11, 16, gdi_engine::Glyph::Wifi, n.connected ? t.accent : t.text);
+            text(28, top, 44, title_of(n), t.text);
+            icon(top + 33, 12, n.secured ? gdi_engine::Glyph::Lock : gdi_engine::Glyph::Unlock, t.muted);
+            text(28, top + 22, 40, n.detail, t.muted);
         }
-        // Without a network list (location off) the IP and speeds are still shown.
-        if (linked(p) || p.networks.empty())
-            text(linked(p) ? 76 : 32, 0, p.link, t.text);
-        text(337, 136, p.status.empty() ? p.notice : p.status, t.muted);
+        if (linked(p)) {
+            icon(34 + 55, 12, gdi_engine::Glyph::Globe, t.muted);
+            text(28, 78, 0, p.link, t.text);
+        } else if (p.networks.empty()) {
+            text(0, 34, 0, p.status, t.muted);
+            // Sin lista (ubicación desactivada) se siguen mostrando IP y velocidades.
+            text(0, 56, 0, p.link, t.text);
+        }
+        text(0, p.bottom + 3, 136, p.notice, t.muted);
     } catch (...) {}
 }
 
@@ -334,11 +409,12 @@ bool message(HWND, UINT m, WPARAM w, LPARAM, LRESULT &out, void *context) noexce
 
 void show(HWND anchor, HFONT font) {
     Panel p;
+    p.anchor = anchor;
     p.font = font;
     gdi_engine::PopupPanelConfig config;
     config.title = L"Wi-Fi";
-    config.width = 500;
-    config.height = 382;
+    config.width = 360;
+    config.height = 120; // inicial pequeño: abre hacia abajo y luego se ajusta
     config.prefer_above = false;
     config.context = &p;
     config.initialize = init;

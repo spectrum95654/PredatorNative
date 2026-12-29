@@ -79,8 +79,7 @@ void Panel::command(int id, int code) {
     if (id == gear_id && code == BN_CLICKED) {
         if (IsWindowVisible(name))
             finish_name(true);
-        expanded = !expanded;
-        layout_options();
+        open_settings();
         return;
     }
     if ((id == channel_id || id == gpu_channel_id) && code == BN_CLICKED) {

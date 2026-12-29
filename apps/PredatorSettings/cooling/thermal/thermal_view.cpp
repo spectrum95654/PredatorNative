@@ -60,18 +60,33 @@ LRESULT CALLBACK Panel::proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (self) {
         switch (m) {
         case WM_ERASEBKGND:
-            return dark_ui::erase(h, w);
+            if (h == self->sheet) {
+                gdi_engine::erase_host_background(h, reinterpret_cast<HDC>(w), dark_ui::theme.surface);
+                return TRUE;
+            } else {
+                // Separadores entre los grupos de la fila única.
+                dark_ui::erase(h, w);
+                const auto brush = CreateSolidBrush(dark_ui::line);
+                for (int x : {207, 407, 491}) {
+                    const RECT line{self->px(x), self->px(4), self->px(x) + 1, self->px(24)};
+                    FillRect(reinterpret_cast<HDC>(w), &line, brush);
+                }
+                DeleteObject(brush);
+                return TRUE;
+            }
         case WM_SIZE:
-            if (self->graph)
+            if (h == self->panel && self->graph)
                 self->layout_options();
             return 0;
         case WM_TIMER:
-            if (w == monitor_timer) {
+            if (h == self->panel && w == monitor_timer) {
                 self->tick();
                 return 0;
             }
             break;
         case WM_DESTROY:
+            if (h != self->panel)
+                break;
             KillTimer(h, monitor_timer);
             RemovePropW(GetParent(h), thermal_runtime::view_name);
             break;
@@ -102,15 +117,6 @@ LRESULT CALLBACK Panel::proc(HWND h, UINT m, WPARAM w, LPARAM l) {
                                       d.CtlID == channel_id ? colors.cpu : colors.gpu);
                 return TRUE;
             }
-            if (d.CtlID == toggle_id) {
-                using namespace gdi_engine;
-                const bool running = active();
-                paint_host_choice(d, running, nullptr,
-                                  running ? predator_action_icon<PredatorGlyph::ActionStop>
-                                          : host_glyph_icon<Glyph::Play>,
-                                  running ? dark_ui::blue : dark_ui::fg);
-                return TRUE;
-            }
             if (d.CtlID == cpu_auto_id || d.CtlID == gpu_auto_id) {
                 gdi_engine::paint_host_toggle(
                     d, !(self->profile().channels & (d.CtlID == cpu_auto_id ? 1u : 2u)));
@@ -122,6 +128,9 @@ LRESULT CALLBACK Panel::proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         case WM_CTLCOLOREDIT:
         case WM_CTLCOLORLISTBOX:
         case WM_CTLCOLORBTN:
+            if (h == self->sheet) // fondo del panel flotante, no el de la ventana
+                return gdi_engine::native_control_colors(m, reinterpret_cast<HDC>(w), reinterpret_cast<HWND>(l),
+                                                         dark_ui::theme.surface);
             return dark_ui::colors(m, w, l);
         }
     }
@@ -148,66 +157,25 @@ void Panel::create(HWND parent, HFONT f, HFONT title, HFONT hint, int d, int top
                             inst, this);
     if (!panel)
         throw std::runtime_error("Thermal panel");
-    profile_label = add(L"STATIC", L"", SS_ENDELLIPSIS, 16, 0, 98, 28);
+    // Una sola fila: ejecutar, AUTO, canal que se edita y vista.
+    toggle = add(L"BUTTON", L"Iniciar", WS_TABSTOP, 16, 0, 92, 28, toggle_id);
+    gdi_engine::ActionPresentation presentation;
+    presentation.custom_glyph = gdi_engine::Glyph::Play;
+    gdi_engine::set_action_presentation(toggle, presentation);
+    profile_label = add(L"STATIC", L"", SS_ENDELLIPSIS, 114, 0, 88, 28);
     SendMessageW(profile_label, WM_SETFONT, reinterpret_cast<WPARAM>(heading), TRUE);
-    add(L"STATIC", L"CPU AUTO", 0, 114, 0, 68, 28);
-    cpu_auto = add(L"BUTTON", L"CPU AUTO", BS_OWNERDRAW | WS_TABSTOP, 182, 4, 40, 20, cpu_auto_id);
-    add(L"STATIC", L"GPU AUTO", 0, 226, 0, 70, 28);
-    gpu_auto = add(L"BUTTON", L"GPU AUTO", BS_OWNERDRAW | WS_TABSTOP, 296, 4, 40, 20, gpu_auto_id);
-    toggle = add(L"BUTTON", L"Iniciar", BS_OWNERDRAW | WS_TABSTOP, 340, 0, 32, 28, toggle_id);
-    edit_label = add(L"STATIC", L"Editar", 0, 376, 0, 30, 28);
-    channel_cpu = add(L"BUTTON", L"CPU", BS_OWNERDRAW | WS_TABSTOP, 418, 0, 32, 28, channel_id);
-    channel_gpu = add(L"BUTTON", L"GPU", BS_OWNERDRAW | WS_TABSTOP, 456, 0, 32, 28, gpu_channel_id);
-    view_curve = add(L"BUTTON", L"Curvas", BS_OWNERDRAW | WS_TABSTOP, 494, 0, 32, 28, view_curve_id);
+    add(L"STATIC", L"AUTO", 0, 214, 0, 38, 28);
+    add(L"STATIC", L"CPU", 0, 256, 0, 28, 28);
+    cpu_auto = add(L"BUTTON", L"CPU AUTO", BS_OWNERDRAW | WS_TABSTOP, 286, 4, 40, 20, cpu_auto_id);
+    add(L"STATIC", L"GPU", 0, 332, 0, 28, 28);
+    gpu_auto = add(L"BUTTON", L"GPU AUTO", BS_OWNERDRAW | WS_TABSTOP, 362, 4, 40, 20, gpu_auto_id);
+    channel_cpu = add(L"BUTTON", L"CPU", BS_OWNERDRAW | WS_TABSTOP, 414, 0, 32, 28, channel_id);
+    channel_gpu = add(L"BUTTON", L"GPU", BS_OWNERDRAW | WS_TABSTOP, 452, 0, 32, 28, gpu_channel_id);
+    view_curve = add(L"BUTTON", L"Curvas", BS_OWNERDRAW | WS_TABSTOP, 498, 0, 32, 28, view_curve_id);
     view_history =
-        add(L"BUTTON", L"Historial", BS_OWNERDRAW | WS_TABSTOP, 532, 0, 32, 28, view_history_id);
+        add(L"BUTTON", L"Historial", BS_OWNERDRAW | WS_TABSTOP, 534, 0, 32, 28, view_history_id);
     gear = add(L"BUTTON", L"Ajustes térmicos", BS_OWNERDRAW | WS_TABSTOP, 570, 0, 32, 28, gear_id);
-    auto opt = [&](const wchar_t *cls, const wchar_t *text, DWORD style, int x, int y, int w, int h,
-                   int id = 0) {
-        auto c = add(cls, text, style, x, y, w, h, id);
-        options.push_back(c);
-        return c;
-    };
-    const int profile_w = text_width(L"Perfil térmico"), profile_x = 16 + profile_w + 6;
-    constexpr int profile_box = 180;
-    opt(L"STATIC", L"Perfil térmico", 0, 16, 34, profile_w, 30);
-    slot = opt(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, profile_x, 34, profile_box, 180, slot_id);
-    name =
-        add(L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, profile_x, 34, profile_box, 30, name_id);
-    SendMessageW(name, EM_SETLIMITTEXT, 32, 0);
-    ShowWindow(name, SW_HIDE);
-    SetWindowSubclass(slot, slot_proc, 1, reinterpret_cast<DWORD_PTR>(this));
-    SetWindowSubclass(name, rename_proc, 1, reinterpret_cast<DWORD_PTR>(this));
-    save = opt(L"BUTTON", L"Guardar", WS_TABSTOP, 487, 34, 115, 30, save_id);
-    gdi_engine::set_action_presentation(save, dark_ui::action_presentation<dark_ui::PG::ActionSave>());
-    // Cuatro ajustes en una fila: recuadros iguales con lo que dejan libre los nombres.
-    constexpr const wchar_t *titles[]{L"Periodo", L"Filtro de picos", L"Histéresis", L"Resolución"};
-    constexpr int label_gap = 4, group_gap = 10;
-    int used = 4 * label_gap + 3 * group_gap;
-    for (auto t : titles)
-        used += text_width(t);
-    const int box = (586 - used) / 4;
-    int x = 16;
-    auto param = [&](const wchar_t *t, int id, int list_height) {
-        const int label_width = text_width(t);
-        opt(L"STATIC", t, 0, x, 70, label_width, 30);
-        auto c = opt(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, x + label_width + label_gap, 70, box,
-                     list_height, id);
-        x += label_width + label_gap + box + group_gap;
-        return c;
-    };
-    minutes = param(titles[0], interval_id, 240);
-    for (auto v : thermal_model::intervals)
-        append(minutes, v < 60 ? std::to_wstring(v) + L" s" : std::to_wstring(v / 60) + L" min");
-    rise = param(titles[1], rise_id, 220);
-    for (auto v : thermal_model::rise_delays)
-        append(rise, std::to_wstring(v) + L" s");
-    hysteresis = param(titles[2], hyst_id, 240);
-    for (unsigned v = 1; v <= thermal_model::max_hysteresis; ++v)
-        append(hysteresis, std::to_wstring(v) + L" °C");
-    quant = param(titles[3], quant_id, 150);
-    for (auto v : thermal_model::quantizers)
-        append(quant, std::to_wstring(v) + L" %");
+    create_sheet();
     graph = gdi_engine::create_curve_editor(panel, graph_id, graphic_curve(profile().cpu),
                                             graphic_curve(profile().gpu));
     if (!graph)

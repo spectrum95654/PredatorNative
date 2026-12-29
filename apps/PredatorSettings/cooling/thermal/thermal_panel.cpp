@@ -20,11 +20,11 @@ int Panel::px(int n) const {
 }
 
 int Panel::graph_top() const {
-    return predator::settings::layout::thermal_graph_top(expanded);
+    return predator::settings::layout::thermal_graph_top(false);
 }
 
 int Panel::graph_height() const {
-    return predator::settings::layout::thermal_graph_height(expanded);
+    return predator::settings::layout::thermal_graph_height(false);
 }
 
 int Panel::height() const {

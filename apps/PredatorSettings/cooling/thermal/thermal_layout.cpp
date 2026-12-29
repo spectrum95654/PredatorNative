@@ -15,7 +15,6 @@ void Panel::update_hint(bool running) {
 void Panel::update_view() {
     ShowWindow(channel_cpu, history_view ? SW_HIDE : SW_SHOW);
     ShowWindow(channel_gpu, history_view ? SW_HIDE : SW_SHOW);
-    ShowWindow(edit_label, history_view ? SW_HIDE : SW_SHOW);
     update_hint(active());
     InvalidateRect(view_curve, nullptr, FALSE);
     InvalidateRect(view_history, nullptr, FALSE);
@@ -26,9 +25,6 @@ void Panel::update_view() {
 void Panel::layout_options() {
     if (!panel)
         return;
-    for (auto c : options)
-        ShowWindow(c, expanded ? SW_SHOW : SW_HIDE);
-    ShowWindow(name, SW_HIDE);
     RECT client{};
     GetClientRect(panel, &client);
     SetWindowPos(
@@ -66,7 +62,7 @@ HWND Panel::add(const wchar_t *cls, const wchar_t *label, DWORD style, int x, in
     if (lstrcmpiW(cls, L"STATIC") == 0)
         style |= SS_CENTERIMAGE;
     auto c = dark_ui::create_control(
-        0, cls, label, WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | style, px(x), px(y), px(w), px(h), panel,
+        0, cls, label, WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | style, px(x), px(y), px(w), px(h), to_sheet ? sheet : panel,
         reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), GetModuleHandleW(nullptr), nullptr);
     if (!c)
         throw std::runtime_error("Thermal control");

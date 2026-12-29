@@ -24,14 +24,15 @@ bool active() noexcept;
 struct Panel {
     HWND panel{}, graph{}, slot{}, name{}, minutes{}, quant{}, hysteresis{}, rise{}, channel_cpu{}, channel_gpu{},
         profile_label{}, gear{}, cpu_auto{}, gpu_auto{}, toggle{}, save{}, view_curve{}, view_history{},
-        edit_label{}, hint_control{};
+        hint_control{}, sheet{};
+    bool to_sheet = false;
+    int sheet_width = 0, sheet_height = 0;
     temperature_history::History *history = nullptr;
     bool history_view = false, monitor_armed = false, monitor_discard = false;
     uint64_t last_stamp = 0;
     HFONT font{}, heading{}, help{};
     int dpi = 96, viewport = 0;
     bool updating = false, starting = false, expanded = false, gpu_selected = false;
-    std::vector<HWND> options;
     thermal_model::Settings draft{};
     thermal_model::Telemetry readings{};
     predator::wmi::Task monitor;
@@ -52,6 +53,10 @@ struct Panel {
     void update_view();
 
     void layout_options();
+
+    void create_sheet();
+
+    void open_settings();
 
     void resize_viewport(int h, int width = 0);
 

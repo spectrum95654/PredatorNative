@@ -14,6 +14,7 @@
 #include <mmdeviceapi.h>
 #include <devicetopology.h>
 #include <detail/GDIPopupFrame.hpp>
+#include "../popup_fit.hpp"
 #include <winrt/Windows.Devices.Bluetooth.h>
 #include <winrt/Windows.Devices.Bluetooth.GenericAttributeProfile.h>
 #include <winrt/Windows.Foundation.h>
@@ -376,29 +377,8 @@ bool disconnect_device(State &state, const ::winrt::hstring &id) {
     return ok;
 }
 
-// Fits the window to its contents, keeping the edges next to the button in place.
 void resize(Panel &p, int wide, int content) {
-    RECT w{}, a{};
-    GetWindowRect(p.window, &w);
-    GetWindowRect(p.anchor, &a);
-    const int width = gdi_engine::scale(wide, p.dpi) + 2 * gdi_engine::popup_content_inset(p.dpi);
-    const int height = gdi_engine::scale(content, p.dpi) + 2 * gdi_engine::popup_content_inset(p.dpi);
-    p.area.right = p.area.left + gdi_engine::scale(wide, p.dpi);
-    if (height == w.bottom - w.top && width == w.right - w.left)
-        return;
-    int top = w.bottom <= a.top ? w.bottom - height : w.top;
-    MONITORINFO monitor{sizeof(monitor)};
-    if (GetMonitorInfoW(MonitorFromWindow(p.window, MONITOR_DEFAULTTONEAREST), &monitor) &&
-        top < monitor.rcWork.top)
-        top = monitor.rcWork.top;
-    // The panel grows after opening downwards: keep it above the taskbar.
-    if (monitor.rcWork.bottom > 0 && top + height > monitor.rcWork.bottom)
-        top = monitor.rcWork.bottom - height;
-    int left = w.right - width;
-    if (left < monitor.rcWork.left)
-        left = monitor.rcWork.left;
-    SetWindowPos(p.window, nullptr, left, top, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
-    gdi_engine::detail::shape_popup(p.window, width, height, p.dpi);
+    fit_popup(p.window, p.anchor, p.dpi, p.area, wide, content);
 }
 
 void icon_button(HWND b, const wchar_t *name, gdi_engine::Glyph glyph, bool on = false, COLORREF ink = CLR_INVALID) {

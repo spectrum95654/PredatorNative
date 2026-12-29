@@ -1,3 +1,10 @@
+# v0.6.48 — Ajustes térmicos y Wi-Fi en paneles flotantes
+
+- Térmico: una sola fila (Iniciar, perfil, AUTO CPU/GPU, canal, vista y tuerca); la gráfica ya no se mueve.
+- La tuerca abre debajo un panel con Perfil, Intervalo de bajada, Retardo de subida, Histéresis térmica, Paso de velocidad y Guardar.
+- Wi-Fi: se abre hacia abajo como Bluetooth, ajusta ancho y alto, encabezado centrado e iconos de GDIEngine.
+- Pendiente: compilación MSVC y validación visual en el equipo.
+
 # v0.6.47 — Iluminación
 
 - Efectos como botones con iconos de GDIEngine, teclado animado y colores visibles en la vista previa.
