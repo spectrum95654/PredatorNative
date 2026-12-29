@@ -462,6 +462,15 @@ bool message(HWND, UINT msg, WPARAM w, LPARAM l, LRESULT &out, void *context) no
             return true;
         }
 
+        if (msg == WM_CTLCOLORSTATIC && reinterpret_cast<HWND>(l) == p.status) {
+            const auto dc = reinterpret_cast<HDC>(w);
+            SetTextColor(dc, p.list_text);
+            SetBkColor(dc, p.list_paper);
+            SetBkMode(dc, TRANSPARENT);
+            out = reinterpret_cast<LRESULT>(p.list_brush ? p.list_brush : GetSysColorBrush(COLOR_WINDOW));
+            return true;
+        }
+
         if (msg == completed_message) {
             complete_work(p);
             out = 0;
