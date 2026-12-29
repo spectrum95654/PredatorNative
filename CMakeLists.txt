@@ -1,5 +1,5 @@
 ﻿cmake_minimum_required(VERSION 3.21)
-project(PredatorNative VERSION 0.6.55 LANGUAGES CXX)
+project(PredatorNative VERSION 0.6.56 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -65,7 +65,7 @@ file(READ "${PREDATOR_GDI_HEADER_DIR}/GDIEngine.hpp" _predator_glyph_header)
 file(READ "${PREDATOR_GDI_HEADER_DIR}/GDIPopup.hpp" _predator_popup_header)
 file(READ "${PREDATOR_GDI_HEADER_DIR}/GDIUI.hpp" _predator_ui_header)
 if(NOT _predator_window_header MATCHES "set_right_text" OR NOT _predator_glyph_header MATCHES "NightLight,[ \t\r\n]*Leaf" OR NOT _predator_composite_header MATCHES "create_slider_row" OR NOT _predator_list_header MATCHES "reconcile_list_rows" OR NOT _predator_popup_header MATCHES "popup_context_menu_compact" OR NOT _predator_ui_header MATCHES "hardware_palette")
-  message(FATAL_ERROR "PredatorNative 0.6.55 requires GDIEngine 0.9.24 or compatible with semantic hardware colors.")
+  message(FATAL_ERROR "PredatorNative 0.6.56 requires GDIEngine 0.9.24 or compatible with semantic hardware colors.")
 endif()
 unset(_predator_composite_header)
 unset(_predator_list_header)
@@ -153,7 +153,7 @@ target_include_directories(predator_controls PRIVATE apps/PredatorSettings)
 target_link_libraries(predator_controls PUBLIC ole32 oleaut32 propsys runtimeobject windowsapp user32 pdh dxgi gdi32 predator_audio)
 add_executable(PredatorNative WIN32 "${CMAKE_CURRENT_BINARY_DIR}/generated/version.rc" apps/PredatorSettings/app.rc apps/PredatorSettings/main.cpp)
 target_include_directories(PredatorNative PRIVATE apps/PredatorRGB apps/PredatorSettings "${CMAKE_CURRENT_BINARY_DIR}/generated")
-target_link_libraries(PredatorNative PRIVATE GDIEngine predator_controls predator_rgb_preferences predator_controller predator_lighting predator_keyboard predator_mux predator_battery predator_usb predator_display predator_fans predator_sensors predator_platform predator_wmi user32 gdi32 shell32 comctl32 dwmapi taskschd advapi32 powrprof bcrypt uuid setupapi comdlg32 cfgmgr32 bthprops iphlpapi ws2_32)
+target_link_libraries(PredatorNative PRIVATE GDIEngine predator_controls predator_rgb_preferences predator_controller predator_lighting predator_keyboard predator_mux predator_battery predator_usb predator_display predator_fans predator_sensors predator_platform predator_wmi user32 gdi32 shell32 comctl32 dwmapi taskschd advapi32 powrprof bcrypt uuid wuguid setupapi comdlg32 cfgmgr32 bthprops iphlpapi ws2_32)
 
 # C++/WinRT needs C++20 here, like the radio sources: mixing coroutine ABIs fails to link.
 add_library(predator_bluetooth STATIC apps/PredatorSettings/controls/bluetooth/bluetooth_popup.cpp
@@ -275,6 +275,8 @@ target_sources(PredatorNative PRIVATE
   apps/PredatorSettings/hotkeys/host/hotkeys_tray_thermal.cpp
   apps/PredatorSettings/hotkeys/host/hotkeys_window_proc.cpp
   apps/PredatorSettings/preferences/preferences_store.cpp
+  apps/PredatorSettings/system/update/windows_update_popup.cpp
+  src/windows/update/wua/update_agent.cpp
   apps/PredatorSettings/system/credits_panel.cpp
   apps/PredatorSettings/system/hardware_card.cpp
   apps/PredatorSettings/system/info/common/info_format.cpp
