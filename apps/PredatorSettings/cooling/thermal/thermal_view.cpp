@@ -66,12 +66,10 @@ LRESULT CALLBACK Panel::proc(HWND h, UINT m, WPARAM w, LPARAM l) {
             } else {
                 // Separadores entre los grupos de la fila única.
                 dark_ui::erase(h, w);
-                const auto brush = CreateSolidBrush(dark_ui::line);
                 for (int x : {207, 407, 491}) {
                     const RECT line{self->px(x), self->px(4), self->px(x) + 1, self->px(24)};
-                    FillRect(reinterpret_cast<HDC>(w), &line, brush);
+                    gdi_engine::fill(reinterpret_cast<HDC>(w), line, dark_ui::line);
                 }
-                DeleteObject(brush);
                 return TRUE;
             }
         case WM_SIZE:

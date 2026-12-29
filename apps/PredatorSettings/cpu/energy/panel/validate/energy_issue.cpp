@@ -43,13 +43,7 @@ void Panel::validate() {
 
 // Red frame around the wrong cells and a line under the power source in use.
 void Panel::paint_marks(HDC dc) {
-    auto frame = [&](RECT r, COLORREF color) {
-        auto brush = CreateSolidBrush(color);
-        if (!brush)
-            return;
-        FillRect(dc, &r, brush);
-        DeleteObject(brush);
-    };
+    auto frame = [&](RECT r, COLORREF color) { gdi_engine::fill(dc, r, color); };
     if (issue)
         for (unsigned i : {issue->low, issue->high}) {
             auto r = field_bounds[i];

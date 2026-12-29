@@ -1,3 +1,10 @@
+# v0.6.67 — Primitivas de dibujo y batería en carga
+
+- Los marcos de validación de Energía CPU y los separadores de la fila térmica usan `gdi_engine::fill`; PredatorNative conserva los colores y las decisiones visuales.
+- El indicador de carga se dibuja después del pictograma de batería, centrado sobre su cuerpo y con contraste respecto al nivel.
+- CMake comprueba que GDIEngine exponga la primitiva reutilizable `fill`.
+- Se conserva en PredatorNative la composición del rayo hasta disponer de un glifo de rayo reutilizable en el catálogo del motor.
+
 # v0.6.66 — Iconografía unificada con GDIEngine
 
 - El mezclador de audio deja de cargar iconos de ejecutables desde Windows Shell; utiliza el pictograma vectorial `Glyph::Activity` del catálogo de GDIEngine.

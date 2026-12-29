@@ -137,12 +137,13 @@ LRESULT CALLBACK Panel::proc(HWND h, UINT m, WPARAM w, LPARAM l) {
                 gdi_engine::draw_predator(dc, p(56), p(39), p(32), dark_ui::PG::ExtraBatteryLevel, ink,
                                           theme.surface, level);
                 if (self->battery_charging) {
-                    const POINT bolt[] = {{p(74), p(38)}, {p(65), p(51)}, {p(71), p(51)}, {p(68), p(60)},
-                                          {p(79), p(46)}, {p(73), p(46)}};
+                    // El rayo se compone después de la batería y centrado sobre su cuerpo.
+                    const POINT bolt[] = {{p(72), p(44)}, {p(65), p(56)}, {p(71), p(56)}, {p(68), p(66)},
+                                          {p(79), p(52)}, {p(73), p(52)}};
                     const auto old_brush = SelectObject(dc, GetStockObject(DC_BRUSH));
                     const auto old_pen = SelectObject(dc, GetStockObject(DC_PEN));
-                    SetDCBrushColor(dc, theme.text);
-                    SetDCPenColor(dc, theme.surface);
+                    SetDCBrushColor(dc, theme.surface);
+                    SetDCPenColor(dc, ink);
                     Polygon(dc, bolt, 6);
                     SelectObject(dc, old_pen);
                     SelectObject(dc, old_brush);
