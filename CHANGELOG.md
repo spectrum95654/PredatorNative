@@ -1,3 +1,11 @@
+# v0.6.55 — Inventario de dispositivos ampliado
+
+- Se añaden categorías PnP para impresoras/escáneres, cámaras/webcams y teclados/ratones.
+- El panel de Dispositivos conectados usa una cabecera compacta de una sola fila, con el contador alineado a la derecha y sin divisor bajo la cabecera.
+- Se incorporan separadores sutiles entre filas y el estado «Conectado» en verde.
+- La detección reutiliza el proveedor PnP y Device Core; evita duplicar nodos HID Bluetooth ya representados por el proveedor Bluetooth.
+- Pendiente: compilación MSVC y validación con periféricos reales.
+
 # v0.6.54 — Paneles con desplazamiento
 
 - Dispositivos conectados: lista agrupada con iconos, sin columnas, con detalles al pasar el ratón.
