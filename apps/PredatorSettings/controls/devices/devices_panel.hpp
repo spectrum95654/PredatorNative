@@ -116,7 +116,7 @@ struct Panel {
 
     std::vector<Row> rows;
     std::wstring expanded_id;
-    static constexpr int header_height = 68;
+    static constexpr int header_height = 36;
     static constexpr int panel_width = 430;
     int row_height(size_t index) const;
 
