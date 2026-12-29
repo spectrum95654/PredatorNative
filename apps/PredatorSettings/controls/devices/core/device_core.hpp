@@ -19,6 +19,9 @@ enum class Category : std::uint8_t {
     Network,
     Storage,
     Usb4,
+    PrinterScanner,
+    Camera,
+    Hid,
     Count
 };
 
