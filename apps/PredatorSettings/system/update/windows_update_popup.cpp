@@ -1,4 +1,6 @@
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 #include "windows_update_popup.hpp"
 
 #include "predator/windows/update/update_model.hpp"
@@ -446,7 +448,7 @@ bool initialize(HWND h, RECT area, unsigned dpi, void *context) noexcept {
 bool message(HWND, UINT msg, WPARAM w, LPARAM l, LRESULT &out, void *context) noexcept {
     auto &p = *static_cast<Panel *>(context);
     try {
-        if (msg == gdi_engine_theme_changed()) {
+        if (msg == gdi_engine::gdi_engine_theme_changed()) {
             update_list_theme(p);
             if (p.list)
                 InvalidateRect(p.list, nullptr, FALSE);

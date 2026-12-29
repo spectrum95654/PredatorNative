@@ -1,4 +1,6 @@
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 #include "predator/windows/update/wua/update_agent.hpp"
 
 #include <windows.h>

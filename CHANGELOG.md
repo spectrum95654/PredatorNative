@@ -1,3 +1,10 @@
+# v0.6.57 — Correcciones de compilación de Windows Update
+
+- Se cualifica `gdi_engine::gdi_engine_theme_changed()` con su namespace real para resolver C3861.
+- Se protege la definición local de `NOMINMAX` en el popup y el agente WUA, evitando C4005 cuando CMake ya la define globalmente.
+- Se conserva la integración WUA y el comportamiento del panel; no se alteran políticas, servicios ni cachés de Windows Update.
+- Pendiente: compilación MSVC x64 y validación funcional en Windows.
+
 # v0.6.56 — Windows Update Hide integrado en Sistema
 
 - Nuevo botón «Windows Update Hide» dentro de Sistema; abre un panel flotante de GDIEngine, no una ventana independiente ni un módulo de navegación nuevo.
