@@ -1,4 +1,6 @@
 ﻿#include "../../devices_panel.hpp"
+// Define the Windows device-property keys in this translation unit.
+#include <initguid.h>
 #include <devpkey.h>
 #include <objbase.h>
 
