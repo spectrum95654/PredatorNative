@@ -70,6 +70,10 @@ void pnp(std::vector<Category> &groups) {
                 transport = devices_core::Transport::Usb;
             else if (begins(id, L"BTHENUM\\") || begins(id, L"BTHLEDEVICE\\"))
                 transport = devices_core::Transport::Bluetooth;
+            // BluetoothFindFirstDevice already supplies the paired/connected
+            // device record; do not repeat its PnP HID child in this group.
+            if (special == devices_core::Category::Hid && transport == devices_core::Transport::Bluetooth)
+                continue;
             const wchar_t *kind = device_class == L"KEYBOARD" ? L"Teclado"
                                 : device_class == L"MOUSE" ? L"Ratón"
                                 : device_class == L"CAMERA" || service == L"USBVIDEO" ? L"Cámara"
