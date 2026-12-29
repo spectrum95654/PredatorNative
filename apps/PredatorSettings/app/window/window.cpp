@@ -70,7 +70,7 @@ void make_ui(HWND h) {
     make_row(h, ui.keyboard, 200, true);
     make_row(h, ui.aux[0], 201, false);
     make_row(h, ui.aux[1], 202, false);
-    ui.rgb_preview = control(h, L"STATIC", L"Vista de zonas", SS_OWNERDRAW, 16, 281, 586, 116, RGB_PREVIEW);
+    ui.rgb_preview = control(h, L"STATIC", L"Vista de zonas", SS_OWNERDRAW | SS_NOTIFY, 16, 281, 586, 116, RGB_PREVIEW);
     for (auto pair :
          {std::pair<HWND, gdi_engine::ActionIconPainter>{
               ui.effect_label, gdi_engine::predator_action_icon<dark_ui::PG::RgbLabelEffects>},
@@ -87,6 +87,7 @@ void make_ui(HWND h) {
                                    WS_EX_CLIENTEDGE);
         SendMessageW(ui.zone_color[i], EM_SETLIMITTEXT, 6, 0);
     }
+    make_rgb_extras(h);
     // General RGB switch belongs above the device selector.
     auto general =
         control(h, L"STATIC", L"Iluminación general", 0, 16, settings::layout::rgb_actions_y + 5, 405, 23);

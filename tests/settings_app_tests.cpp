@@ -415,11 +415,10 @@ int main() {
     check(temperature_history::ranges == std::array<unsigned, 8>{30, 60, 120, 300, 600, 900, 1800, 3600});
     auto direct = layout::rgb_layout(false, false, true), dynamic = layout::rgb_layout(true, false, false),
          breathing = layout::rgb_layout(true, false, true), wave = layout::rgb_layout(true, true, false);
-    check(direct.height == direct.color + 25 + layout::margin);
+    check(direct.height == direct.quick + 28 + layout::margin);
     check(dynamic.height == direct.height);
     check(breathing.height == direct.height);
     check(dynamic.preview_height > breathing.preview_height);
-    check(direct.preview_height > breathing.preview_height);
     check(layout::thermal_graph_top(false) + layout::thermal_graph_height(false) ==
           layout::thermal_graph_top(true) + layout::thermal_graph_height(true));
     check(layout::thermal_graph_height(false) - layout::thermal_graph_height(true) ==
@@ -428,8 +427,8 @@ int main() {
     check(wave.height == direct.height);
     check(wave.preview + wave.preview_height == wave.height - layout::margin);
     check(breathing.preview + breathing.preview_height + 6 == breathing.picker);
-    check(direct.brightness == direct.effect && breathing.brightness == direct.brightness);
-    check(wave.direction == wave.speed && direct.effect_label == direct.brightness_label);
+    check(direct.brightness == direct.speed && breathing.brightness == direct.brightness);
+    check(wave.direction == wave.speed && direct.speed_label == direct.brightness_label);
     check(layout::content == 586 && layout::half == 289);
     for (bool speed : {false, true})
         for (bool direction : {false, true})

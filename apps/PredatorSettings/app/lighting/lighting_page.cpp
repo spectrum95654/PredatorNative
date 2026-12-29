@@ -77,6 +77,12 @@ void sync_rgb_actions() {
             EnableWindow(ui.zone_color[i], FALSE);
             EnableWindow(ui.zone_picker[i], FALSE);
         }
+    const bool colors = editable && rgb::color_count(target_for_page(ui.page), current_row().mode) != 0;
+    for (auto c : ui.effect_button)
+        gdi_engine::set_native_enabled(c, editable);
+    for (auto c : ui.quick_color)
+        EnableWindow(c, colors);
+    gdi_engine::set_native_enabled(ui.same_color, colors);
     if (ui.rgb_power) {
         EnableWindow(ui.rgb_power, !batch);
         InvalidateRect(ui.rgb_power, nullptr, FALSE);
@@ -87,8 +93,9 @@ void sync_rgb_actions() {
 
 void page_display() {
     auto show_row = [](Row &r, bool show) {
-        for (auto h : {r.effect, r.brightness, r.brightness_value})
+        for (auto h : {r.brightness, r.brightness_value})
             visible(h, show);
+        visible(r.effect, false); // Kept as the selection holder for the effect buttons.
         visible(r.speed, show && rgb::has_speed(r.mode));
         visible(r.speed_value, show && rgb::has_speed(r.mode));
         visible(r.direction, show && rgb::has_direction(r.mode));
@@ -112,19 +119,31 @@ void page_display() {
             SetWindowPos(c, nullptr, px(x), px(y), px(w),
                          gdi_engine::is_rounded_dropdown(c) ? px(30) : px(ht), SWP_NOZORDER | SWP_NOACTIVATE);
     };
-    const int width = settings::layout::half;
-    const int right = 16 + width + 8;
-    move(ui.effect_label, 16, l.effect_label, width, 18);
-    move(r.effect, 16, l.effect, width, 250);
-    const int speed_width = wave ? width : settings::layout::content;
-    move(ui.speed_label, 16, l.speed_label, speed_width, 18);
-    move(r.speed, 16, l.speed, speed_width - 58, 28);
-    move(r.speed_value, 16 + speed_width - 48, l.speed, 48, 25);
-    move(ui.brightness_label, right, l.brightness_label, width, 18);
-    move(r.brightness, right, l.brightness, width - 58, 28);
-    move(r.brightness_value, right + width - 48, l.brightness, 48, 25);
-    move(ui.direction_label, right, l.direction_label, width, 18);
-    move(r.direction, right, l.direction, width, 110);
+    constexpr int width = 190; // Brightness, speed and direction share one row.
+    move(ui.effect_label, 16, l.effect_label, settings::layout::content, 18);
+    const int effects_shown = ui.page == 0 ? 9 : 4;
+    for (int i = 0; i < 9; ++i) {
+        if (ui.page == 0)
+            move(ui.effect_button[i], 16 + (i % 5) * 118, l.effect + (i / 5) * 34, 114, 30);
+        else
+            move(ui.effect_button[i], 16 + i * 148, l.effect, 142, 30);
+        visible(ui.effect_button[i], i < effects_shown);
+        style_effect_button(i, effects[i] == r.mode);
+    }
+    move(ui.brightness_label, 16, l.brightness_label, width, 18);
+    move(r.brightness, 16, l.brightness, width - 58, 28);
+    move(r.brightness_value, 16 + width - 48, l.brightness, 48, 25);
+    move(ui.speed_label, 214, l.speed_label, width, 18);
+    move(r.speed, 214, l.speed, width - 58, 28);
+    move(r.speed_value, 214 + width - 48, l.speed, 48, 25);
+    move(ui.direction_label, 412, l.direction_label, width, 18);
+    move(r.direction, 412, l.direction, width, 110);
+    for (int i = 0; i < 8; ++i) {
+        move(ui.quick_color[i], 16 + i * 36, l.quick, 30, 28);
+        visible(ui.quick_color[i], n != 0);
+    }
+    move(ui.same_color, 416, l.quick, 186, 28);
+    visible(ui.same_color, ui.page == 0 && n == 4);
     move(ui.rgb_divider, 16, l.divider, 586, 2);
     move(ui.rgb_preview, 16, l.preview, 586, l.preview_height);
     move(r.picker, 16, l.picker, 586, 26);

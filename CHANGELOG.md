@@ -1,3 +1,9 @@
+# v0.6.47 — Iluminación
+
+- Efectos como botones con iconos de GDIEngine, teclado animado y colores visibles en la vista previa.
+- Colores rápidos, "Mismo color en todas" y selección de zona con un clic en el teclado.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.46 — Filtro de picos térmico
 
 - Nuevo "Filtro de picos" por perfil (0 a 30 s, 3 s por defecto): el ventilador solo sube si el calor se sostiene. Desde 90 °C sube al instante.

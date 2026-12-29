@@ -111,13 +111,13 @@ constexpr int system_extra(bool prefs, bool calibration_confirm) noexcept {
 // model drives placement and window height; the preview absorbs space from hidden rows.
 struct RgbLayout {
     int effect_label, effect, speed_label, speed, brightness_label, brightness, direction_label, direction,
-        divider, preview, preview_height, picker, color, height;
+        divider, preview, preview_height, picker, color, quick, height;
 };
 
 inline constexpr int rgb_preview_height = 116;
-inline constexpr int rgb_height = devices_y + 34 + vertical_gap + 18 + vertical_gap + 30 + vertical_gap + 18 +
+inline constexpr int rgb_height = devices_y + 34 + vertical_gap + 18 + vertical_gap + 64 + vertical_gap + 18 +
                                   vertical_gap + 30 + vertical_gap + 2 + vertical_gap + rgb_preview_height +
-                                  vertical_gap + 26 + vertical_gap + 25 + margin;
+                                  vertical_gap + 26 + vertical_gap + 25 + vertical_gap + 28 + margin;
 inline constexpr int thermal_mode_height = 30 + vertical_gap, thermal_base_height = 473,
                      thermal_options_height = 72, thermal_status_height = 0;
 inline constexpr int cooling_height = thermal_mode_height + thermal_base_height + thermal_status_height;
@@ -136,18 +136,17 @@ constexpr int thermal_graph_height(bool expanded) noexcept {
 
 constexpr RgbLayout rgb_layout(bool speed, bool direction, bool colors) noexcept {
     RgbLayout r{};
-    r.effect_label = r.brightness_label = next_row(devices_y, 34);
-    r.effect = r.brightness = next_row(r.effect_label, 18);
-    int end = r.brightness + 30;
-    r.speed_label = r.direction_label = end + vertical_gap;
-    r.speed = r.direction = next_row(r.speed_label, 18);
-    if (speed || direction)
-        end = r.speed + 30;
+    r.effect_label = next_row(devices_y, 34);
+    r.effect = next_row(r.effect_label, 18); // Two rows of effect buttons.
+    r.speed_label = r.brightness_label = r.direction_label = next_row(r.effect, 64);
+    r.speed = r.brightness = r.direction = next_row(r.speed_label, 18);
+    const int end = r.brightness + 30;
     r.divider = end + vertical_gap;
     r.preview = next_row(r.divider, 2);
     // Reserve the largest layout (speed plus color), and give unused rows to the preview.
     r.height = rgb_height;
-    r.picker = r.height - margin - 25 - 26 - vertical_gap;
+    r.quick = r.height - margin - 28;
+    r.picker = r.quick - vertical_gap - 25 - 26 - vertical_gap;
     r.color = next_row(r.picker, 26);
     r.preview_height = (colors ? r.picker - vertical_gap : r.height - margin) - r.preview;
     return r;

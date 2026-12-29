@@ -73,6 +73,28 @@ std::optional<LRESULT> on_commands(HWND h, UINT msg, WPARAM w, LPARAM l) {
                 show_page(h, module, ui.page);
                 return 0;
             }
+            if (id >= RGB_EFFECT && id < RGB_EFFECT + 9) {
+                if (effects[id - RGB_EFFECT] != current_row().mode) {
+                    close_picker(h);
+                    select(current_row().effect, id - RGB_EFFECT);
+                    switch_mode(ui.page);
+                    page_display();
+                    queue_rgb(h, ui.page);
+                }
+                return 0;
+            }
+            if (id >= RGB_QUICK && id < RGB_QUICK + 8) {
+                apply_quick_color(h, id - RGB_QUICK);
+                return 0;
+            }
+            if (id == RGB_SAME) {
+                same_color_everywhere(h);
+                return 0;
+            }
+            if (id == RGB_PREVIEW) {
+                pick_preview_zone();
+                return 0;
+            }
             if (id >= PICK_ZONE && id < PICK_ZONE + 4) {
                 choose_color(h, ui.zone_color[id - PICK_ZONE]);
                 return 0;

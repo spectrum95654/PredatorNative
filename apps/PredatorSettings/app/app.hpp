@@ -72,6 +72,7 @@ inline constexpr GUID battery_percent = {
     0xa7ad8041, 0xb45a, 0x4cae, {0x87, 0xa3, 0xee, 0xcb, 0xb4, 0x68, 0xa9, 0xe1}};
 
 inline constexpr int PICK_ZONE = 310, PICK_AUX = 320, RGB_POWER = 330, RGB_PREVIEW = 331;
+inline constexpr int RGB_EFFECT = 340, RGB_QUICK = 350, RGB_SAME = 358;
 
 inline constexpr auto &effects = rgb::effects;
 
@@ -101,6 +102,7 @@ struct Ui {
     HWND rgb_divider{}, effect_label{}, timer{}, direction_label{}, devices{}, rgb_preview{},
         brightness_label{}, speed_label{};
     std::vector<HWND> rgb_controls;
+    HWND effect_button[9]{}, quick_color[8]{}, same_color{};
     std::array<HWND, 6> modules{};
     hotkeys_panel::Panel hotkeys;
     bool hardware_page = false, cooling_page = false, hotkeys_page = false, collect_rgb_controls = false;
@@ -255,6 +257,12 @@ void invalidate_swatch(HWND edit);
 void close_picker(HWND h, bool accept = false, bool resize = true);
 void choose_color(HWND parent, HWND edit);
 void make_row(HWND h, Row &r, int id, bool keyboard);
+void make_rgb_extras(HWND h);
+void style_effect_button(int index, bool selected);
+void draw_quick_color(const DRAWITEMSTRUCT &d, int index);
+void apply_quick_color(HWND h, int index);
+void same_color_everywhere(HWND h);
+void pick_preview_zone();
 void draw_rgb_preview(const DRAWITEMSTRUCT &d);
 void draw_color(const DRAWITEMSTRUCT &d, HWND edit);
 

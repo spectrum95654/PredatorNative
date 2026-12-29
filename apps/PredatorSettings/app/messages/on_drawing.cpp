@@ -29,6 +29,10 @@ std::optional<LRESULT> on_drawing(HWND, UINT msg, WPARAM, LPARAM l) {
             draw_color(d, ui.zone_color[id - PICK_ZONE]);
             return TRUE;
         }
+        if (id >= RGB_QUICK && id < RGB_QUICK + 8) {
+            draw_quick_color(d, id - RGB_QUICK);
+            return TRUE;
+        }
         if (id >= PICK_AUX && id < PICK_AUX + 2) {
             draw_color(d, ui.aux[id - PICK_AUX].color);
             return TRUE;
