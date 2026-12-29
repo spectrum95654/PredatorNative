@@ -85,7 +85,8 @@ void paint(HDC dc, RECT bounds, unsigned dpi, const gdi_engine::Theme &t, HFONT 
     const int count = static_cast<int>(rows.size());
     for (int i = 0; i < count; ++i)
         text(331, 175 + i * 15, 249, rows[i], t.muted);
-    item(297, count ? 181 + count * 15 : 188, Glyph::SSD, a.disk_kind.empty() ? L"Disco" : a.disk_kind,\n         known(a.disk1),
+    item(297, count ? 181 + count * 15 : 188, Glyph::SSD, a.disk_kind.empty() ? L"Disco" : a.disk_kind,
+         known(a.disk1),
          a.disk2.empty() ? a.free : a.disk2, a.disk2.empty() ? std::wstring{} : a.free, colors.storage.ink);
 
     box(0, 284, 289, 140);
