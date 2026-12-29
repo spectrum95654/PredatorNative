@@ -47,6 +47,8 @@ struct Panel {
     HWND hide{};
     HWND restore{};
     HFONT font{};
+    HBRUSH list_brush{};
+    COLORREF list_paper = RGB(255, 255, 255), list_text = RGB(30, 30, 30);
     unsigned dpi = 96;
     RECT area{};
     std::vector<Update> rows;
@@ -64,6 +66,17 @@ struct Panel {
 
 int px(const Panel &p, int value) {
     return gdi_engine::scale(value, p.dpi);
+}
+
+void update_list_theme(Panel &p) {
+    if (!p.window)
+        return;
+    const auto theme = gdi_engine::theme_for_window(p.window);
+    p.list_paper = theme.surface;
+    p.list_text = theme.text;
+    if (p.list_brush)
+        DeleteObject(p.list_brush);
+    p.list_brush = CreateSolidBrush(p.list_paper);
 }
 
 HWND create_control(Panel &p, const wchar_t *cls, const wchar_t *label, DWORD style,
@@ -371,6 +384,10 @@ void destroy(HWND, void *context) noexcept {
     p.cancel.store(true, std::memory_order_release);
     if (p.worker.joinable())
         p.worker.join();
+    if (p.list_brush) {
+        DeleteObject(p.list_brush);
+        p.list_brush = nullptr;
+    }
     p.window = nullptr;
 }
 
@@ -380,6 +397,7 @@ bool initialize(HWND h, RECT area, unsigned dpi, void *context) noexcept {
         p.window = h;
         p.area = area;
         p.dpi = dpi;
+        update_list_theme(p);
 
         // Create the search field first so the popup opens with a useful focus target.
         p.search = create_control(p, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP,
@@ -428,6 +446,22 @@ bool initialize(HWND h, RECT area, unsigned dpi, void *context) noexcept {
 bool message(HWND, UINT msg, WPARAM w, LPARAM l, LRESULT &out, void *context) noexcept {
     auto &p = *static_cast<Panel *>(context);
     try {
+        if (msg == gdi_engine_theme_changed()) {
+            update_list_theme(p);
+            if (p.list)
+                InvalidateRect(p.list, nullptr, FALSE);
+            return false;
+        }
+
+        if (msg == WM_CTLCOLORLISTBOX && reinterpret_cast<HWND>(l) == p.list) {
+            const auto dc = reinterpret_cast<HDC>(w);
+            SetTextColor(dc, p.list_text);
+            SetBkColor(dc, p.list_paper);
+            SetBkMode(dc, OPAQUE);
+            out = reinterpret_cast<LRESULT>(p.list_brush ? p.list_brush : GetSysColorBrush(COLOR_WINDOW));
+            return true;
+        }
+
         if (msg == completed_message) {
             complete_work(p);
             out = 0;
