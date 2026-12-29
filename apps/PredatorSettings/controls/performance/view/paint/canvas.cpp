@@ -29,10 +29,10 @@ void Canvas::row(int left, int top, int w, const std::wstring &label, const std:
     text(left, top, w, value, t.text, DT_RIGHT);
 }
 
-void Canvas::bar(int left, int top, int w, unsigned percent) {
+void Canvas::bar(int left, int top, int w, unsigned percent, COLORREF color) {
     fill(dc, {x(left), y(top), x(left + w), y(top + 5)}, t.border);
     fill(dc, {x(left), y(top), x(left) + MulDiv(px(w), (std::min)(percent, 100u), 100), y(top + 5)},
-         t.accent);
+         color == CLR_INVALID ? t.accent : color);
 }
 
 void Canvas::box(int left, int top, int w, int h) {

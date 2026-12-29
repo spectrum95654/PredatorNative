@@ -36,6 +36,7 @@ inline COLORREF bg = theme.background, line = theme.border, fg = theme.text, blu
 inline constexpr int text_px = standard_visual_metrics.text_size, help_px = font_secondary,
                      value_px = font_value, battery_px = font_battery_value;
 inline bool dark_mode = false;
+inline HardwarePalette semantic_colors() noexcept { return hardware_palette(theme, dark_mode); }
 
 void set_theme(bool dark);
 
