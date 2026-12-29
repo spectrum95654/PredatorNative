@@ -65,15 +65,44 @@ void Panel::draw(const DRAWITEMSTRUCT &d) const {
     std::wstring title = item.title;
     if (!item.detail.empty() && title.rfind(item.detail + L" · ", 0) == 0)
         title.erase(0, item.detail.size() + 3);
-    const std::wstring secondary = secondary_text(item);
+    // Keep connection state visually separate so Connected can use green
+    // without tinting the whole device row.
+    const std::wstring state = state_label(item.state);
+    std::wstring detail = item.detail;
+    if (!state.empty()) {
+        const auto state_pos = detail.rfind(state);
+        if (state_pos != std::wstring::npos) {
+            detail.erase(state_pos, state.size());
+            while (!detail.empty() && (detail.front() == L' ' || detail.front() == L'·'))
+                detail.erase(detail.begin());
+            while (!detail.empty() && (detail.back() == L' ' || detail.back() == L'·'))
+                detail.pop_back();
+        }
+    }
+
     gdi_engine::DrawContext c(d.hDC, dpi, t);
     constexpr UINT left_flags = DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX;
     c.text({text_left, title_top, r.right - px(30), title_bottom}, title.c_str(), font, t.text, left_flags);
     c.text({r.right - px(27), title_top, r.right - px(10), title_bottom}, expanded ? L"−" : L"+", font, t.muted,
            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-    if (!secondary.empty())
-        c.text({text_left, detail_top, r.right - px(12), detail_bottom}, secondary.c_str(), font, t.muted,
-               left_flags);
+
+    int detail_right = r.right - px(12);
+    if (!state.empty()) {
+        SIZE state_size{};
+        const HGDIOBJ previous = SelectObject(d.hDC, font);
+        GetTextExtentPoint32W(d.hDC, state.c_str(), static_cast<int>(state.size()), &state_size);
+        SelectObject(d.hDC, previous);
+        const int state_width = (std::max)(px(58), state_size.cx + px(4));
+        const int state_left = detail_right - state_width;
+        const COLORREF state_color = item.state == devices_core::State::Connected
+                                         ? RGB(60, 179, 113)
+                                         : item.state == devices_core::State::Problem ? RGB(218, 88, 88) : t.muted;
+        c.text({state_left, detail_top, detail_right, detail_bottom}, state.c_str(), font, state_color,
+               DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+        detail_right = state_left - px(8);
+    }
+    if (!detail.empty())
+        c.text({text_left, detail_top, detail_right, detail_bottom}, detail.c_str(), font, t.muted, left_flags);
 
     if (d.itemState & ODS_FOCUS) {
         RECT focus = r;
