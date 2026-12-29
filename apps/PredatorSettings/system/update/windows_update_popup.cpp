@@ -4,7 +4,9 @@
 #include "predator/windows/update/update_model.hpp"
 #include "predator/windows/update/wua/update_agent.hpp"
 
+#include <GDIAction.hpp>
 #include <GDIControls.hpp>
+#include <GDINativeHost.hpp>
 #include <GDIPopup.hpp>
 #include <GDITheme.hpp>
 #include <GDIUI.hpp>
@@ -169,7 +171,14 @@ std::wstring details_text(const Update &update) {
     value += L"Instalada: " + value_or_dash(update.installed);
     value += L"  ·  Descargada: " + value_or_dash(update.downloaded);
     value += L"  ·  Reinicio: " + value_or_dash(update.reboot) + L"\r\n";
+    value += L"Licencia aceptada: " + value_or_dash(update.license);
+    value += L"  ·  Selección automática: " + value_or_dash(update.auto_select);
+    value += L"  ·  Desinstalable: " + value_or_dash(update.uninstallable) + L"\r\n";
     value += L"Update ID: " + update.id;
+    if (!update.files.empty())
+        value += L"\r\nArchivos: " + update.files;
+    if (!update.urls.empty())
+        value += L"\r\nURL: " + update.urls;
     if (!update.description.empty())
         value += L"\r\n\r\n" + update.description;
     return value;
@@ -242,7 +251,7 @@ void update_tabs(Panel &p) {
     const auto hidden_text = L"Ocultas (" + std::to_wstring(hidden) + L")";
     set_button_state(p.tabs[0], all.c_str(), p.mode == 0, gdi_engine::Glyph::Package);
     set_button_state(p.tabs[1], shown.c_str(), p.mode == 1, gdi_engine::Glyph::PackageCheck);
-    set_button_state(p.tabs[2], hidden_text.c_str(), p.mode == 2, gdi_engine::Glyph::Eye);
+    set_button_state(p.tabs[2], hidden_text.c_str(), p.mode == 2, gdi_engine::Glyph::Shield);
 }
 
 void rebuild_list(Panel &p) {
@@ -384,7 +393,7 @@ bool initialize(HWND h, RECT area, unsigned dpi, void *context) noexcept {
         p.tabs[2] = create_button(p, id_hidden, L"Ocultas (0)", gdi_engine::Glyph::Eye,
                                   278, 38, 124, 30);
         p.select_all = create_button(p, id_select_all, L"Seleccionar todo",
-                                     gdi_engine::Glyph::Check, 408, 38, 112, 30);
+                                     gdi_engine::Glyph::List, 408, 38, 112, 30);
         p.list = create_control(p, L"LISTBOX", L"",
                                 LBS_EXTENDEDSEL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT |
                                     LBS_HASSTRINGS | WS_VSCROLL | WS_TABSTOP,
@@ -395,7 +404,7 @@ bool initialize(HWND h, RECT area, unsigned dpi, void *context) noexcept {
         p.status = create_control(p, L"STATIC", L"Preparando consulta…",
                                   SS_LEFT | SS_NOPREFIX, 0, 456, 520, 40, 22);
         p.hide = create_button(p, id_hide, L"Ocultar seleccionadas",
-                               gdi_engine::Glyph::EyeOff, 0, 504, 254, 32);
+                               gdi_engine::Glyph::Lock, 0, 504, 254, 32);
         p.restore = create_button(p, id_restore, L"Restaurar seleccionadas",
                                   gdi_engine::Glyph::Eye, 266, 504, 254, 32);
 
