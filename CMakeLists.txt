@@ -36,7 +36,7 @@ target_link_libraries(predator_controller PUBLIC predator_events predator_protoc
 include(FetchContent)
 FetchContent_Declare(GDIEngine
   GIT_REPOSITORY https://github.com/spectrum95654/GDIEngine.git
-  GIT_TAG feature/semantic-hardware-palette
+  GIT_TAG main
   GIT_SHALLOW TRUE
   GIT_PROGRESS FALSE)
 if(PREDATOR_PROTOCOL_TESTS_ONLY)
