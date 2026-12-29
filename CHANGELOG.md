@@ -1,3 +1,14 @@
+# v0.6.42 — Clave Bluetooth
+
+- Corrección: el panel permite escribir la clave cuando el dispositivo la pide al emparejar.
+- Pendiente: compilación MSVC y validación en el equipo.
+
+# v0.6.41 — Aviso de micrófono
+
+- Corrección: el botón de micrófono vuelve a seguir el estado del predeterminado, para poder alternar aunque otro falle.
+- El aviso indica qué micrófono no aceptó el cambio.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.40 — Silenciar todos los micrófonos
 
 - Corrección: el botón de micrófono silencia o activa todos los micrófonos activos, no solo el predeterminado.

@@ -33,7 +33,7 @@ namespace Bt = ::winrt::Windows::Devices::Bluetooth;
 namespace Foundation = ::winrt::Windows::Foundation;
 using Devices = std::map<::winrt::hstring, Enum::DeviceInformation>;
 constexpr UINT changed = WM_APP + 196;
-constexpr int scan_id = 1, yes_id = 2, no_id = 3, pair_id = 10, connect_id = 30, unpair_id = 40, power_id = 50, status_timer = 0x5142, shown = 8, offered = 6;
+constexpr int scan_id = 1, yes_id = 2, no_id = 3, pair_id = 10, connect_id = 30, unpair_id = 40, power_id = 50, pin_id = 51, status_timer = 0x5142, shown = 8, offered = 6;
 
 // Shared with the WinRT callbacks, which run on other threads.
 struct State {
@@ -43,6 +43,7 @@ struct State {
     std::wstring status = L"Disponibles";
     Enum::DevicePairingRequestedEventArgs request{nullptr};
     Foundation::Deferral deferral{nullptr};
+    bool wants_pin = false; // The pending request needs a PIN typed by the user.
     Bt::BluetoothLEDevice le{nullptr}; // Keeps a requested LE connection alive.
     bool busy = false, battery_dirty = true;
     void notify() { // Call with the lock held.
@@ -62,7 +63,7 @@ struct Row {
 
 struct Panel {
     HFONT font{};
-    HWND anchor{}, window{}, scan{}, yes{}, no{}, pair[offered]{}, connect[shown]{}, unpair[shown]{}, power{};
+    HWND anchor{}, window{}, scan{}, yes{}, no{}, pair[offered]{}, connect[shown]{}, unpair[shown]{}, power{}, pin{};
     bool off = false;
     ::Radios::Session radios; // Same radio switch that Controles uses.
     unsigned dpi = 96;
@@ -178,16 +179,21 @@ void stop(Enum::DeviceWatcher &watcher) {
     watcher = nullptr;
 }
 
-void answer(State &s, bool accept) {
+void answer(State &s, bool accept, const std::wstring &pin = {}) {
     std::lock_guard guard(s.lock);
-    if (!s.deferral)
+    if (!s.deferral || (accept && s.wants_pin && pin.empty()))
         return;
-    if (accept)
-        s.request.Accept();
+    if (accept) {
+        if (s.wants_pin)
+            s.request.Accept(::winrt::hstring(pin));
+        else
+            s.request.Accept();
+    }
+    s.wants_pin = false;
     s.deferral.Complete();
     s.deferral = nullptr;
     s.request = nullptr;
-    s.status = L"Emparejando…";
+    s.status = accept ? L"Emparejando…" : L"Emparejamiento cancelado";
     s.notify();
 }
 
@@ -206,10 +212,19 @@ void start_pairing(const std::shared_ptr<State> &state, const Enum::DeviceInform
             if (!s)
                 return;
             std::lock_guard guard(s->lock);
-            const std::wstring pin = args.PairingKind() == Enum::DevicePairingKinds::ConfirmOnly
-                                         ? L""
-                                         : std::wstring(args.Pin().c_str());
-            if (args.PairingKind() == Enum::DevicePairingKinds::ConfirmPinMatch) {
+            const auto kind = args.PairingKind();
+            const std::wstring pin = kind == Enum::DevicePairingKinds::ConfirmPinMatch ||
+                                             kind == Enum::DevicePairingKinds::DisplayPin
+                                         ? std::wstring(args.Pin().c_str())
+                                         : L"";
+            if (kind == Enum::DevicePairingKinds::ProvidePin) {
+                if (!s->window)
+                    return;
+                s->request = args;
+                s->deferral = args.GetDeferral();
+                s->wants_pin = true;
+                s->status = L"Escribe la clave del dispositivo";
+            } else if (kind == Enum::DevicePairingKinds::ConfirmPinMatch) {
                 if (!s->window)
                     return;
                 s->request = args;
@@ -224,7 +239,7 @@ void start_pairing(const std::shared_ptr<State> &state, const Enum::DeviceInform
         });
     custom
         .PairAsync(Enum::DevicePairingKinds::ConfirmOnly | Enum::DevicePairingKinds::DisplayPin |
-                   Enum::DevicePairingKinds::ConfirmPinMatch)
+                   Enum::DevicePairingKinds::ConfirmPinMatch | Enum::DevicePairingKinds::ProvidePin)
         .Completed([weak, custom, token](auto const &operation, Foundation::AsyncStatus status) {
             custom.PairingRequested(token);
             const bool ok = status == Foundation::AsyncStatus::Completed &&
@@ -232,6 +247,10 @@ void start_pairing(const std::shared_ptr<State> &state, const Enum::DeviceInform
             if (auto s = weak.lock()) {
                 std::lock_guard guard(s->lock);
                 s->busy = false;
+                // The device may give up while the panel still waits for an answer.
+                s->deferral = nullptr;
+                s->request = nullptr;
+                s->wants_pin = false;
                 s->status = ok ? L"Emparejado" : L"No se pudo emparejar; prueba desde Configuración";
                 s->notify();
             }
@@ -417,7 +436,7 @@ void unpair_device(const std::shared_ptr<State> &state, const ::winrt::hstring &
 }
 
 void refresh(Panel &p) {
-    bool busy, confirm, dirty;
+    bool busy, confirm, dirty, typing = false;
     {
         std::lock_guard guard(p.state->lock);
         dirty = p.state->battery_dirty;
@@ -448,6 +467,7 @@ void refresh(Panel &p) {
         p.status = p.state->status;
         busy = p.state->busy;
         confirm = static_cast<bool>(p.state->deferral);
+        typing = confirm && p.state->wants_pin;
     }
     const int radio = p.radios.Read(true);
     // Busy is also set while radios are first enumerated (radio < 0).
@@ -464,7 +484,7 @@ void refresh(Panel &p) {
         p.rows.clear();
         p.candidates.clear();
         p.waiting = p.asking = {};
-        confirm = false;
+        confirm = typing = false;
         answer(*p.state, false);
         std::lock_guard guard(p.state->lock);
         p.state->status = L"Disponibles";
@@ -498,6 +518,8 @@ void refresh(Panel &p) {
         else
             SetTimer(p.window, status_timer, 4000, nullptr);
     }
+    if (typing)
+        p.candidates.clear(); // The PIN row takes their place.
     const int count = static_cast<int>(p.rows.size()), extra = static_cast<int>(p.candidates.size());
     p.status_top = p.off ? 58 : 52 + (count ? count : 1) * 30 + 4;
     int wide = 340;
@@ -520,7 +542,7 @@ void refresh(Panel &p) {
         ReleaseDC(p.window, dc);
     }
     wide = wide > 560 ? 560 : wide;
-    resize(p, wide, p.off ? 90 : p.status_top + 36 + extra * 30);
+    resize(p, wide, p.off ? 90 : p.status_top + 36 + extra * 30 + (typing ? 34 : 0));
     auto px = [&](int n) { return gdi_engine::scale(n, p.dpi); };
     auto put = [&](HWND b, bool visible, int right, int top, int width) {
         gdi_engine::place(b, p.area.right - px(right + width), p.area.top + px(top), px(width), px(28));
@@ -531,8 +553,17 @@ void refresh(Panel &p) {
     gdi_engine::set_toggle(p.power, p.off == switching);
     gdi_engine::set_native_enabled(p.power, radio >= 0 && !switching);
     put(p.scan, !confirm && !p.off, 0, p.status_top, 170);
-    put(p.yes, confirm, 76, p.status_top, 70);
-    put(p.no, confirm, 0, p.status_top, 70);
+    const bool appearing = typing && !(GetWindowLongPtrW(p.pin, GWL_STYLE) & WS_VISIBLE);
+    const int answer_top = p.status_top + (typing ? 34 : 0);
+    SetWindowTextW(p.yes, typing ? L"Enviar" : L"Sí");
+    SetWindowTextW(p.no, typing ? L"Cancelar" : L"No");
+    put(p.pin, typing, 190, answer_top, 140);
+    put(p.yes, confirm, 96, answer_top, 86);
+    put(p.no, confirm, 0, answer_top, 92);
+    if (appearing) {
+        SetWindowTextW(p.pin, L"");
+        SetFocus(p.pin);
+    }
     gdi_engine::set_native_enabled(p.scan, !busy);
     for (int i = 0; i < shown; ++i) {
         const bool asked = i < count && p.rows[i].id == p.asking;
@@ -589,6 +620,11 @@ bool init(HWND h, RECT r, unsigned dpi, void *context) noexcept {
         // The label is the accessible name; the switch width leaves no room to draw it.
         p.power = gdi_engine::create_toggle(h, power_id, L"Bluetooth");
         gdi_engine::set_gdi_engine_tooltip(p.power, L"Activar o desactivar Bluetooth");
+        p.pin = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_TABSTOP | WS_BORDER | ES_CENTER | ES_AUTOHSCROLL,
+                                0, 0, 0, 0, h, reinterpret_cast<HMENU>(static_cast<INT_PTR>(pin_id)),
+                                GetModuleHandleW(nullptr), nullptr);
+        SendMessageW(p.pin, WM_SETFONT, reinterpret_cast<WPARAM>(p.font), TRUE);
+        SendMessageW(p.pin, EM_SETLIMITTEXT, 16, 0);
         p.radios.Open(h, changed, 0);
         p.paired = watch(p.state, true);
         refresh(p);
@@ -691,7 +727,8 @@ bool message(HWND, UINT m, WPARAM w, LPARAM, LRESULT &out, void *context) noexce
                 p.radios.Toggle(true); // true selects the Bluetooth radio.
                 refresh(p);
             }
-            else if (id == scan_id) {
+            // Enter in the PIN box arrives as IDOK, which has the same value as scan_id.
+            else if (id == scan_id && GetFocus() != p.pin) {
                 stop(p.nearby);
                 {
                     std::lock_guard guard(p.state->lock);
@@ -729,8 +766,11 @@ bool message(HWND, UINT m, WPARAM w, LPARAM, LRESULT &out, void *context) noexce
                     refresh(p);
                 }
             }
-            else if (id == yes_id || id == no_id)
-                answer(*p.state, id == yes_id);
+            else if (id == yes_id || id == no_id || (id == scan_id && GetFocus() == p.pin)) {
+                wchar_t pin[17]{};
+                GetWindowTextW(p.pin, pin, 17);
+                answer(*p.state, id != no_id, pin);
+            }
             else if (id >= pair_id && id - pair_id < static_cast<int>(p.candidates.size()))
                 start_pairing(p.state, p.candidates[id - pair_id]);
             else

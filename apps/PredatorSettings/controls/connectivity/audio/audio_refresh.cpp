@@ -74,11 +74,8 @@ Values Session::Read() const {
         v.volume = static_cast<int>(std::lround(f * 100));
         v.muted = muted != FALSE;
     }
-    // "Muted" only when no active microphone can be heard.
-    if (p->input)
-        try {
-            v.mic = predator::all_microphones_muted() ? 0 : 1;
-        } catch (...) {}
+    if (p->input && SUCCEEDED(p->input->GetMute(&muted)))
+        v.mic = muted ? 0 : 1;
     return v;
 }
 

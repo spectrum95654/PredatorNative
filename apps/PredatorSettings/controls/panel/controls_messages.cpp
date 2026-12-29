@@ -23,8 +23,12 @@ void Panel::command(int id, int code) {
             refresh_radios();
         } else if (id == mic_id) {
             auto v = audio.Read();
-            if (v.mic >= 0 && FAILED(audio.Mic(v.mic == 0)))
-                ui_status::show(parent, L"No se pudo cambiar el micrófono");
+            std::wstring failed;
+            if (v.mic >= 0 && FAILED(audio.Mic(v.mic == 0, &failed))) {
+                const std::wstring text = L"No se pudo cambiar el micrófono" +
+                                          (failed.empty() ? std::wstring() : L": " + failed);
+                ui_status::show(parent, text.c_str());
+            }
             refresh_audio(false);
         } else if (id == touch_id)
             toggle_touchpad();

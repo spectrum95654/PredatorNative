@@ -1,13 +1,13 @@
 #pragma once
 #include <windows.h>
 #include <memory>
+#include <string>
 
 namespace predator {
 bool default_microphone_muted();
-// True only when there is at least one active capture endpoint and all are muted.
-bool all_microphones_muted();
-// Applies to every active capture endpoint. False if any of them did not accept it.
-bool set_all_microphones_muted(bool muted);
+// Applies to every active capture endpoint. False if any of them did not accept it;
+// their names are appended to *failed.
+bool set_all_microphones_muted(bool muted, std::wstring *failed = nullptr);
 
 // Current default capture endpoint, eConsole. Posts only actual mute changes.
 // Caller rebinds after device change and destroys monitor before receiver HWND.
