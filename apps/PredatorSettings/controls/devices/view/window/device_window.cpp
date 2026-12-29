@@ -54,15 +54,14 @@ void Panel::paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void
     r.right = s.area.right;
     gdi_engine::DrawContext c(dc, dpi, t);
 
-    // Fixed header: all primary information is visible without hover tooltips.
-    gdi_engine::draw(dc, r.left + px(22), r.top + px(25), px(30), gdi_engine::Glyph::Usb, t.accent, t.surface);
-    c.text({r.left + px(48), r.top + px(7), r.right - px(12), r.top + px(36)},
+    // Single-line header uses the same typography and icon scale as Wi-Fi/Bluetooth.
+    gdi_engine::draw(dc, r.left + px(16), r.top + px(14), px(16), gdi_engine::Glyph::Usb, t.text, t.surface);
+    c.text({r.left + px(32), r.top, r.right - px(132), r.top + px(28)},
            L"Dispositivos conectados", s.font, t.text, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     const size_t total = s.registry.records().size();
-    const std::wstring summary = std::to_wstring(total) +
-                                 (total == 1 ? L" dispositivo detectado" : L" dispositivos detectados");
-    c.text({r.left + px(48), r.top + px(34), r.right - px(12), r.top + px(56)}, summary.c_str(), s.font, t.muted,
-           DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    const std::wstring summary = std::to_wstring(total) + (total == 1 ? L" detectado" : L" detectados");
+    c.text({r.right - px(124), r.top, r.right - px(12), r.top + px(28)}, summary.c_str(), s.font, t.muted,
+           DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
     if (s.rows.empty()) {
         c.text({r.left + px(12), r.top + px(header_height + 18), r.right - px(12),
