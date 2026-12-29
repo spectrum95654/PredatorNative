@@ -408,7 +408,7 @@ bool initialize(HWND h, RECT area, unsigned dpi, void *context) noexcept {
                                   0, 38, 124, 30);
         p.tabs[1] = create_button(p, id_available, L"Disponibles (0)",
                                   gdi_engine::Glyph::PackageCheck, 130, 38, 142, 30);
-        p.tabs[2] = create_button(p, id_hidden, L"Ocultas (0)", gdi_engine::Glyph::Eye,
+        p.tabs[2] = create_button(p, id_hidden, L"Ocultas (0)", gdi_engine::Glyph::Shield,
                                   278, 38, 124, 30);
         p.select_all = create_button(p, id_select_all, L"Seleccionar todo",
                                      gdi_engine::Glyph::List, 408, 38, 112, 30);
@@ -424,7 +424,7 @@ bool initialize(HWND h, RECT area, unsigned dpi, void *context) noexcept {
         p.hide = create_button(p, id_hide, L"Ocultar seleccionadas",
                                gdi_engine::Glyph::Lock, 0, 504, 254, 32);
         p.restore = create_button(p, id_restore, L"Restaurar seleccionadas",
-                                  gdi_engine::Glyph::Eye, 266, 504, 254, 32);
+                                  gdi_engine::Glyph::Shield, 266, 504, 254, 32);
 
         if (!p.search || !p.refresh || !p.tabs[0] || !p.tabs[1] || !p.tabs[2] ||
             !p.select_all || !p.list || !p.details || !p.status || !p.hide || !p.restore)
@@ -433,7 +433,7 @@ bool initialize(HWND h, RECT area, unsigned dpi, void *context) noexcept {
         gdi_engine::set_gdi_engine_tooltip(p.search, L"Buscar por nombre, KB o fabricante");
         set_button_state(p.tabs[0], L"Todas (0)", true, gdi_engine::Glyph::Package);
         set_button_state(p.tabs[1], L"Disponibles (0)", false, gdi_engine::Glyph::PackageCheck);
-        set_button_state(p.tabs[2], L"Ocultas (0)", false, gdi_engine::Glyph::Eye);
+        set_button_state(p.tabs[2], L"Ocultas (0)", false, gdi_engine::Glyph::Shield);
         EnableWindow(p.hide, FALSE);
         EnableWindow(p.restore, FALSE);
         start_work(p);
