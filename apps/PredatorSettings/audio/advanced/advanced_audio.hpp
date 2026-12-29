@@ -4,7 +4,6 @@
 #include <GDINativeHost.hpp>
 #include <GDIComposite.hpp>
 #include <GDIResources.hpp>
-#include <GDIShellIcon.hpp>
 #include "audio/audio_visual_model.hpp"
 #include "audio/spatial/spatial_audio.hpp"
 #include "audio/audio_display_model.hpp"
@@ -223,8 +222,7 @@ struct Popup {
 
     struct Row {
         HWND slider{}, mute{};
-        std::wstring id, path, name;
-        gdi_engine::ShellIcon icon;
+        std::wstring id, name;
         int shown_mute = -1, shown_volume = -2;
         bool visible = false;
     };

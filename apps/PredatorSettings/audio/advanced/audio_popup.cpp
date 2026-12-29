@@ -143,13 +143,6 @@ void Popup::show_rows() {
         if (row.id == v.id && GetCapture() == row.slider && v.volume >= 0)
             v.volume = static_cast<int>(SendMessageW(row.slider, TBM_GETPOS, 0, 0));
         row.id = v.id;
-        if (row.path != v.path) {
-            row.icon.reset();
-            row.path = v.path;
-            if (!row.path.empty())
-                row.icon.load_file(row.path.c_str());
-            changed = true;
-        }
         if (row.name != v.name || row.shown_volume != v.volume) {
             row.name = v.name;
             row.shown_volume = v.volume;
@@ -256,7 +249,7 @@ void Popup::paint(HDC dc, RECT, unsigned dpi, const gdi_engine::Theme &t, void *
         auto row_theme = t;
         row_theme.background = t.surface;
         gdi_engine::paint_slider_row(dc, s.row_layout(i), dpi, row_theme, s.font, a.name.c_str(), number,
-                                     s.rows[i].icon.get(), gdi_engine::Glyph::Activity);
+                                     nullptr, gdi_engine::Glyph::Activity);
     }
 }
 

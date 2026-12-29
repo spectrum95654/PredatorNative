@@ -1,3 +1,10 @@
+# v0.6.66 — Iconografía unificada con GDIEngine
+
+- El mezclador de audio deja de cargar iconos de ejecutables desde Windows Shell; utiliza el pictograma vectorial `Glyph::Activity` del catálogo de GDIEngine.
+- Elimina `ShellIcon` y el estado de icono/ruta asociado a las filas del popup de audio. La ruta del proceso se conserva en el modelo únicamente para identificar y nombrar la sesión.
+- El OSD de batería mantiene el dibujo vectorial de batería y carga de GDIEngine; PredatorNative solo suministra porcentaje, estado y origen de alimentación.
+- CMake deja de exigir `GDIShellIcon.hpp`; conserva la comprobación de la API reutilizable del OSD de batería.
+
 # v0.6.65 — Iconos del Shell y OSD de batería en GDIEngine
 
 - El mezclador de audio utiliza `gdi_engine::ShellIcon` para cargar y administrar iconos de ejecutables mediante Windows Shell.
