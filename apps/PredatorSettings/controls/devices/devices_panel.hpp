@@ -106,7 +106,10 @@ struct Panel {
                                  {L"Audio", gdi_engine::Glyph::Activity, {}, devices_core::Category::Audio},
                                  {L"Red", gdi_engine::Glyph::Ethernet, {}, devices_core::Category::Network},
                                  {L"Almacenamiento", gdi_engine::Glyph::Drive, {}, devices_core::Category::Storage},
-                                 {L"USB4 / Thunderbolt", gdi_engine::Glyph::Usb, {}, devices_core::Category::Usb4}};
+                                 {L"USB4 / Thunderbolt", gdi_engine::Glyph::Usb, {}, devices_core::Category::Usb4},
+                                 {L"Impresoras y escáneres", gdi_engine::Glyph::Printer, {}, devices_core::Category::PrinterScanner},
+                                 {L"Cámaras y webcams", gdi_engine::Glyph::Camera, {}, devices_core::Category::Camera},
+                                 {L"Teclados y ratones", gdi_engine::Glyph::Keyboard, {}, devices_core::Category::Hid}};
     struct Row {
         int group, item; // item < 0: título del grupo
     };
