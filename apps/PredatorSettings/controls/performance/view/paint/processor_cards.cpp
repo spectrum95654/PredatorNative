@@ -47,7 +47,7 @@ void paint_graphics(Canvas &cv, const Snapshot &a) {
     cv.row(right + 10, 80, half - 20, L"VRAM", memory_text(a.gpu.used, a.gpu.total));
     cv.bar(right + 10, 98, half - 20,
            a.gpu.used && a.gpu.total ? gpu_telemetry::memory_percent(*a.gpu.used, *a.gpu.total).value_or(0)
-                                     : 0);
+                                     : 0, colors.memory.ink);
     cv.row(right + 10, 108, half - 20, L"Compartida", memory_text(a.gpu.shared_used, a.gpu.shared_total));
     cv.row(right + 10, 126, half - 20, L"3D", percent_text(a.gpu.three_d));
     cv.row(right + 10, 144, half - 20, L"Decodificación", percent_text(a.gpu.decode));
