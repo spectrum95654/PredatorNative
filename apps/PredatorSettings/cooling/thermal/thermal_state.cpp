@@ -5,13 +5,16 @@ namespace thermal_panel {
 void Panel::collect() {
     auto p = profile();
     auto v = SendMessageW(minutes, CB_GETCURSEL, 0, 0), q = SendMessageW(quant, CB_GETCURSEL, 0, 0),
-         h = SendMessageW(hysteresis, CB_GETCURSEL, 0, 0);
+         h = SendMessageW(hysteresis, CB_GETCURSEL, 0, 0),
+         r = SendMessageW(rise, CB_GETCURSEL, 0, 0);
     if (v < 0 || v >= static_cast<LRESULT>(thermal_model::intervals.size()) || q < 0 || q >= 4 || h < 0 ||
-        h >= 5)
+        h >= static_cast<LRESULT>(thermal_model::max_hysteresis) || r < 0 ||
+        r >= static_cast<LRESULT>(thermal_model::rise_delays.size()))
         throw std::runtime_error("Thermal options");
     p.seconds = thermal_model::intervals[v];
     p.quant = thermal_model::quantizers[q];
     p.hysteresis = static_cast<unsigned>(h + 1);
+    p.rise = thermal_model::rise_delays[r];
     if (!thermal_model::valid(p))
         throw std::runtime_error("Thermal profile");
     profile() = std::move(p);
@@ -34,6 +37,11 @@ void Panel::sync() {
             thermal_model::quantizers.begin(),
         0);
     SendMessageW(hysteresis, CB_SETCURSEL, profile().hysteresis - 1, 0);
+    SendMessageW(
+        rise, CB_SETCURSEL,
+        std::find(thermal_model::rise_delays.begin(), thermal_model::rise_delays.end(), profile().rise) -
+            thermal_model::rise_delays.begin(),
+        0);
     InvalidateRect(cpu_auto, nullptr, FALSE);
     InvalidateRect(gpu_auto, nullptr, FALSE);
     SetWindowTextW(profile_label, (wide(profile().name)).c_str());
@@ -164,20 +172,14 @@ void Panel::refresh_state() {
                                        : L"")
                         : L"");
     EnableWindow(toggle, !starting);
-    for (auto h : {slot, minutes, quant, hysteresis, save})
+    for (auto h : {slot, minutes, quant, hysteresis, rise, save})
         EnableWindow(h, !running && !starting);
     gdi_engine::set_curve_editor_editable(graph, !running && !starting);
     for (auto h : {cpu_auto, gpu_auto}) {
         EnableWindow(h, !starting);
         InvalidateRect(h, nullptr, FALSE);
     }
-    SetWindowTextW(toggle, running ? L"Detener" : L"Iniciar");
-    gdi_engine::ActionPresentation presentation;
-    if (running)
-        presentation.painter = gdi_engine::predator_action_icon<dark_ui::PG::ActionStop>;
-    else
-        presentation.custom_glyph = gdi_engine::Glyph::Play;
-    gdi_engine::set_action_presentation(toggle, presentation);
+    SetWindowTextW(toggle, running ? L"Detener" : L"Iniciar"); // para lectores de pantalla
     update_hint(running);
     SetWindowTextW(profile_label, (wide(profile().name)).c_str());
     InvalidateRect(toggle, nullptr, FALSE);

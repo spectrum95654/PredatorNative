@@ -64,6 +64,7 @@ unsigned optional_temperature(unsigned selector) noexcept;
 
 class Controller {
     thermal_model::Control cpu, gpu;
+    thermal_model::Grace cpu_grace, gpu_grace;
     std::optional<unsigned> sent_cpu, sent_gpu;
     uint64_t next_curve = 0, interval;
     unsigned target, mask = 0;

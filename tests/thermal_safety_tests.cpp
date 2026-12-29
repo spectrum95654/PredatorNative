@@ -56,6 +56,36 @@ int main() {
     c.last = accepted;
     check(c.sample(59) == accepted);
     check(c.sample(70) > accepted);
+    { // Filtro de picos: un pico corto se ignora, el calor sostenido sube.
+        Control k{compile(default_curve(), 2), 2};
+        k.rise = 3;
+        const auto base = k.sample(60);
+        check(k.sample(75) == base && k.sample(75) == base && k.sample(60) == base);
+        check(k.sample(75) == base && k.sample(75) == base && k.sample(75) == base);
+        check(k.sample(75) > base);
+        Control u{compile(default_curve(), 2), 2};
+        u.rise = 30;
+        u.sample(60);
+        check(u.sample(urgent_temperature) == 100);
+    }
+    { // Lectura perdida: se mantiene 3 veces y después se suelta.
+        Grace g;
+        check(g.hold(true, true) && g.hold(true, true) && g.hold(true, true) && !g.hold(true, true));
+        check(!g.hold(false, true) && g.hold(true, true) && !g.hold(true, false));
+    }
+    { // Perfiles anteriores sin el campo del filtro.
+        Profile q;
+        q.name = "a";
+        q.hysteresis = 10;
+        q.rise = 30;
+        const auto text = encode_profile(q);
+        check(decode_profile(text).rise == 30 && decode_profile(text).hysteresis == 10);
+        auto before = text;
+        before.erase(before.find(",30|"), 3);
+        check(decode_profile(before).rise == 3);
+        q.rise = 4;
+        check(!valid(q));
+    }
     std::cout
         << "Thermal safety: full temperature range, invalid samples, changed-only writes and immediate rises\n";
 }

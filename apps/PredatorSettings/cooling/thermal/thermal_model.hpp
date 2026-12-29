@@ -19,6 +19,11 @@ using Table = std::array<uint8_t, 71>;
 inline constexpr std::array<unsigned, 16> intervals{1,   2,   5,   10,  15,  30,  60,  120,
                                                     180, 240, 300, 360, 420, 480, 540, 600};
 inline constexpr std::array<unsigned, 4> quantizers{1, 2, 5, 10};
+// Filtro de picos: segundos que debe sostenerse una subida (0 = apagado).
+inline constexpr std::array<unsigned, 8> rise_delays{0, 2, 3, 5, 10, 15, 20, 30};
+inline constexpr unsigned max_hysteresis = 10;
+inline constexpr unsigned urgent_temperature = 90; // desde aquí se sube sin filtrar
+inline constexpr unsigned missing_tolerance = 3;   // lecturas perdidas antes de pasar a AUTO
 inline constexpr std::array<const char *, 4> names{"Silencioso", "Equilibrado", "Gaming", "Intensivo"};
 
 Curve default_curve();
@@ -28,6 +33,7 @@ struct Profile {
     unsigned seconds = 5, quant = 2, hysteresis = 2;
     Curve cpu = default_curve(), gpu = default_curve();
     unsigned channels = 3;
+    unsigned rise = 3;
 };
 
 struct Settings {
@@ -99,8 +105,23 @@ struct Control {
     Table table{};
     unsigned h = 2, last = 0;
     bool initialized = false;
+    unsigned rise = 0;
+    std::vector<unsigned> recent{}; // una lectura por segundo
 
     unsigned sample(unsigned t);
+};
+
+// Mantiene un canal manual cuando su sensor falla de forma breve.
+struct Grace {
+    unsigned misses = 0;
+
+    bool hold(bool missing, bool manual) noexcept {
+        if (!missing || !manual) {
+            misses = 0;
+            return false;
+        }
+        return ++misses <= missing_tolerance;
+    }
 };
 
 unsigned number(std::string_view s);

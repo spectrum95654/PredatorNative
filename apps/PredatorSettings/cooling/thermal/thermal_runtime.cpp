@@ -147,6 +147,7 @@ void Controller::clear() {
     sent_cpu.reset();
     sent_gpu.reset();
     cpu.initialized = gpu.initialized = false;
+    cpu_grace = gpu_grace = {};
     next_curve = 0;
 }
 
@@ -155,6 +156,7 @@ Controller::Controller(const thermal_model::Profile &p) : cpu{thermal_model::com
       interval(static_cast<uint64_t>(p.seconds) * 1000), target(p.channels) {
     if (!thermal_model::valid(p))
         throw std::invalid_argument("Thermal profile");
+    cpu.rise = gpu.rise = p.rise;
 }
 
 bool Controller::idle() const noexcept {
@@ -185,15 +187,20 @@ WPARAM Controller::sample(bool visible) {
     const auto b = ((target & 2u) || visible) ? optional_temperature(0xa01) : 0u;
     telemetry.cpu = a;
     telemetry.gpu = b;
-    const unsigned wanted = thermal_model::available_channels(target, a, b);
+    const bool hold_cpu = cpu_grace.hold((target & 1u) && !thermal_model::valid_temperature(a),
+                                         (mask & 1u) && sent_cpu);
+    const bool hold_gpu = gpu_grace.hold((target & 2u) && !thermal_model::valid_temperature(b),
+                                         (mask & 2u) && sent_gpu);
+    const unsigned wanted =
+        thermal_model::available_channels(target, a, b) | (hold_cpu ? 1u : 0u) | (hold_gpu ? 2u : 0u);
     const auto now = GetTickCount64();
     const bool due = now >= next_curve;
     if (sent_cpu)
         cpu.last = *sent_cpu;
     if (sent_gpu)
         gpu.last = *sent_gpu;
-    const auto c = (wanted & 1u) ? cpu.sample(a) : 0u;
-    const auto g = (wanted & 2u) ? gpu.sample(b) : 0u;
+    const auto c = !(wanted & 1u) ? 0u : hold_cpu ? *sent_cpu : cpu.sample(a);
+    const auto g = !(wanted & 2u) ? 0u : hold_gpu ? *sent_gpu : gpu.sample(b);
     bool change_cpu = (wanted & 1u) && (!sent_cpu || thermal_model::write_due(c, *sent_cpu, due));
     bool change_gpu = (wanted & 2u) && (!sent_gpu || thermal_model::write_due(g, *sent_gpu, due));
     const bool transition = !mode_known || wanted != mask;

@@ -1,3 +1,13 @@
+# v0.6.46 — Filtro de picos térmico
+
+- Nuevo "Filtro de picos" por perfil (0 a 30 s, 3 s por defecto): el ventilador solo sube si el calor se sostiene. Desde 90 °C sube al instante.
+- Histéresis hasta 10 °C.
+- Nombres: Periodo, Filtro de picos, Histéresis y Resolución, en una sola fila.
+- Iniciar/Detener pasa a la fila principal como botón de icono.
+- Corrección: una lectura de temperatura perdida ya no suelta los ventiladores; se toleran 3 antes de pasar a AUTO.
+- Versiones anteriores no leen los perfiles térmicos guardados con esta.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.45 — Micrófono como en 0.6.38
 
 - Se revierten los cambios de 0.6.40 y 0.6.41: el botón vuelve a silenciar solo el micrófono predeterminado.

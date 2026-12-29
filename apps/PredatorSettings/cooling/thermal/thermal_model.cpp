@@ -29,7 +29,8 @@ bool valid(const Profile &p) {
     return valid_channels(p.channels) && valid_name(p.name) &&
            std::find(intervals.begin(), intervals.end(), p.seconds) != intervals.end() &&
            std::find(quantizers.begin(), quantizers.end(), p.quant) != quantizers.end() &&
-           p.hysteresis >= 1 && p.hysteresis <= 5 && valid_curve(p.cpu) && valid_curve(p.gpu);
+           p.hysteresis >= 1 && p.hysteresis <= max_hysteresis &&
+           std::find(rise_delays.begin(), rise_delays.end(), p.rise) != rise_delays.end() && valid_curve(p.cpu) && valid_curve(p.gpu);
 }
 
 void move_point(Curve &c, size_t i, unsigned t, unsigned v) {
@@ -84,7 +85,15 @@ Table compile(const Curve &c, unsigned q) {
 unsigned Control::sample(unsigned t) {
     auto lookup = [&](unsigned x) { return static_cast<unsigned>(table[std::clamp(x, 30u, 100u) - 30]); };
     auto wanted = lookup(t);
-    if (initialized && wanted < last)
+    if (!initialized)
+        recent.clear();
+    recent.push_back(t);
+    if (recent.size() > rise + 1)
+        recent.erase(recent.begin());
+    if (initialized && wanted > last && t < urgent_temperature) {
+        // Solo se sube hasta lo que se ha sostenido durante todo el filtro.
+        wanted = std::max(last, lookup(*std::min_element(recent.begin(), recent.end())));
+    } else if (initialized && wanted < last)
         wanted = std::min(last, lookup(std::min(t, 100u) + h));
     last = wanted;
     initialized = true;
@@ -162,7 +171,13 @@ Profile decode_profile(std::string_view s) {
             p.hysteresis = number(config);
         else {
             p.hysteresis = number(take(config, ','));
-            p.channels = number(config);
+            // El quinto campo es opcional: los perfiles anteriores toman el valor por defecto.
+            if (config.find(',') == config.npos)
+                p.channels = number(config);
+            else {
+                p.channels = number(take(config, ','));
+                p.rise = number(config);
+            }
         }
     }
     p.name = std::string(take(s, '|'));
@@ -177,7 +192,7 @@ std::string encode_profile(const Profile &p) {
     if (!valid(p))
         throw std::runtime_error("Thermal profile");
     return std::to_string(p.seconds) + "," + std::to_string(p.quant) + "," + std::to_string(p.hysteresis) +
-           "," + std::to_string(p.channels) + "|" + p.name + "|" + encode_curve(p.cpu) + "|" +
+           "," + std::to_string(p.channels) + "," + std::to_string(p.rise) + "|" + p.name + "|" + encode_curve(p.cpu) + "|" +
            encode_curve(p.gpu);
 }
 
