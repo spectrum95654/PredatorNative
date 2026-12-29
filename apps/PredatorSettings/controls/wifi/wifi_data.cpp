@@ -2,6 +2,7 @@
 #include <ws2tcpip.h>
 #include <iphlpapi.h>
 #include "wifi_data.hpp"
+#include "wifi_popup.hpp"
 #include <algorithm>
 
 namespace wifi_popup {
@@ -140,5 +141,33 @@ void read_networks(HANDLE wlan, const GUID &adapter, std::vector<Network> &netwo
             return b.profile.empty();
         return a.quality > b.quality;
     });
+}
+} // namespace wifi_popup
+
+namespace wifi_popup {
+std::wstring summary() {
+    HANDLE wlan{};
+    DWORD version = 0, size = 0;
+    if (WlanOpenHandle(2, nullptr, &version, &wlan) != ERROR_SUCCESS)
+        return {};
+    std::wstring result;
+    PWLAN_INTERFACE_INFO_LIST adapters = nullptr;
+    PWLAN_CONNECTION_ATTRIBUTES link = nullptr;
+    if (WlanEnumInterfaces(wlan, nullptr, &adapters) == ERROR_SUCCESS && adapters->dwNumberOfItems &&
+        WlanQueryInterface(wlan, &adapters->InterfaceInfo[0].InterfaceGuid, wlan_intf_opcode_current_connection,
+                           nullptr, &size, reinterpret_cast<PVOID *>(&link), nullptr) == ERROR_SUCCESS &&
+        link->isState == wlan_interface_state_connected) {
+        const auto &a = link->wlanAssociationAttributes;
+        wchar_t name[64]{};
+        MultiByteToWideChar(CP_UTF8, 0, reinterpret_cast<const char *>(a.dot11Ssid.ucSSID),
+                            static_cast<int>(a.dot11Ssid.uSSIDLength), name, 63);
+        result = std::wstring(name) + L" · " + std::to_wstring(a.wlanSignalQuality) + L" %";
+    }
+    if (link)
+        WlanFreeMemory(link);
+    if (adapters)
+        WlanFreeMemory(adapters);
+    WlanCloseHandle(wlan, nullptr);
+    return result;
 }
 } // namespace wifi_popup

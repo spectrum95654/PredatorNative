@@ -1,4 +1,5 @@
 #include "controls_panel.hpp"
+#include <GDIWidgets.hpp>
 
 namespace controls_panel {
 
@@ -47,6 +48,26 @@ void Panel::apply_sample() {
     set(battery, charge_known ? std::to_wstring(s.sys.BatteryLifePercent) + L" %" : L"—");
     SendMessageW(bar, PBM_SETPOS, charge_known ? s.sys.BatteryLifePercent : 0, 0);
     EnableWindow(bar, charge_known);
+    const unsigned level = charge_known ? s.sys.BatteryLifePercent : 101u;
+    const bool charging = s.battery.flow && *s.battery.flow == predator::BatteryFlow::Charging;
+    auto icon = dark_ui::PG::ActionBattery;
+    if (s.source && *s.source == predator::PowerSource::UsbPd)
+        icon = dark_ui::PG::ExtraUsbPd;
+    else if (s.source ? *s.source == predator::PowerSource::AC : s.valid && s.sys.ACLineStatus == 1)
+        icon = dark_ui::PG::ExtraAcPlug;
+    if (level != battery_level || charging != battery_charging || icon != source_icon) {
+        battery_level = level;
+        battery_charging = charging;
+        source_icon = icon;
+        gdi_engine::ProgressOptions look;
+        look.label = gdi_engine::ProgressLabel::Hidden;
+        look.status = level <= 15   ? gdi_engine::ProgressStatus::Error
+                      : level <= 30 ? gdi_engine::ProgressStatus::Warning
+                                    : gdi_engine::ProgressStatus::Success;
+        gdi_engine::set_progress_options(bar, look);
+        for (RECT r : {RECT{px(28), px(12), px(82), px(62)}, RECT{px(30), px(78), px(52), px(100)}})
+            InvalidateRect(panel, &r, FALSE);
+    }
     set(battery_flow, s.battery.flow
                           ? (*s.battery.flow == predator::BatteryFlow::Charging      ? L"Cargando"
                              : *s.battery.flow == predator::BatteryFlow::Discharging ? L"Descargando"
@@ -61,13 +82,13 @@ void Panel::apply_sample() {
         swprintf_s(text, L"%.1f W", std::abs(static_cast<double>(*s.battery.rate_mw)) / 1000.0);
         set(battery_rate, text);
     } else
-        set(battery_rate, L"—");
+        set(battery_rate, L"");
     if (s.valid && s.sys.BatteryLifeTime != DWORD(-1)) {
         auto minutes = s.sys.BatteryLifeTime / 60;
         set(battery_time,
             std::to_wstring(minutes / 60) + L" h " + std::to_wstring(minutes % 60) + L" min restantes");
     } else
-        set(battery_time, L"—");
+        set(battery_time, L"");
 }
 
 void Panel::touch_state(unsigned state) {

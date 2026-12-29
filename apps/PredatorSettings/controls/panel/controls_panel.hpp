@@ -92,6 +92,9 @@ struct Panel {
     predator::wmi::Task worker;
     Audio::Session audio;
     Radios::Session radios;
+    unsigned battery_level = 101; // >100 means unknown
+    bool battery_charging = false;
+    dark_ui::PG source_icon = dark_ui::PG::ActionBattery;
     HWND battery{}, battery_flow{}, battery_detail{}, battery_rate{}, battery_time{}, bar{}, wifi{}, bt{},
         touchpad{}, mic{}, taskbar{}, night{}, energy{}, bright{}, bright_value{}, power{}, projection{},
         frequency{}, frequency_loading{}, volume{}, volume_value{}, audio_format{}, mute{}, output{}, input{},

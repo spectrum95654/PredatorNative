@@ -1,3 +1,10 @@
+# v0.6.53 — Controles
+
+- Icono de batería a 32 px con nivel, color (ámbar ≤30 %, rojo ≤15 %) y rayo al cargar; icono de USB-C, enchufe o batería según la fuente.
+- Clic derecho en Wi-Fi o Bluetooth para encender o apagar; al pasar el ratón se ve la red o el dispositivo conectado.
+- Icono propio para la salida de audio y sin guiones sueltos en vatios y tiempo.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.52 — Perfil por energía al arrancar
 
 - El perfil de cargador o de batería / USB-C PD se aplica también al iniciar, no solo al conectar o desconectar.

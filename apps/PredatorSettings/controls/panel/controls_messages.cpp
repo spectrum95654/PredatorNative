@@ -129,15 +129,32 @@ LRESULT CALLBACK Panel::proc(HWND h, UINT m, WPARAM w, LPARAM l) {
                                               color == CLR_INVALID ? theme.text : color, theme.surface);
                 };
                 const auto green = gdi_engine::battery_status_ink(dark_ui::dark_mode);
-                pred(48, 31, dark_ui::PG::ExtraBatteryLevel, green);
-                pred(34, 82, dark_ui::PG::ActionBattery, theme.muted);
+                const unsigned level = self->battery_level;
+                const COLORREF ink = level > 100   ? theme.muted
+                                     : level <= 15 ? (dark_ui::dark_mode ? RGB(240, 110, 110) : RGB(196, 43, 28))
+                                     : level <= 30 ? (dark_ui::dark_mode ? RGB(242, 191, 97) : RGB(160, 101, 0))
+                                                   : green;
+                gdi_engine::draw_predator(dc, p(56), p(39), p(32), dark_ui::PG::ExtraBatteryLevel, ink,
+                                          theme.surface, level);
+                if (self->battery_charging) {
+                    const POINT bolt[] = {{p(74), p(38)}, {p(65), p(51)}, {p(71), p(51)}, {p(68), p(60)},
+                                          {p(79), p(46)}, {p(73), p(46)}};
+                    const auto old_brush = SelectObject(dc, GetStockObject(DC_BRUSH));
+                    const auto old_pen = SelectObject(dc, GetStockObject(DC_PEN));
+                    SetDCBrushColor(dc, theme.text);
+                    SetDCPenColor(dc, theme.surface);
+                    Polygon(dc, bolt, 6);
+                    SelectObject(dc, old_pen);
+                    SelectObject(dc, old_brush);
+                }
+                pred(34, 82, self->source_icon, theme.muted);
                 pred(37, card_top + 18, dark_ui::PG::ModuleLighting);
                 pred(37, slider_y + 13, dark_ui::PG::ModuleLighting, theme.muted);
                 pred(282, slider_y + 13, dark_ui::PG::ModuleLighting);
                 gdi_engine::draw_ui_glyph(dc, p(335), p(card_top + 18), p(16), gdi_engine::Glyph::Volume,
                                           theme.text, theme.surface);
                 glyph(37, combo_y + 15, gdi_engine::Glyph::System);
-                glyph(335, combo_y + 15, gdi_engine::Glyph::System);
+                glyph(335, combo_y + 15, gdi_engine::Glyph::Headphones);
                 pred(335, combo2_y + 15, dark_ui::PG::OsdMicActive);
             });
             return 0;
@@ -159,12 +176,23 @@ LRESULT CALLBACK Panel::proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         case WM_COMMAND:
             self->command(LOWORD(w), HIWORD(w));
             return 0;
+        case WM_CONTEXTMENU: {
+            // Left click opens the panel; right click (or the menu key) switches the radio.
+            const auto control = reinterpret_cast<HWND>(w);
+            if (self->shown && (control == self->wifi || control == self->bt)) {
+                self->radios.Toggle(control == self->bt);
+                self->refresh_radios();
+                return 0;
+            }
+            break;
+        }
         case WM_HSCROLL:
             self->scroll(reinterpret_cast<HWND>(l), LOWORD(w));
             return 0;
         case WM_TIMER:
             if (w == 1) {
                 self->request();
+                self->refresh_radios();
                 if (!FindWindowW(predator_ipc::hotkeys_window, nullptr)) {
                     self->refresh_audio(false);
                     self->touch_pending = false;
