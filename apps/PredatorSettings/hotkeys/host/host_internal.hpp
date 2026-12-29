@@ -79,7 +79,7 @@ struct Host {
     POINT menu_point{};
     std::optional<DWORD> power_condition; // GUID_ACDC_POWER_SOURCE: 0 mains, 1 battery
     std::optional<predator::PowerSource> auto_source; // written by `direct`, read after join
-    int last_on_ac = -1; // Used by `direct` only, to detect plugging and unplugging.
+    int last_on_ac = -1; // Used by `direct` only; -1 until the first check, then the last source.
     bool battery_pending = false;
     ULONGLONG auto_due = 0, battery_osd_until = 0, touch_recover_until = 0;
     std::optional<predator::OsdState> deferred_osd;

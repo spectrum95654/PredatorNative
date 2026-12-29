@@ -1,3 +1,8 @@
+# v0.6.52 — Perfil por energía al arrancar
+
+- El perfil de cargador o de batería / USB-C PD se aplica también al iniciar, no solo al conectar o desconectar.
+- Pendiente: compilación MSVC y validación tras reiniciar el equipo.
+
 # v0.6.51 — Detalles de Perfiles
 
 - Eco automático indica batería / USB-C PD, iconos de GDIEngine en cada fila y espaciado vertical uniforme.

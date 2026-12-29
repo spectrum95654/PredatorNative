@@ -34,7 +34,8 @@ void Host::automatic() {
                 const auto status = predator::profile_status();
                 const int ac = status.source == predator::PowerSource::AC;
                 const unsigned wanted = ac ? on_ac : on_battery;
-                if (last_on_ac >= 0 && last_on_ac != ac && wanted) {
+                // The first check (-1) also applies it, so it holds after a restart.
+                if (last_on_ac != ac && wanted) {
                     const auto target = hotkeys_model::from_tile(wanted - 1);
                     if (predator::profile_available(target, status.source) && predator::set_profile(target))
                         direct_result = static_cast<unsigned>(target);
