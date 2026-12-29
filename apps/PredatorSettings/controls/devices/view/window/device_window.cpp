@@ -19,20 +19,9 @@ bool Panel::init(HWND h, RECT r, unsigned dpi, void *p) noexcept {
         filter.FilterType = CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE;
         filter.Flags = CM_NOTIFY_FILTER_FLAG_ALL_INTERFACE_CLASSES;
         CM_Register_Notification(&filter, &s, pnp_event, &s.interfaces);
-        auto px = [dpi](int n) { return gdi_engine::scale(n, dpi); };
+        s.dpi = dpi;
+        s.area = r;
         s.refresh();
-        gdi_engine::GridColumn cols[] = {{L"Dispositivo", 270}, {L"Estado / detalle", 190}};
-        s.grid = gdi_engine::create_grid(h, 1, cols, 2, static_cast<int>(s.rows.size()), text, &s);
-        if (!s.grid)
-            return false;
-        gdi_engine::GridStyle style;
-        style.row_height = 26;
-        style.stretch_last = true;
-        gdi_engine::grid_set_style(s.grid, style);
-        gdi_engine::grid_set_tree(s.grid, tree, toggle);
-        gdi_engine::grid_set_visual(s.grid, visual);
-        gdi_engine::place(s.grid, r.left, r.top + px(24), r.right - r.left, r.bottom - r.top - px(24));
-        SendMessageW(s.grid, WM_SETFONT, reinterpret_cast<WPARAM>(s.font), TRUE);
         return true;
     } catch (...) {
         return false;
@@ -42,6 +31,7 @@ bool Panel::init(HWND h, RECT r, unsigned dpi, void *p) noexcept {
 void Panel::destroy(HWND, void *p) noexcept {
     auto &s = *static_cast<Panel *>(p);
     s.receiver = nullptr;
+    s.bar.destroy();
     if (s.notification)
         CM_Unregister_Notification(s.notification);
     if (s.interfaces)
@@ -59,17 +49,29 @@ void Panel::destroy(HWND, void *p) noexcept {
 void Panel::paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void *p) noexcept {
     auto &s = *static_cast<Panel *>(p);
     auto px = [dpi](int n) { return gdi_engine::scale(n, dpi); };
+    r.right = s.area.right;
     gdi_engine::DrawContext c(dc, dpi, t);
-    c.text({r.left, r.top, r.right, r.top + px(22)}, L"Dispositivos conectados", s.font, t.text,
+    c.text({r.left, r.top, r.right, r.top + px(26)}, L"Dispositivos conectados", s.font, t.text,
            DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    const int saved = SaveDC(dc);
+    if (s.bar.visible())
+        IntersectClipRect(dc, r.left, r.top + px(28), r.right, r.top + px(popup_limit));
+    for (size_t i = 0; i < s.rows.size() && i < s.tops.size(); ++i)
+        if (s.rows[i].item < 0) {
+            const int y = r.top + px(s.tops[i] - s.bar.position());
+            c.text({r.left, y, r.right, y + px(22)}, s.groups[s.rows[i].group].title, s.font, t.muted,
+                   DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        }
+    RestoreDC(dc, saved);
 }
 
 void show(HWND anchor, Audio::Session &audio, HFONT font) {
     Panel p(audio, font);
+    p.anchor = anchor;
     gdi_engine::PopupPanelConfig cfg;
     cfg.title = L"Dispositivos conectados";
-    cfg.width = 480;
-    cfg.height = 350;
+    cfg.width = 400;
+    cfg.height = 120;
     cfg.prefer_above = true;
     cfg.context = &p;
     cfg.initialize = Panel::init;

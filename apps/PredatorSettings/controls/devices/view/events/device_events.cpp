@@ -24,9 +24,19 @@ void CALLBACK Panel::address_event(PVOID context, PMIB_UNICASTIPADDRESS_ROW, MIB
     static_cast<Panel *>(context)->notify();
 }
 
-bool Panel::message(HWND, UINT m, WPARAM, LPARAM, LRESULT &out, void *p) noexcept {
+bool Panel::message(HWND, UINT m, WPARAM w, LPARAM l, LRESULT &out, void *p) noexcept {
     auto &s = *static_cast<Panel *>(p);
     try {
+        if (m == WM_DRAWITEM) {
+            s.draw(*reinterpret_cast<const DRAWITEMSTRUCT *>(l));
+            out = TRUE;
+            return true;
+        }
+        if (popup_scrolled(m, w, l, s.bar)) {
+            s.layout();
+            out = 0;
+            return true;
+        }
         if (m == changed || m == WM_DEVICECHANGE || m == WM_DISPLAYCHANGE) {
             s.pending = false;
             s.audio.RefreshDevices();

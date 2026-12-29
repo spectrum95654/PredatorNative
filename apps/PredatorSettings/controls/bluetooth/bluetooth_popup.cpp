@@ -34,7 +34,7 @@ namespace Bt = ::winrt::Windows::Devices::Bluetooth;
 namespace Foundation = ::winrt::Windows::Foundation;
 using Devices = std::map<::winrt::hstring, Enum::DeviceInformation>;
 constexpr UINT changed = WM_APP + 196;
-constexpr int scan_id = 1, yes_id = 2, no_id = 3, pair_id = 10, connect_id = 30, unpair_id = 40, power_id = 50, pin_id = 51, status_timer = 0x5142, shown = 8, offered = 6;
+constexpr int scan_id = 1, yes_id = 2, no_id = 3, pair_id = 100, connect_id = 200, unpair_id = 300, power_id = 50, pin_id = 51, status_timer = 0x5142, shown = 30, offered = 16;
 
 // Shared with the WinRT callbacks, which run on other threads.
 struct State {
@@ -68,6 +68,7 @@ struct Panel {
     bool off = false;
     ::Radios::Session radios; // Same radio switch that Controles uses.
     unsigned dpi = 96;
+    gdi_engine::ScrollBar bar;
     RECT area{};
     int status_top = 82;
     int labelled[shown]{}; // 1 connect, 2 disconnect, 3 confirm unpairing.
@@ -378,7 +379,7 @@ bool disconnect_device(State &state, const ::winrt::hstring &id) {
 }
 
 void resize(Panel &p, int wide, int content) {
-    fit_popup(p.window, p.anchor, p.dpi, p.area, wide, content);
+    fit_scroll(p.window, p.anchor, p.dpi, p.area, wide, content, 26, p.bar);
 }
 
 void icon_button(HWND b, const wchar_t *name, gdi_engine::Glyph glyph, bool on = false, COLORREF ink = CLR_INVALID) {
@@ -524,7 +525,13 @@ void refresh(Panel &p) {
     wide = wide > 560 ? 560 : wide;
     resize(p, wide, p.off ? 90 : p.status_top + 36 + extra * 30 + (typing ? 34 : 0));
     auto px = [&](int n) { return gdi_engine::scale(n, p.dpi); };
+    if (confirm)
+        p.bar.set_position(p.status_top - 200); // La respuesta debe quedar a la vista.
     auto put = [&](HWND b, bool visible, int right, int top, int width) {
+        if (top > 0) {
+            const bool in = scroll_row(p.bar, top, 28, 26);
+            visible = visible && in;
+        }
         gdi_engine::place(b, p.area.right - px(right + width), p.area.top + px(top), px(width), px(28));
         ShowWindow(b, visible ? SW_SHOW : SW_HIDE);
     };
@@ -532,7 +539,7 @@ void refresh(Panel &p) {
     put(p.power, true, 0, 0, gdi_engine::switch_width);
     gdi_engine::set_toggle(p.power, p.off == switching);
     gdi_engine::set_native_enabled(p.power, radio >= 0 && !switching);
-    put(p.scan, !confirm && !p.off, 0, p.status_top, 170);
+    put(p.scan, !confirm && !p.off, wide - 32, 0, 32);
     const bool appearing = typing && !(GetWindowLongPtrW(p.pin, GWL_STYLE) & WS_VISIBLE);
     const int answer_top = p.status_top + (typing ? 34 : 0);
     SetWindowTextW(p.yes, typing ? L"Enviar" : L"Sí");
@@ -596,7 +603,8 @@ bool init(HWND h, RECT r, unsigned dpi, void *context) noexcept {
             p.unpair[i] = button(unpair_id + i, L"Desemparejar", gdi_engine::Glyph::Delete);
         for (int i = 0; i < offered; ++i)
             p.pair[i] = button(pair_id + i, L"Emparejar", gdi_engine::Glyph::Add);
-        gdi_engine::set_gdi_engine_tooltip(p.scan, L"Pon el dispositivo en modo de emparejamiento");
+        icon_button(p.scan, L"Buscar dispositivos", gdi_engine::Glyph::Refresh);
+        gdi_engine::set_gdi_engine_tooltip(p.scan, L"Buscar dispositivos: pon el dispositivo en modo de emparejamiento");
         // The label is the accessible name; the switch width leaves no room to draw it.
         p.power = gdi_engine::create_toggle(h, power_id, L"Bluetooth");
         gdi_engine::set_gdi_engine_tooltip(p.power, L"Activar o desactivar Bluetooth");
@@ -616,6 +624,7 @@ bool init(HWND h, RECT r, unsigned dpi, void *context) noexcept {
 
 void destroy(HWND, void *context) noexcept {
     auto &p = *static_cast<Panel *>(context);
+    static_cast<Panel *>(context)->bar.destroy();
     try {
         p.radios.Close();
         answer(*p.state, false);
@@ -632,6 +641,7 @@ void paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void *conte
     auto &p = *static_cast<Panel *>(context);
     try {
         auto px = [dpi](int n) { return gdi_engine::scale(n, dpi); };
+        r.right = p.area.right;
         gdi_engine::DrawContext c(dc, dpi, t);
         auto text = [&](int left, int top, int right, const std::wstring &value, COLORREF color,
                         UINT align = DT_LEFT) {
@@ -652,6 +662,10 @@ void paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void *conte
                 text(r.left, p.status_top, r.right, p.status, t.muted, DT_CENTER);
             return;
         }
+        const int saved = SaveDC(dc);
+        if (p.bar.visible())
+            IntersectClipRect(dc, r.left, r.top + px(26), r.right, r.top + px(popup_limit));
+        r.top -= px(p.bar.position());
         text(r.left, 26, r.right, L"Mis dispositivos", t.muted);
         if (p.rows.empty())
             text(r.left, 52, r.right, L"No hay dispositivos emparejados", t.muted);
@@ -674,19 +688,20 @@ void paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void *conte
             text(r.right - px(132), top, r.right - px(80),
                  row.battery >= 0 ? std::to_wstring(row.battery) + L" %" : L"Sin dato", t.muted, DT_RIGHT);
         }
-        text(r.left, p.status_top, r.right - px(176), p.status, t.muted);
+        text(r.left, p.status_top, r.right, p.status, t.muted);
         for (int i = 0; i < static_cast<int>(p.candidates.size()); ++i) {
             const int top = p.status_top + 34 + i * 30;
             icon(dc, r.left + px(10), r.top + px(top + 14), dpi, category(p.candidates[i]), t);
             text(r.left + px(28), top, r.right - px(110), p.candidates[i].Name().c_str(), t.text);
         }
+        RestoreDC(dc, saved);
     } catch (...) {}
 }
 
 bool message(HWND, UINT m, WPARAM w, LPARAM, LRESULT &out, void *context) noexcept {
     auto &p = *static_cast<Panel *>(context);
     try {
-        if (m == changed) {
+        if (m == changed || popup_scrolled(m, w, l, p.bar)) {
             refresh(p);
         } else if (m == WM_TIMER && w == status_timer) {
             KillTimer(p.window, status_timer);

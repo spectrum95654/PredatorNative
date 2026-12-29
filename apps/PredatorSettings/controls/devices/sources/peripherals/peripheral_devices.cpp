@@ -54,11 +54,18 @@ void storage(Category &group) {
             auto type = GetDriveTypeW(root);
             if (type != DRIVE_FIXED && type != DRIVE_REMOVABLE && type != DRIVE_CDROM)
                 continue;
-            std::wstring name = root;
-            group.items.push_back({root, name,
-                                   type == DRIVE_REMOVABLE ? L"Extraíble"
-                                   : type == DRIVE_CDROM   ? L"Óptica"
-                                                           : L"Unidad fija"});
+            std::wstring name = root, detail = type == DRIVE_REMOVABLE ? L"Extraíble"
+                                               : type == DRIVE_CDROM   ? L"Óptica"
+                                                                       : L"Unidad fija";
+            wchar_t label[64]{};
+            ULARGE_INTEGER free{};
+            if (type != DRIVE_CDROM) {
+                if (GetVolumeInformationW(root, label, 64, nullptr, nullptr, nullptr, nullptr, 0) && label[0])
+                    name += std::wstring(L" ") + label;
+                if (GetDiskFreeSpaceExW(root, &free, nullptr, nullptr))
+                    detail = std::to_wstring(free.QuadPart / 1073741824ull) + L" GB libres";
+            }
+            group.items.push_back({root, name, detail});
         }
 }
 } // namespace devices_panel

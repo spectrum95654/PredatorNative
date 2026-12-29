@@ -16,8 +16,8 @@
 namespace wifi_popup {
 namespace {
 constexpr UINT changed = WM_APP + 197, wlan_changed = WM_APP + 198;
-constexpr int power_id = 3, scan_id = 4, more_id = 5, action_id = 10, line_id = 40;
-constexpr int rows = 12, others_shown = 3;
+constexpr int power_id = 3, scan_id = 4, more_id = 5, action_id = 10, line_id = 100;
+constexpr int rows = 30, others_shown = 8;
 constexpr int row_height = 30, label_height = 20, button_width = 122;
 constexpr UINT_PTR tick = 1;
 constexpr ULONGLONG scan_timeout_ms = 10000;
@@ -37,6 +37,7 @@ struct Panel {
     bool ready = false, off = false, scanning = false, expanded = false;
     ULONGLONG scan_started = 0;
     ::Radios::Session radios;
+    gdi_engine::ScrollBar bar;
     std::vector<Network> networks, visible;
     std::vector<Label> labels;
     std::wstring status, notice, link, tips[rows];
@@ -195,7 +196,7 @@ void refresh(Panel &p) {
         p.notice_top = y;
         y += 22;
     }
-    fit_popup(p.window, p.anchor, p.dpi, p.area, wide, y + 4);
+    fit_scroll(p.window, p.anchor, p.dpi, p.area, wide, y + 4, 32, p.bar);
 
     put(p, p.power, true, wide - gdi_engine::switch_width, 0, gdi_engine::switch_width, 28);
     gdi_engine::set_toggle(p.power, p.off == switching);
@@ -218,15 +219,19 @@ void refresh(Panel &p) {
             }
             SetWindowTextW(p.line[i], (p.visible[i].name + L" " + meta_of(p.visible[i])).c_str());
         }
-        put(p, p.line[i], used, 0, used ? tops[i] : 0, wide - button_width - 6, 28);
-        put(p, p.action[i], used, wide - button_width, used ? tops[i] : 0, button_width, 28);
+        int top = used ? tops[i] : 0;
+        const bool in = scroll_row(p.bar, top, 28, 32) && used;
+        put(p, p.line[i], in, 0, top, wide - button_width - 6, 28);
+        put(p, p.action[i], in, wide - button_width, top, button_width, 28);
         InvalidateRect(p.line[i], nullptr, FALSE);
     }
     if (more_top >= 0) {
         const auto text = p.expanded ? std::wstring(L"Ver menos") : L"Ver " + std::to_wstring(p.more_count) + L" más";
         button_look(p.more, text.c_str(), p.expanded ? gdi_engine::Glyph::ArrowUp : gdi_engine::Glyph::ArrowDown);
     }
-    put(p, p.more, more_top >= 0, 0, more_top, 130, 28);
+    int top = more_top;
+    const bool in = scroll_row(p.bar, top, 28, 32) && more_top >= 0;
+    put(p, p.more, in, 0, top, 130, 28);
     InvalidateRect(p.window, nullptr, FALSE);
 }
 
@@ -298,6 +303,7 @@ bool init(HWND h, RECT r, unsigned dpi, void *context) noexcept {
 void destroy(HWND h, void *context) noexcept {
     auto &p = *static_cast<Panel *>(context);
     KillTimer(h, tick);
+    p.bar.destroy();
     p.radios.Close();
     if (p.wlan) {
         WlanRegisterNotification(p.wlan, WLAN_NOTIFICATION_SOURCE_NONE, TRUE, nullptr, nullptr, nullptr, nullptr);
@@ -310,6 +316,7 @@ void paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void *conte
     auto &p = *static_cast<Panel *>(context);
     try {
         auto px = [dpi](int n) { return gdi_engine::scale(n, dpi); };
+        r.right = p.area.right;
         gdi_engine::DrawContext c(dc, dpi, t);
         auto text = [&](int left, int top, const std::wstring &value, COLORREF color, UINT align = DT_LEFT) {
             c.text({r.left + px(left), r.top + px(top), r.right, r.top + px(top + 20)}, value.c_str(), p.font, color,
@@ -325,6 +332,10 @@ void paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void *conte
                          p.off ? gdi_engine::Glyph::WifiOff : gdi_engine::Glyph::Wifi, t.text, t.surface);
         c.text({start + px(22), r.top, r.right, r.top + px(28)}, L"Wi-Fi", p.font, t.text,
                DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        const int saved = SaveDC(dc);
+        if (p.bar.visible())
+            IntersectClipRect(dc, r.left, r.top + px(32), r.right, r.top + px(popup_limit));
+        r.top -= px(p.bar.position());
         for (const auto &label : p.labels)
             text(0, label.top, label.text, t.muted);
         if (p.status_top >= 0)
@@ -336,6 +347,7 @@ void paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void *conte
         }
         if (p.notice_top >= 0)
             text(0, p.notice_top, p.scanning ? std::wstring(L"Buscando redes…") : p.notice, t.muted);
+        RestoreDC(dc, saved);
     } catch (...) {}
 }
 
@@ -391,6 +403,7 @@ bool message(HWND, UINT m, WPARAM w, LPARAM l, LRESULT &out, void *context) noex
                 connect(p, p.visible[id - action_id]);
             else
                 return false;
+        } else if (popup_scrolled(m, w, l, p.bar)) {
         } else if (m == wlan_changed) {
             if (w == wlan_notification_acm_scan_complete)
                 p.scanning = false;

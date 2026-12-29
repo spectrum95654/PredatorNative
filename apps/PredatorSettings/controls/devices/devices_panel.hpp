@@ -6,7 +6,8 @@
 #include "ui/dark_ui.hpp"
 #include "controls/connectivity/audio/audio.hpp"
 #include <GDIPopup.hpp>
-#include <GDIGrid.hpp>
+#include "../popup_fit.hpp"
+#include <GDINativeHost.hpp>
 #include <setupapi.h>
 #include <cfgmgr32.h>
 #include <bluetoothapis.h>
@@ -61,7 +62,12 @@ void network(Category &group);
 struct Panel {
     Audio::Session &audio;
     HFONT font{};
-    HWND grid{}, window{};
+    HWND window{}, anchor{};
+    unsigned dpi = 96;
+    RECT area{};
+    gdi_engine::ScrollBar bar;
+    std::vector<HWND> lines;
+    std::vector<int> tops;
     HCMNOTIFICATION notification{}, interfaces{};
     HANDLE network_notification{}, address_notification{};
     std::atomic<bool> pending{false};
@@ -75,17 +81,17 @@ struct Panel {
                                  {L"Red", gdi_engine::Glyph::Ethernet, {}},
                                  {L"Almacenamiento", gdi_engine::Glyph::Drive, {}},
                                  {L"USB4 / Thunderbolt", gdi_engine::Glyph::Usb, {}}};
-    std::set<std::wstring, std::less<>> expanded{L"Puertos COM"};
-
     struct Row {
-        int group, item, detail;
+        int group, item; // item < 0: título del grupo
     };
 
     std::vector<Row> rows;
 
     explicit Panel(Audio::Session &a, HFONT f);
 
-    void rebuild();
+    void layout();
+
+    void draw(const DRAWITEMSTRUCT &d) const;
 
     void refresh();
 
@@ -107,15 +113,6 @@ struct Panel {
         gdi_engine::draw_predator(dc, (r.left + r.right) / 2, (r.top + r.bottom) / 2, r.right - r.left, G,
                                   ink, paper);
     }
-
-    static gdi_engine::GridCellVisual visual(void *p, int row, int col) noexcept;
-
-    static void text(void *p, int row, int col, wchar_t *buf, int capacity) noexcept;
-
-    static gdi_engine::GridTreeNode tree(void *p, int row) noexcept;
-
-    static int toggle(void *p, int row) noexcept;
-
 
     static bool init(HWND h, RECT r, unsigned dpi, void *p) noexcept;
 

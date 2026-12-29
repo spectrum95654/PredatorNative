@@ -28,7 +28,11 @@ void network(Category &group) {
                 }
             }
         }
-        group.items.push_back({name, name, ip == L"—" ? L"Conectado" : ip});
+        std::wstring detail = ip == L"—" ? L"Conectado" : ip;
+        if (a->IfType == IF_TYPE_ETHERNET_CSMACD && a->TransmitLinkSpeed != static_cast<ULONG64>(-1))
+            detail += L" · ↓ " + std::to_wstring(a->ReceiveLinkSpeed / 1000000) + L" ↑ " +
+                      std::to_wstring(a->TransmitLinkSpeed / 1000000) + L" Mbps";
+        group.items.push_back({name, name, detail});
     }
 }
 } // namespace devices_panel

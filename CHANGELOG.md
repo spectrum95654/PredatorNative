@@ -1,3 +1,11 @@
+# v0.6.54 — Paneles con desplazamiento
+
+- Dispositivos conectados: lista agrupada con iconos, sin columnas, con detalles al pasar el ratón.
+- Red cableada con velocidad de enlace; unidades con nombre y espacio libre.
+- Dispositivos, Bluetooth y Wi-Fi se desplazan a partir de cierto alto y muestran más elementos.
+- Bluetooth: icono ↻ en la cabecera para buscar.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.53 — Controles
 
 - Icono de batería a 32 px con nivel, color (ámbar ≤30 %, rojo ≤15 %) y rayo al cargar; icono de USB-C, enchufe o batería según la fuente.
