@@ -21,6 +21,10 @@ std::optional<LRESULT> on_drawing(HWND, UINT msg, WPARAM, LPARAM l) {
             gdi_engine::paint_host_toggle(d, !ui.saved.muted);
             return TRUE;
         }
+        if (id == 203) {
+            draw_direction(d);
+            return TRUE;
+        }
         if (id == RGB_PREVIEW) {
             draw_rgb_preview(d);
             return TRUE;

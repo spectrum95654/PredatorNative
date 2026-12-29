@@ -1,3 +1,9 @@
+# v0.6.71 — Selector de dirección RGB con iconos
+
+- Sustituye las etiquetas de texto «Izquierda» y «Derecha» por glifos vectoriales de flecha del catálogo GDIEngine.
+- Conserva el ComboBox nativo, la selección, la navegación por teclado y el valor de dirección usado por el modelo RGB.
+- Mantiene el tamaño y la posición del control; las opciones se representan con iconos centrados y estados visuales del tema.
+
 # v0.6.70 — Alineación de controles RGB
 
 - Unifica la altura visual de los deslizadores de brillo y velocidad con el selector de dirección.
