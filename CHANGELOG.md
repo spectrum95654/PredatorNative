@@ -1,3 +1,10 @@
+# v0.6.90 — Estados solo con iconos
+
+- Perfil, refrigeración, iluminación y Energía CPU se muestran solo con iconos, sin texto ni avisos al pasar el ratón.
+- El icono de Energía CPU va en verde en los planes de ahorro y en ámbar en los de rendimiento.
+- Las cajas de la fuente y de los vatios vuelven a su tamaño anterior.
+- Pendiente: compilación MSVC y validación visual en el equipo.
+
 # v0.6.89 — Estado de los módulos en Controles
 
 - A la izquierda de los vatios: perfil actual, refrigeración, iluminación y Energía CPU, con aviso al pasar el ratón.

@@ -83,10 +83,10 @@ void Panel::create(HWND p, HFONT f, HFONT v, int d, int top) {
     SendMessageW(battery, WM_SETFONT, reinterpret_cast<WPARAM>(values), TRUE);
     battery_flow = label(L"—", 83, 39, 121, 20);
     bar = progress(1120, 28, 60, 562, 6, true);
-    battery_detail = label(L"—", 44, 72, 76, 20);
-    create_modules();
-    battery_rate = label(L"—", 388, 72, 52, 20, SS_RIGHT);
+    battery_detail = label(L"—", 44, 72, 290, 20);
+    battery_rate = label(L"—", 347, 72, 85, 20, SS_RIGHT);
     battery_time = label(L"—", 440, 72, 150, 20, SS_RIGHT);
+    create_modules();
     wifi = button(L"Wi-Fi", wifi_id, 210, 10, 42, gdi_engine::Glyph::Wifi, nullptr, 42, true);
     bt = button(L"Bluetooth", bt_id, 258, 10, 42, gdi_engine::Glyph::Bluetooth, nullptr, 42, true);
     touchpad = button(L"Touchpad", touch_id, 306, 10, 42, gdi_engine::Glyph::Count,

@@ -77,7 +77,9 @@ inline constexpr int RGB_EFFECT = 340, RGB_QUICK = 350, RGB_SAME = 358, RGB_ARRO
 
 inline constexpr auto &effects = rgb::effects;
 
-inline constexpr auto &effect_names = rgb::effect_names;
+inline constexpr const wchar_t *effect_names[] = {L"Directo", L"Estático", L"Respiración",
+                                                  L"Neón",    L"Onda",     L"Desplazamiento",
+                                                  L"Zoom",    L"Meteoro",  L"Destellos"};
 
 struct Row {
     HWND effect{}, brightness{}, speed{}, direction{}, color{}, picker{}, brightness_value{}, speed_value{};

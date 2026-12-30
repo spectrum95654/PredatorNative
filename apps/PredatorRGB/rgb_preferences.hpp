@@ -11,10 +11,6 @@ using namespace predator;
 inline constexpr std::array<LedEffect, 9> effects{LedEffect::Direct, LedEffect::Static, LedEffect::Breathing,
                                                   LedEffect::Neon,   LedEffect::Wave,   LedEffect::Shifting,
                                                   LedEffect::Zoom,   LedEffect::Meteor, LedEffect::Twinkling};
-// Mismo orden que effects.
-inline constexpr const wchar_t *effect_names[] = {L"Directo", L"Estático", L"Respiración",
-                                                  L"Neón",    L"Onda",     L"Desplazamiento",
-                                                  L"Zoom",    L"Meteoro",  L"Destellos"};
 
 constexpr bool has_direction(LedEffect e) noexcept {
     return e == LedEffect::Wave;
