@@ -9,6 +9,7 @@
 #include "ui/dark_ui.hpp"
 #include "predator/power/sensors.hpp"
 #include "predator/wmi/wmi.hpp"
+#include <GDIChart.hpp>
 #include <GDIPopup.hpp>
 #include <GDIPredator.hpp>
 #include <pdh.h>
@@ -16,6 +17,7 @@
 #include <psapi.h>
 #include <tlhelp32.h>
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <map>
 #include <string>
@@ -37,6 +39,45 @@ struct Snapshot {
     gpu_telemetry::Sample gpu;
     std::vector<Process> top_cpu, top_ram;
     std::optional<std::uint64_t> received, sent, read, written; // bytes per second
+};
+
+// Últimas 60 lecturas (unos 2 minutos). Lo que aún no se ha medido queda como hueco,
+// así la gráfica avanza desde la derecha en vez de estirarse.
+struct History {
+    static constexpr std::size_t size = 60;
+    std::array<int, size> values{};
+    std::array<unsigned char, size> missing{};
+
+    History() {
+        missing.fill(1);
+    }
+
+    void push(const std::optional<std::uint64_t> &value) {
+        std::rotate(values.begin(), values.begin() + 1, values.end());
+        std::rotate(missing.begin(), missing.begin() + 1, missing.end());
+        values.back() = value ? static_cast<int>((std::min)(*value, std::uint64_t(2000000000))) : 0;
+        missing.back() = value ? 0 : 1;
+    }
+
+    int peak() const {
+        return *std::max_element(values.begin(), values.end());
+    }
+};
+
+struct Histories {
+    History cpu, gpu, received, sent, read, written;
+
+    void push(const Snapshot &s) {
+        auto kilo = [](const std::optional<std::uint64_t> &v) {
+            return v ? std::optional<std::uint64_t>(*v / 1000) : std::nullopt;
+        };
+        cpu.push(s.cpu ? std::optional<std::uint64_t>(*s.cpu) : std::nullopt);
+        gpu.push(s.gpu.utilization ? std::optional<std::uint64_t>(*s.gpu.utilization) : std::nullopt);
+        received.push(kilo(s.received));
+        sent.push(kilo(s.sent));
+        read.push(kilo(s.read));
+        written.push(kilo(s.written));
+    }
 };
 
 // Keeps the previous counters; used by one worker job at a time.
@@ -88,6 +129,7 @@ struct Panel {
     predator::wmi::Task worker;
     Collector collector;
     Snapshot shot, next;
+    Histories history;
 
     void request();
 

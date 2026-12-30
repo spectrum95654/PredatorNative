@@ -15,10 +15,10 @@ void Panel::paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void
         gdi_engine::draw(dc, start + cv.px(8), cv.y(12), cv.px(16), gdi_engine::Glyph::Activity, t.text, t.surface);
         gdi_engine::DrawContext(dc, dpi, t).text({start + cv.px(22), cv.y(4), r.right, cv.y(20)}, L"Rendimiento",
                                                   s.font, t.text, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-        paint_processor(cv, a);
-        paint_graphics(cv, a);
+        paint_processor(cv, a, s.history);
+        paint_graphics(cv, a, s.history);
         paint_processes(cv, a);
-        paint_io(cv, a);
+        paint_io(cv, a, s.history);
         paint_footer(cv, a);
     } catch (...) {}
 }

@@ -1,3 +1,11 @@
+# v0.6.86 — Rendimiento rediseñado
+
+- CPU y GPU con anillo de uso, temperatura grande e historial de los últimos 2 minutos.
+- Red y disco con mini gráfica de sus dos sentidos.
+- Corrección: las barras de núcleos se dibujaban más abajo que su fondo y los usos bajos no se veían.
+- Sin consultas, hilos ni temporizadores nuevos; el historial empieza al abrir el panel.
+- Pendiente: compilación MSVC y validación visual en el equipo.
+
 # v0.6.85 — Térmico más simple
 
 - El filtro de retardo se aplica también desde 90 °C.

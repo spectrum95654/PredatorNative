@@ -2,55 +2,94 @@
 
 namespace performance_popup {
 
-void paint_processor(Canvas &cv, const Snapshot &a) {
+void paint_history(Canvas &cv, int left, int top, int width, int height, const History &series, int maximum,
+                  COLORREF color) {
+    const RECT area{cv.x(left), cv.y(top), cv.x(left + width), cv.y(top + height)};
+    const gdi_engine::ChartSeriesView view{series.values.data(), series.missing.data(), History::size, color};
+    gdi_engine::sparkline(cv.dc, area, cv.dpi, view, 0, (std::max)(1, maximum));
+}
+
+namespace {
+constexpr int card_top = 26, card_height = 170;
+
+// Temperatura grande en la esquina de la tarjeta.
+void big_temperature(Canvas &cv, int left, int width, const std::optional<unsigned> &value) {
+    LOGFONTW shape{};
+    if (!GetObjectW(cv.font, sizeof(shape), &shape))
+        return;
+    shape.lfHeight = -cv.px(20);
+    shape.lfWeight = FW_SEMIBOLD;
+    const HFONT large = CreateFontIndirectW(&shape);
+    if (!large)
+        return;
+    const auto text = temperature(value);
+    gdi_engine::DrawContext(cv.dc, cv.dpi, cv.t)
+        .text({cv.x(left), cv.y(30), cv.x(left + width), cv.y(54)}, text.c_str(), large, cv.heat(value),
+              DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+    DeleteObject(large);
+}
+
+// Anillo de uso con el porcentaje dentro y su historial al lado.
+void usage(Canvas &cv, int left, const std::optional<unsigned> &value, const History &history, COLORREF color) {
+    const unsigned used = value ? (std::min)(*value, 100u) : 0;
+    const gdi_engine::ChartSlice slices[]{{double(used), color}, {double(100 - used), cv.t.border}};
+    auto theme = cv.t;
+    theme.background = cv.t.surface; // el anillo va sobre la tarjeta
+    gdi_engine::circular_chart(cv.dc, {cv.x(left + 10), cv.y(54), cv.x(left + 74), cv.y(118)}, cv.dpi, theme,
+                               slices, 2, true, .72);
+    cv.text(left + 10, 78, 64, percent_text(value), cv.t.text, DT_CENTER);
+    const int graph = cv.half - 92;
+    gdi_engine::fill(cv.dc, {cv.x(left + 82), cv.y(112), cv.x(left + 82 + graph), cv.y(112) + 1}, cv.t.border);
+    paint_history(cv, left + 82, 58, graph, 54, history, 100, color);
+}
+} // namespace
+
+void paint_processor(Canvas &cv, const Snapshot &a, const Histories &h) {
     using namespace gdi_engine;
     const int half = cv.half;
     const auto colors = dark_ui::semantic_colors();
-    // CPU
-    cv.box(0, 26, half, 138);
-    draw_predator(cv.dc, cv.x(16), cv.y(40), cv.px(20), PredatorGlyph::PowerCpu,
-                  colors.cpu.ink, colors.cpu.paper);
-    cv.text(30, 32, 100, L"CPU", colors.cpu.ink);
-    cv.text(10, 32, half - 20, temperature(a.sensors.cpu_c), cv.heat(a.sensors.cpu_c), DT_RIGHT);
-    cv.row(10, 52, half - 20, L"Uso", percent_text(a.cpu));
-    cv.bar(10, 68, half - 20, a.cpu.value_or(0), colors.cpu.ink);
+    cv.box(0, card_top, half, card_height);
+    draw_predator(cv.dc, cv.x(16), cv.y(42), cv.px(20), PredatorGlyph::PowerCpu, colors.cpu.ink,
+                  colors.cpu.paper);
+    cv.text(30, 34, 60, L"CPU", colors.cpu.ink);
+    big_temperature(cv, 70, half - 80, a.sensors.cpu_c);
+    usage(cv, 0, a.cpu, h.cpu, colors.cpu.ink);
     const std::optional<std::uint64_t> used = a.ram_used, total = a.ram_total;
-    cv.row(10, 76, half - 20, L"RAM", memory_text(used, total));
-    cv.bar(10, 92, half - 20, a.ram_total ? static_cast<unsigned>(100 * a.ram_used / a.ram_total) : 0, colors.memory.ink);
-    if (!a.cores.empty()) {
-        const auto count = static_cast<int>(a.cores.size()), efficient = count - static_cast<int>(a.p_cores);
-        cv.row(10, 102, half - 20, std::to_wstring(a.p_cores) + (efficient ? L" P-Cores" : L" núcleos"),
-               efficient ? std::to_wstring(efficient) + L" E-Cores" : L"");
-        for (int i = 0; i < count; ++i) {
-            const int left = 10 + i * (half - 20) / count;
-            const int w = (std::max)(2, (half - 20) / count - 2);
-            fill(cv.dc, {cv.x(left), cv.y(120), cv.x(left + w), cv.y(160)}, cv.t.border);
-            fill(cv.dc,
-                 {cv.x(left), cv.y(178) - MulDiv(cv.px(50), a.cores[i], 100), cv.x(left + w), cv.y(178)},
-                 i < static_cast<int>(a.p_cores) ? colors.cpu.ink : colors.performance.ink);
-        }
+    cv.row(10, 122, half - 20, L"RAM", memory_text(used, total));
+    cv.bar(10, 138, half - 20, a.ram_total ? static_cast<unsigned>(100 * a.ram_used / a.ram_total) : 0,
+           colors.memory.ink);
+    if (a.cores.empty())
+        return;
+    const auto count = static_cast<int>(a.cores.size()), efficient = count - static_cast<int>(a.p_cores);
+    cv.row(10, 146, half - 20, std::to_wstring(a.p_cores) + (efficient ? L" P-Cores" : L" núcleos"),
+           efficient ? std::to_wstring(efficient) + L" E-Cores" : L"");
+    for (int i = 0; i < count; ++i) {
+        const int left = 10 + i * (half - 20) / count;
+        const int w = (std::max)(2, (half - 20) / count - 2);
+        // Fondo y barra comparten la misma base para no salirse de la tarjeta.
+        fill(cv.dc, {cv.x(left), cv.y(164), cv.x(left + w), cv.y(190)}, cv.t.border);
+        fill(cv.dc, {cv.x(left), cv.y(190) - MulDiv(cv.px(26), a.cores[i], 100), cv.x(left + w), cv.y(190)},
+             i < static_cast<int>(a.p_cores) ? colors.cpu.ink : colors.performance.ink);
     }
 }
 
-void paint_graphics(Canvas &cv, const Snapshot &a) {
+void paint_graphics(Canvas &cv, const Snapshot &a, const Histories &h) {
     using namespace gdi_engine;
     const int half = cv.half;
     const int right = half + 8;
     const auto colors = dark_ui::semantic_colors();
-    // GPU
-    cv.box(right, 26, half, 138);
-    draw(cv.dc, cv.x(right + 16), cv.y(40), cv.px(16), Glyph::Graphics, colors.gpu.ink, colors.gpu.paper);
-    cv.text(right + 30, 32, 190, L"GPU", colors.gpu.ink);
-    cv.text(right + 10, 32, half - 20, temperature(a.sensors.gpu_c), cv.heat(a.sensors.gpu_c), DT_RIGHT);
-    cv.row(right + 10, 52, half - 20, L"Uso", percent_text(a.gpu.utilization));
-    cv.bar(right + 10, 68, half - 20, a.gpu.utilization.value_or(0), colors.gpu.ink);
-    cv.row(right + 10, 76, half - 20, L"VRAM", memory_text(a.gpu.used, a.gpu.total));
-    cv.bar(right + 10, 92, half - 20,
-           a.gpu.used && a.gpu.total ? gpu_telemetry::memory_percent(*a.gpu.used, *a.gpu.total).value_or(0)
-                                     : 0, colors.memory.ink);
-    cv.row(right + 10, 102, half - 20, L"Compartida", memory_text(a.gpu.shared_used, a.gpu.shared_total));
-    cv.row(right + 10, 116, half - 20, L"3D", percent_text(a.gpu.three_d));
-    cv.row(right + 10, 130, half - 20, L"Decodificación", percent_text(a.gpu.decode));
-    cv.row(right + 10, 144, half - 20, L"Codificación", percent_text(a.gpu.encode));
+    cv.box(right, card_top, half, card_height);
+    draw(cv.dc, cv.x(right + 16), cv.y(42), cv.px(16), Glyph::Graphics, colors.gpu.ink, colors.gpu.paper);
+    cv.text(right + 30, 34, 60, L"GPU", colors.gpu.ink);
+    big_temperature(cv, right + 70, half - 80, a.sensors.gpu_c);
+    usage(cv, right, a.gpu.utilization, h.gpu, colors.gpu.ink);
+    cv.row(right + 10, 122, half - 20, L"VRAM", memory_text(a.gpu.used, a.gpu.total));
+    cv.bar(right + 10, 138, half - 20,
+           a.gpu.used && a.gpu.total ? gpu_telemetry::memory_percent(*a.gpu.used, *a.gpu.total).value_or(0) : 0,
+           colors.memory.ink);
+    cv.row(right + 10, 146, half - 20, L"Compartida", memory_text(a.gpu.shared_used, a.gpu.shared_total));
+    cv.row(right + 10, 162, half - 20, L"3D", percent_text(a.gpu.three_d));
+    cv.row(right + 10, 178, half - 20, L"Decodif. / Codif.",
+           percent_text(a.gpu.decode) + L" / " + percent_text(a.gpu.encode));
 }
 } // namespace performance_popup

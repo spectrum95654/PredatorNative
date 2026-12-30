@@ -42,6 +42,7 @@ bool Panel::message(HWND h, UINT m, WPARAM w, LPARAM, LRESULT &out, void *p) noe
     } else if (m == sample_message && s.active) {
         s.worker.join();
         s.shot = std::move(s.next);
+        s.history.push(s.shot);
         InvalidateRect(h, nullptr, FALSE);
     } else
         return false;
@@ -60,7 +61,7 @@ void show(HWND anchor, HFONT font) {
     gdi_engine::PopupPanelConfig config;
     config.title = L"Rendimiento";
     config.width = 580;
-    config.height = 374; // Compact content plus the popup inset
+    config.height = 414; // Contenido más el margen del panel
     config.right_align = false;
     config.prefer_above = true;
     config.context = &panel;
