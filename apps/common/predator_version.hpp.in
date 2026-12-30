@@ -1,2 +1,0 @@
-#pragma once
-#define PREDATOR_VERSION_W L"@PROJECT_VERSION@"
