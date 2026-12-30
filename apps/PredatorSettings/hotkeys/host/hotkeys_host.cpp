@@ -153,6 +153,8 @@ int run(HINSTANCE instance) {
             host.remove_icon();
             host.runtime->begin_stop();
         };
+        if (thermal_runtime::auto_start())
+            thermal_runtime::launch();
         for (;;) {
             HANDLE handles[4]{};
             int kinds[4]{};

@@ -84,7 +84,6 @@ struct Host {
     ULONGLONG auto_due = 0, battery_osd_until = 0, touch_recover_until = 0;
     std::optional<predator::OsdState> deferred_osd;
     thermal_runtime::Handle thermal_process, thermal_gate, thermal_clean, thermal_stop_event;
-    bool thermal_warned = false;
     std::optional<predator::Profile> auto_profile; // escrito por `direct`, leído tras join
     turbo_oc::Resident overclock;
 
@@ -99,8 +98,6 @@ struct Host {
     static unsigned touch_code(std::optional<bool> state) noexcept;
 
     bool watch_thermal(DWORD pid, HWND worker);
-
-    void thermal_alert(WPARAM status);
 
     void release_thermal();
 

@@ -48,10 +48,7 @@ LRESULT CALLBACK Panel::slot_proc(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR i
 }
 
 bool Panel::auto_start() noexcept {
-    DWORD value = 1, size = sizeof(value);
-    RegGetValueW(HKEY_CURRENT_USER, L"Software\\PredatorNative", L"ThermalAutoStart", RRF_RT_REG_DWORD, nullptr,
-                 &value, &size);
-    return value != 0;
+    return thermal_runtime::auto_start();
 }
 
 void Panel::set_auto_start(bool on) noexcept {
@@ -82,7 +79,7 @@ void Panel::command(int id, int code) {
     if (updating)
         return;
     if (id == graph_id && code == gdi_engine::GDI_ENGINE_CURVE_CHANGED) {
-        if (active() || starting) {
+        if (starting) {
             sync_graph();
             return;
         }
@@ -96,6 +93,11 @@ void Panel::command(int id, int code) {
             profile().cpu = std::move(cpu);
             profile().gpu = std::move(gpu);
             update_markers();
+            if (active()) {
+                preferences_store::save_thermal(draft);
+                if (!thermal_runtime::reload_settings())
+                    throw std::runtime_error("Thermal IPC");
+            }
         } catch (...) {
             sync_graph();
             status_text(L"No se pudo editar la curva.");
@@ -123,13 +125,8 @@ void Panel::command(int id, int code) {
     if (id == toggle_id && code == BN_CLICKED) {
         if (starting)
             return;
-        const bool on = !auto_start();
-        set_auto_start(on);
+        set_auto_start(!auto_start());
         InvalidateRect(toggle, nullptr, FALSE);
-        if (on)
-            start();
-        else if (active() && !thermal_runtime::stop())
-            status_text(L"No se pudo solicitar AUTO.");
         return;
     }
     if ((id == cpu_auto_id || id == gpu_auto_id) && code == BN_CLICKED && !starting) {

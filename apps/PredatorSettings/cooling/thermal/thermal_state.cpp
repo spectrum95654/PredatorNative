@@ -167,6 +167,7 @@ void Panel::refresh_state() {
     const bool running = active();
     auto code = running ? thermal_runtime::current_status() : 0;
     status_text(running ? (code == 4   ? L"Sin telemetría válida; AUTO temporal."
+                           : code == 5 ? L"Falló la comunicación; reintentando."
                            : code == 6 ? L"Control parcial: canal sin telemetría en AUTO."
                            : code == 7 ? L"CPU y GPU en AUTO."
                                        : L"")
@@ -174,7 +175,7 @@ void Panel::refresh_state() {
     EnableWindow(toggle, !starting);
     for (auto h : {slot, minutes, quant, hysteresis, rise, save})
         EnableWindow(h, !starting); // Also editable while running.
-    gdi_engine::set_curve_editor_editable(graph, !running && !starting);
+    gdi_engine::set_curve_editor_editable(graph, !starting);
     for (auto h : {cpu_auto, gpu_auto}) {
         EnableWindow(h, !starting);
         InvalidateRect(h, nullptr, FALSE);
@@ -187,9 +188,7 @@ void Panel::refresh_state() {
 void Panel::state_changed(WPARAM code) {
     starting = false;
     refresh_state();
-    if (code == 3)
-        status_text(L"AUTO no confirmado. Restablece Automático.");
-    else if (code == 2)
+    if (code == 2)
         status_text(L"Control detenido o no iniciado. Revisa la comunicación WMI.");
     if (visible())
         update_readings(active() ? thermal_runtime::current_telemetry() : thermal_model::Telemetry{});

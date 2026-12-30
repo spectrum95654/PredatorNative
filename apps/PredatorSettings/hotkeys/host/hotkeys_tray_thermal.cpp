@@ -22,22 +22,6 @@ bool Host::watch_thermal(DWORD pid, HWND worker) {
     return false;
 }
 
-void Host::thermal_alert(WPARAM status) {
-    if (status != 3) {
-        thermal_warned = false;
-        return;
-    }
-    if (thermal_warned || !icon_added)
-        return;
-    thermal_warned = true;
-    auto n = tray_data();
-    n.uFlags = NIF_INFO;
-    n.dwInfoFlags = NIIF_ERROR;
-    lstrcpynW(n.szInfoTitle, L"PredatorNative", 64);
-    lstrcpynW(n.szInfo, L"AUTO no confirmado. Restablece Automático.", 256);
-    Shell_NotifyIconW(NIM_MODIFY, &n);
-}
-
 void Host::release_thermal() {
     thermal_process.reset();
     thermal_clean.reset();
@@ -49,14 +33,9 @@ void Host::thermal_finished() {
     DWORD exit_code = 2;
     GetExitCodeProcess(thermal_process.h, &exit_code);
     const bool clean = WaitForSingleObject(thermal_clean.h, 0) == WAIT_OBJECT_0;
-    if (clean) {
-        release_thermal();
-        thermal_runtime::notify(exit_code == 0 ? 0 : exit_code == 3 ? 3 : 2);
-        return;
-    }
-    const bool ok = thermal_runtime::emergency_auto();
     release_thermal();
-    thermal_runtime::notify(ok ? 2 : 3);
+    // Si el proceso cae sin cerrar limpio no se envía AUTO: la EC protege los ventiladores.
+    thermal_runtime::notify(clean && exit_code == 0 ? 0 : 2);
 }
 
 Host::~Host() {

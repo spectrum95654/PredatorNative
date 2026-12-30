@@ -1,3 +1,15 @@
+# v0.6.84 — Inicio auto desde Hotkeys
+
+- "Inicio auto" (apagado por defecto) solo guarda la preferencia; Hotkeys lanza Térmico al iniciar.
+- Elegir Térmico lo activa; las curvas se editan en marcha.
+- Térmico ya no envía AUTO al detenerse ni al fallar una lectura.
+- Pendiente: compilación MSVC y validación en el equipo.
+
+# v0.6.83 — Sin AUTO de emergencia
+
+- Hotkeys ya no envía AUTO si el proceso térmico cae sin cerrar limpio; solo actualiza el estado. La EC protege los ventiladores.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.82 — Térmico con inicio automático
 
 - El switch "Inicio auto" sustituye a Iniciar/Detener: al elegir Térmico el control arranca solo.

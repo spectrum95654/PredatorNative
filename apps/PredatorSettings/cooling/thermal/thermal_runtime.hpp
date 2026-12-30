@@ -34,6 +34,9 @@ void notify(WPARAM status = 0) noexcept;
 
 bool stop() noexcept;
 
+// Interruptor "Inicio auto": Hotkeys lanza el control al iniciar; apagado por defecto.
+bool auto_start() noexcept;
+
 bool launch();
 
 uint64_t call(const wchar_t *m, uint64_t v, bool write = false);
@@ -42,8 +45,6 @@ bool restore_auto();
 
 // Forces a fresh connection for the next thermal operation.
 void reconnect() noexcept;
-
-bool emergency_auto() noexcept;
 
 inline constexpr wchar_t telemetry_name[] = L"PredatorNative.Thermal.Telemetry";
 inline constexpr wchar_t timestamp_name[] = L"PredatorNative.Thermal.Timestamp";
@@ -72,7 +73,7 @@ class Controller {
     std::optional<unsigned> sent_cpu, sent_gpu;
     uint64_t next_curve = 0, interval;
     unsigned target, mask = 0;
-    bool modified = false, waiting = false, auto_attempt_failed = false, mode_known = false;
+    bool waiting = false, mode_known = false;
 
     static predator::ManualFan fan(unsigned channels);
 
@@ -99,15 +100,13 @@ public:
     // 0 running, 4 no selected sensor, 6 partial, 7 both AUTO.
     WPARAM sample(bool visible);
 
-    bool transient_failure() noexcept;
-
-    bool recover() noexcept;
+    void transient_failure() noexcept;
 };
 
 struct Receiver {
     HANDLE event{};
     Controller *control{};
-    bool failed = false, wake = false;
+    bool wake = false;
 };
 
 LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l);

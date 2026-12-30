@@ -25,10 +25,6 @@ LRESULT CALLBACK receiver(HWND h, UINT m, WPARAM w, LPARAM l) {
                 host->overclock.stop();
                 return 0;
             }
-            if (m == predator_ipc::thermal_alert_message) {
-                host->thermal_alert(w);
-                return 0;
-            }
             if (m == predator_ipc::thermal_watch_message)
                 return host->watch_thermal(static_cast<DWORD>(w), reinterpret_cast<HWND>(l)) ? 1 : 0;
             if (host->closing)

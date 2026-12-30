@@ -21,14 +21,19 @@ void Handle::reset(HANDLE next) noexcept {
 void notify(WPARAM status) noexcept {
     if (auto h = FindWindowW(predator_ipc::gui_window, nullptr))
         PostMessageW(h, predator_ipc::thermal_state_message, status, 0);
-    if (auto h = FindWindowW(predator_ipc::hotkeys_window, nullptr))
-        PostMessageW(h, predator_ipc::thermal_alert_message, status, 0);
 }
 
 bool stop() noexcept {
     Handle event;
     event.h = OpenEventW(EVENT_MODIFY_STATE, FALSE, stop_name);
     return event.h && SetEvent(event.h);
+}
+
+bool auto_start() noexcept {
+    DWORD value = 0, size = sizeof(value);
+    RegGetValueW(HKEY_CURRENT_USER, L"Software\\PredatorNative", L"ThermalAutoStart", RRF_RT_REG_DWORD, nullptr,
+                 &value, &size);
+    return value != 0;
 }
 
 bool launch() {
@@ -62,16 +67,6 @@ void reconnect() noexcept {
     try {
         predator::wmi::reset(predator::wmi::Lane::Cooling);
     } catch (...) {}
-}
-
-bool emergency_auto() noexcept {
-    try {
-        predator::OperationLock lock;
-        reconnect(); // never restore AUTO through a possibly stale proxy
-        return restore_auto();
-    } catch (...) {
-        return false;
-    }
 }
 
 bool set_channels(unsigned mask) noexcept {
@@ -135,20 +130,16 @@ unsigned Controller::behavior() {
 }
 
 void Controller::write(predator::ManualFan channel, unsigned v, std::optional<unsigned> &sent) {
-    modified = true;
     call(L"SetGamingFanSpeed", predator::fan_speed_command(channel, v), true);
     sent = v;
 }
 
 void Controller::request_auto() {
-    auto_attempt_failed = true;
     restore_auto();
-    auto_attempt_failed = false;
 }
 
 void Controller::clear() {
     mask = 0;
-    modified = false;
     sent_cpu.reset();
     sent_gpu.reset();
     cpu.initialized = gpu.initialized = false;
@@ -231,7 +222,6 @@ WPARAM Controller::sample(bool visible) {
             // When removing a manual channel, release both before restoring the remaining one.
             // Keep the previously validated settling time only for an actual release.
             if (mask || behavior() != 0x41) {
-                modified = true;
                 request_auto();
                 if (wanted)
                     Sleep(100);
@@ -247,7 +237,6 @@ WPARAM Controller::sample(bool visible) {
     if (change_gpu)
         write(predator::ManualFan::Gpu, g, sent_gpu);
     if (transition && wanted) {
-        modified = true;
         call(L"SetGamingFanBehavior", predator::fan_manual_command(fan(wanted)), true);
         mask = wanted;
     }
@@ -269,37 +258,10 @@ WPARAM Controller::sample(bool visible) {
     return !target ? 7 : waiting ? 4 : wanted != target ? 6 : 0;
 }
 
-bool Controller::transient_failure() noexcept {
+// Sin AUTO: se conserva el último valor y se reintenta con una conexión nueva.
+void Controller::transient_failure() noexcept {
     telemetry = {};
-    if (auto_attempt_failed)
-        return false;
-    if (waiting && !modified) {
-        reconnect();
-        return true;
-    }
-    if (!modified)
-        modified = true;
-    if (!recover())
-        return false;
-    waiting = true;
     reconnect();
-    return true;
-}
-
-bool Controller::recover() noexcept {
-    if (!modified)
-        return true;
-    try {
-        predator::OperationLock lock;
-        reconnect();
-        request_auto();
-        clear();
-        mode_known = true;
-        return true;
-    } catch (...) {
-        reconnect();
-        return false;
-    }
 }
 
 LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
@@ -330,8 +292,6 @@ LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
             return TRUE;
         if (m == WM_ENDSESSION && w) {
             SetEvent(r->event);
-            if (!r->failed && r->control && !r->control->recover())
-                r->failed = true;
             return 0;
         }
         if (m == WM_CLOSE) {
@@ -416,11 +376,8 @@ int run(HINSTANCE inst) {
                 try {
                     next = control.sample(view_visible());
                 } catch (...) {
-                    if (!control.transient_failure()) {
-                        receiver.failed = true;
-                        break;
-                    }
-                    next = 4;
+                    control.transient_failure();
+                    next = 5;
                 }
                 SetPropW(hwnd, telemetry_name,
                          reinterpret_cast<HANDLE>(thermal_model::pack(control.telemetry)));
@@ -438,9 +395,8 @@ int run(HINSTANCE inst) {
         } catch (...) {
             failed = true;
         }
-        const bool ok = !receiver.failed && control.recover();
         SetEvent(clean.h);
-        result = ok ? (failed ? 2 : 0) : 3;
+        result = failed ? 2 : 0;
         final_status = static_cast<WPARAM>(result);
         receiver.control = nullptr;
         RemovePropW(hwnd, status_name);

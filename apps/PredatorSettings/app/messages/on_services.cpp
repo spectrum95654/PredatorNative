@@ -24,7 +24,7 @@ std::optional<LRESULT> on_services(HWND h, UINT msg, WPARAM w, LPARAM l) {
             if (cooling::thermal_exit_confirmed(running, static_cast<unsigned>(w)) && ui.cooling_page &&
                 ui.thermal_page && !ui.close_pending) {
                 ui_status::show(h, L"");
-                exit_thermal_mode(h, target, true);
+                exit_thermal_mode(h, target);
             } else
                 ui_status::show(h, L"Control térmico detenido sin confirmación de AUTO");
         }

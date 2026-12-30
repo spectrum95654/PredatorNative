@@ -110,7 +110,6 @@ struct Ui {
     std::unique_ptr<thermal_panel::Panel> thermal;
     bool thermal_page = false, cpu_page = false;
     std::optional<cooling::Mode> thermal_exit;
-    bool verify_thermal_auto = false;
     cpu_energy::Panel cpu_energy_panel;
     cooling_panel::Panel cooling;
     std::optional<cooling::Request> cooling_pending;
@@ -284,7 +283,7 @@ void pump_cooling(HWND h);
 void queue_cooling(HWND h, std::optional<cooling::Request> r);
 void ensure_thermal(HWND h);
 void show_thermal_mode(HWND h, bool on);
-void exit_thermal_mode(HWND h, cooling::Mode m, bool verify);
+void exit_thermal_mode(HWND h, cooling::Mode m);
 void select_cooling_mode(HWND h);
 
 // app/preferences_transfer.cpp

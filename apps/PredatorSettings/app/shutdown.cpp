@@ -138,9 +138,7 @@ void finish_work(HWND h) {
         cooling_visible(h)) {
         const auto &e = result.cooling_error;
         const wchar_t *reason = nullptr;
-        if (e == "Thermal AUTO not confirmed")
-            reason = L"AUTO no confirmado; selecciona Automático";
-        else if (e == "Fan behavior changed" || e == "Manual mode changed")
+        if (e == "Fan behavior changed" || e == "Manual mode changed")
             reason = L"Modo cambiado; selecciona de nuevo";
         else if (e == "Fan transaction failed; AUTO recovery not confirmed; restore AUTO immediately")
             reason = L"Restablece Automático de inmediato";

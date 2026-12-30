@@ -41,16 +41,13 @@ void start_cooling(HWND h, std::optional<cooling::Request> request, bool full) {
     ui.cooling_due = 0;
     KillTimer(h, RGB_DEBOUNCE);
     ui.cooling_sample.store(cooling_visible(h), std::memory_order_release);
-    const bool verify = request && ui.verify_thermal_auto;
-    if (request)
-        ui.verify_thermal_auto = false;
     ui.work = request ? Ui::Work::CoolingWrite : Ui::Work::CoolingRead;
     cooling_enable(request.has_value() || full);
     sync_settings();
     timer_display();
     const auto channel = ui.next_channel;
     try {
-        ui.worker = std::thread([request, full, channel, verify] {
+        ui.worker = std::thread([request, full, channel] {
             Ui::WorkResult result;
             result.fans_read = request.has_value() || full;
             try {
@@ -68,8 +65,6 @@ void start_cooling(HWND h, std::optional<cooling::Request> request, bool full) {
                 }
                 if (request) {
                     try {
-                        if (verify && read_fans().behavior != 0x41)
-                            throw std::runtime_error("Thermal AUTO not confirmed");
                         if (!cooling::valid(*request))
                             throw std::invalid_argument("Invalid fan request");
                         result.fans =
@@ -196,12 +191,10 @@ void show_thermal_mode(HWND h, bool on) {
     fit_window(h);
 }
 
-void exit_thermal_mode(HWND h, cooling::Mode m, bool verify) {
+void exit_thermal_mode(HWND h, cooling::Mode m) {
     show_thermal_mode(h, false);
-    ui.verify_thermal_auto = verify;
-    queue_cooling(h, ui.cooling.request_for(m, verify ? 0x41u : 0u));
+    queue_cooling(h, ui.cooling.request_for(m, 0u));
     if (!ui.cooling_pending && ui.work != Ui::Work::CoolingWrite) {
-        ui.verify_thermal_auto = false;
         arm_cooling(h, 1);
     }
 }
@@ -215,14 +208,17 @@ void select_cooling_mode(HWND h) {
         return;
     }
     if (i == 3) {
-        if (ui.thermal_page)
+        if (ui.thermal_page) {
+            if (ui.thermal)
+                ui.thermal->start(); // Reintento; no hace nada si ya está activo.
             return;
+        }
         if (ui.cooling_pending || ui.work == Ui::Work::CoolingWrite) {
             ui.cooling.select_mode();
             return;
         }
         show_thermal_mode(h, true);
-        if (ui.thermal && thermal_panel::Panel::auto_start())
+        if (ui.thermal)
             ui.thermal->start();
         return;
     }
@@ -241,6 +237,6 @@ void select_cooling_mode(HWND h) {
             ui_status::show(h, L"No se pudo detener el control térmico");
         return;
     }
-    exit_thermal_mode(h, m, false);
+    exit_thermal_mode(h, m);
 }
 } // namespace app
