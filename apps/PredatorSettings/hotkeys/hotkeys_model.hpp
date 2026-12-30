@@ -38,13 +38,13 @@ struct Preferences {
     unsigned profiles = predator::all_profiles_mask;
     unsigned eco_threshold = predator::default_eco_threshold;
     bool turbo_oc = false; // Overclock GPU en Turbo
-    unsigned ac_profile = 0;      // 0 keeps the current one; otherwise tile index + 1.
+    unsigned ac_profile = 0;      // 0 keeps the current one; otherwise tile index + 1 (never Turbo).
     unsigned battery_profile = 0; // Only Eco, Silencioso or Equilibrado (1 to 3).
 };
 
 constexpr bool valid(Preferences p) noexcept {
     return predator::valid_profile_mask(p.profiles) && predator::valid_eco_threshold(p.eco_threshold) &&
-           p.ac_profile <= 5 && p.battery_profile <= 3;
+           p.ac_profile <= 4 && p.battery_profile <= 3;
 }
 
 std::string encode(Preferences p);

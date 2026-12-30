@@ -63,6 +63,9 @@ Preferences decode(std::string_view content) {
             p.eco_threshold = p.eco_threshold * 10 + static_cast<unsigned>(c - '0');
     }
     p.eco_threshold = predator::normalized_eco_threshold(p.eco_threshold);
+    // Turbo ya no se ofrece "Con cargador": un ajuste anterior pasa a "No cambiar".
+    if (p.ac_profile == 5)
+        p.ac_profile = 0;
     if (!valid(p))
         throw std::runtime_error("Invalid profile mask");
     return p;

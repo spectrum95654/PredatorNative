@@ -36,10 +36,10 @@ void Panel::update_markers() {
         return;
     const auto c = gdi_engine::thermal_curve_palette;
     const bool fallback = !thermal_model::valid_temperature(readings.gpu) &&
-                          thermal_model::valid_temperature(readings.system);
+                          thermal_model::valid_temperature(readings.cpu);
     std::array<gdi_engine::CurveMarker, 3> markers{
         {{L"CPU", readings.cpu, readings.cpu_percent, 127, c.cpu, 0},
-         {fallback ? L"GPU (sistema)" : L"GPU", fallback ? readings.system : readings.gpu, readings.gpu_percent, 127, c.gpu, 1},
+         {fallback ? L"GPU (CPU)" : L"GPU", fallback ? readings.cpu : readings.gpu, readings.gpu_percent, 127, c.gpu, 1},
          {L"Sistema", readings.system, 127, 127, c.system, -1}}};
     gdi_engine::set_curve_editor_markers(graph, markers);
 }

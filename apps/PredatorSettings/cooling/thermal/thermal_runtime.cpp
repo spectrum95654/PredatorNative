@@ -191,9 +191,9 @@ WPARAM Controller::sample(bool visible) {
                                          (mask & 1u) && sent_cpu);
     const bool missing_gpu = (target & 2u) && !thermal_model::valid_temperature(b);
     const bool hold_gpu = gpu_grace.hold(missing_gpu, (mask & 2u) && sent_gpu);
-    // Sin lectura de GPU tras la tolerancia, su curva sigue al sensor del sistema.
+    // Sin lectura de GPU tras la tolerancia, su curva sigue a la temperatura de la CPU.
     if (missing_gpu && !hold_gpu)
-        b = optional_temperature(0x301);
+        b = (target & 1u) || visible ? a : optional_temperature(0x101);
     const unsigned wanted =
         thermal_model::available_channels(target, a, b) | (hold_cpu ? 1u : 0u) | (hold_gpu ? 2u : 0u);
     const auto now = GetTickCount64();

@@ -1,3 +1,9 @@
+# v0.6.78 — Turbo fuera de "Con cargador" y GPU sin lectura
+
+- "Con cargador" ya no ofrece Turbo, así la app no lo pone sola al arrancar; un ajuste anterior pasa a "No cambiar".
+- Sin lectura de GPU, su curva usa la temperatura de la CPU (antes, la del sistema) y el gráfico indica "GPU (CPU)".
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.77 — Alturas estándar en Ajustes térmicos
 
 - Selectores y campo de nombre con la altura de selector de GDIEngine; Guardar con la altura de botón.

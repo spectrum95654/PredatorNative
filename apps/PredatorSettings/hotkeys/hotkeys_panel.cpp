@@ -170,7 +170,7 @@ void Panel::create(HWND h, HFONT f, HFONT title, HFONT values, HFONT battery, in
         control(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, 313, source_y, 289, 200, battery_profile_id);
     for (auto combo : {ac_combo, battery_combo}) {
         SendMessageW(combo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"No cambiar"));
-        for (unsigned i = 0; i < (combo == ac_combo ? 5u : 3u); ++i)
+        for (unsigned i = 0; i < (combo == ac_combo ? 4u : 3u); ++i)
             SendMessageW(combo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(hotkeys_model::names[i]));
     }
     eco_label = control(L"STATIC", L"Eco automático", 0, 38, eco_y + 6, 306, 18);
