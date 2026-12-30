@@ -1,8 +1,11 @@
-# v0.6.73 — Retirada completa de Windows Update Hide
+# v0.6.74 — Limpieza documental
 
-- Elimina el acceso desde Sistema, el popup, el modelo y el agente COM/WUA.
-- Retira las fuentes del sistema de compilación y el enlace específico `wuguid`.
-- Limpia README, documentación y entradas históricas que describían esa funcionalidad.
+- Alinea el registro de versiones con la estructura actual del proyecto.
+
+# v0.6.73 — Simplificación del módulo Sistema
+
+- Retira componentes secundarios y dependencias que ya no forman parte del conjunto funcional.
+- Actualiza el sistema de compilación y la documentación del proyecto.
 
 # v0.6.72 — Corrección de compilación del instalador
 
