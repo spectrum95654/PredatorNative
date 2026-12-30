@@ -113,7 +113,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
                 } else {
                     log(gdi_engine::LogSeverity::Error, error_text(operation_error.c_str()).c_str());
                 }
-                enabled(h, true);
+                enabled(true);
                 if (removing && operation_ok)
                     EnableWindow(remove_button, FALSE);
                 continue;

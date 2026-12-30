@@ -1,3 +1,8 @@
+# v0.6.72 — Corrección de compilación del instalador
+
+- Corrige las dos llamadas a `setup_app::enabled` para utilizar su firma declarada de un único argumento.
+- No modifica el comportamiento de habilitación de controles ni las operaciones de instalación y desinstalación.
+
 # v0.6.71 — Selector de dirección RGB con iconos
 
 - Sustituye las etiquetas de texto «Izquierda» y «Derecha» por glifos vectoriales de flecha del catálogo GDIEngine.

@@ -267,7 +267,7 @@ LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
                     }
                 });
             } catch (const std::exception &e) {
-                enabled(h, true);
+                enabled(true);
                 log(gdi_engine::LogSeverity::Error, error_text(e.what()).c_str());
             }
             return 0;
