@@ -1,3 +1,14 @@
+# v0.6.77 — Alturas estándar en Ajustes térmicos
+
+- Selectores y campo de nombre con la altura de selector de GDIEngine; Guardar con la altura de botón.
+- Pendiente: compilación MSVC y validación en el equipo.
+
+# v0.6.76 — Campos térmicos cortos
+
+- Corrección: se retira el ajuste de ancho de 0.6.75, que dejaba los campos sin verse.
+- Los selectores de Ajustes térmicos pasan a un ancho corto y el panel se reduce con ellos.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.75 — Sistema y ajustes térmicos
 
 - Se elimina el espacio vacío bajo la página Sistema.

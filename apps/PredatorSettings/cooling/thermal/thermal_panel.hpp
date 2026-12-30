@@ -74,7 +74,6 @@ struct Panel {
     HWND add(const wchar_t *cls, const wchar_t *label, DWORD style, int x, int y, int w, int h, int id = 0);
 
     int text_width(const wchar_t *t) const;
-    void fit_sheet(); // ajusta el ancho de los campos a su contenido
 
     static std::wstring wide(const std::string &s);
 

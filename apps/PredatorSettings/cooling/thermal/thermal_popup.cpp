@@ -2,11 +2,16 @@
 #include <GDIPopup.hpp>
 #include <GDITheme.hpp>
 #include <GDIDropdownModel.hpp>
+#include <GDIActionModel.hpp>
+#include <GDIVisualMetrics.hpp>
 
 // Ajustes térmicos en un panel flotante que se abre bajo la tuerca.
 namespace thermal_panel {
 namespace {
-constexpr int title_height = 30, row_height = 36, box_width = 140, gap = 8;
+constexpr int title_height = 30, gap = 8;
+// Alturas estándar de GDIEngine: selector, botón y separación.
+constexpr int field_height = gdi_engine::dropdown_anchor_height, button_height = gdi_engine::action_height,
+              row_height = field_height + gdi_engine::standard_visual_metrics.gap;
 constexpr const wchar_t *labels[]{L"Perfil", L"Intervalo de bajada", L"Retardo de subida",
                                   L"Histéresis térmica", L"Paso de velocidad"};
 
@@ -48,28 +53,33 @@ void Panel::create_sheet() {
     for (auto t : labels)
         column = (std::max)(column, text_width(t));
     column += gap;
-    const int width = column + box_width, rows = 6;
+    // Campos cortos: el texto más largo de fábrica más la flecha. Sigue la escala de la fuente.
+    const int box = text_width(L"1. Silencioso") + 34;
+    const int width = column + box, rows = 6;
     sheet_width = width;
-    sheet_height = title_height + rows * row_height;
+    sheet_height = title_height + (rows - 1) * row_height + button_height;
     sheet = CreateWindowExW(WS_EX_CONTROLPARENT, L"PredatorNative.ThermalPanel", L"",
-                            WS_CHILD | WS_CLIPCHILDREN, 0, 0, px(width), px(rows * row_height), panel,
+                            WS_CHILD | WS_CLIPCHILDREN, 0, 0, px(width), px(sheet_height - title_height), panel,
                             nullptr, GetModuleHandleW(nullptr), this);
     if (!sheet)
         throw std::runtime_error("Thermal settings");
     gdi_engine::set_container_background(sheet, dark_ui::theme.surface);
     to_sheet = true;
     int row = 0;
-    auto label = [&] { add(L"STATIC", labels[row], 0, 0, row * row_height, column - gap, 30); };
+    auto label = [&] { add(L"STATIC", labels[row], 0, 0, row * row_height, column - gap, field_height); };
     auto combo = [&](int id, int list_height) {
         label();
-        auto c = add(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, column, row * row_height, box_width,
+        auto c = add(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, column, row * row_height, box,
                      list_height, id);
+        // La parte cerrada del ComboBox añade unos 6 px de borde a la altura del elemento.
+        SendMessageW(c, CB_SETITEMHEIGHT, static_cast<WPARAM>(-1), px(field_height - 6));
         ++row;
         return c;
     };
     label();
-    slot = add(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, column, 0, box_width, 180, slot_id);
-    name = add(L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, column, 0, box_width, 30, name_id);
+    slot = add(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, column, 0, box, 180, slot_id);
+    SendMessageW(slot, CB_SETITEMHEIGHT, static_cast<WPARAM>(-1), px(field_height - 6));
+    name = add(L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, column, 0, box, field_height, name_id);
     SendMessageW(name, EM_SETLIMITTEXT, 32, 0);
     ShowWindow(name, SW_HIDE);
     SetWindowSubclass(slot, slot_proc, 1, reinterpret_cast<DWORD_PTR>(this));
@@ -87,44 +97,13 @@ void Panel::create_sheet() {
     quant = combo(quant_id, 150);
     for (auto v : thermal_model::quantizers)
         append(quant, std::to_wstring(v) + L" %");
-    save = add(L"BUTTON", L"Guardar", WS_TABSTOP, 0, row * row_height + 2, width, 30, save_id);
+    save = add(L"BUTTON", L"Guardar", WS_TABSTOP, 0, row * row_height, width, button_height, save_id);
     gdi_engine::set_action_presentation(save, dark_ui::action_presentation<dark_ui::PG::ActionSave>());
     to_sheet = false;
 }
 
-void Panel::fit_sheet() {
-    int column = 0;
-    for (auto t : labels)
-        column = (std::max)(column, text_width(t));
-    column += gap;
-    const struct {
-        HWND combo;
-        int list_height;
-    } fields[]{{slot, 180}, {minutes, 240}, {rise, 220}, {hysteresis, 240}, {quant, 150}};
-    int box = 80;
-    for (const auto &f : fields) {
-        const auto count = SendMessageW(f.combo, CB_GETCOUNT, 0, 0);
-        for (LRESULT i = 0; i < count; ++i) {
-            wchar_t item[96]{};
-            if (SendMessageW(f.combo, CB_GETLBTEXTLEN, i, 0) < 96) {
-                SendMessageW(f.combo, CB_GETLBTEXT, i, reinterpret_cast<LPARAM>(item));
-                box = (std::max)(box, text_width(item) + 40); // flecha y márgenes
-            }
-        }
-    }
-    sheet_width = (std::max)(column + box, text_width(L"Ajustes térmicos") + 24);
-    box = sheet_width - column;
-    auto resize = [&](HWND c, int width, int height) {
-        SetWindowPos(c, nullptr, 0, 0, px(width), px(height), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-    };
-    for (const auto &f : fields)
-        resize(f.combo, box, f.list_height);
-    resize(name, box, 30);
-    resize(save, sheet_width, 30);
-}
-
 void Panel::open_settings() {
-    fit_sheet();
+
     const auto inset = MulDiv(gdi_engine::popup_content_inset(static_cast<unsigned>(dpi)), 96, dpi);
     gdi_engine::PopupPanelConfig config;
     config.title = L"Ajustes térmicos";
