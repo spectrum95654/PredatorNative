@@ -117,6 +117,10 @@ LRESULT CALLBACK Panel::proc(HWND h, UINT m, WPARAM w, LPARAM l) {
                                       d.CtlID == channel_id ? colors.cpu : colors.gpu);
                 return TRUE;
             }
+            if (d.CtlID == toggle_id) {
+                gdi_engine::paint_host_toggle(d, auto_start());
+                return TRUE;
+            }
             if (d.CtlID == cpu_auto_id || d.CtlID == gpu_auto_id) {
                 gdi_engine::paint_host_toggle(
                     d, !(self->profile().channels & (d.CtlID == cpu_auto_id ? 1u : 2u)));
@@ -158,11 +162,9 @@ void Panel::create(HWND parent, HFONT f, HFONT title, HFONT hint, int d, int top
     if (!panel)
         throw std::runtime_error("Thermal panel");
     // Una sola fila: ejecutar, AUTO, canal que se edita y vista.
-    toggle = add(L"BUTTON", L"Iniciar", WS_TABSTOP, 16, 0, 92, 28, toggle_id);
-    gdi_engine::ActionPresentation presentation;
-    presentation.custom_glyph = gdi_engine::Glyph::Play;
-    gdi_engine::set_action_presentation(toggle, presentation);
-    profile_label = add(L"STATIC", L"", SS_ENDELLIPSIS, 114, 0, 88, 28);
+    add(L"STATIC", L"Inicio auto", 0, 16, 0, 64, 28);
+    toggle = add(L"BUTTON", L"Inicio auto", BS_OWNERDRAW | WS_TABSTOP, 82, 4, 40, 20, toggle_id);
+    profile_label = add(L"STATIC", L"", SS_ENDELLIPSIS, 130, 0, 76, 28);
     SendMessageW(profile_label, WM_SETFONT, reinterpret_cast<WPARAM>(heading), TRUE);
     add(L"STATIC", L"AUTO", 0, 214, 0, 38, 28);
     add(L"STATIC", L"CPU", 0, 256, 0, 28, 28);

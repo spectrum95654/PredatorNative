@@ -48,9 +48,13 @@ bool emergency_auto() noexcept;
 inline constexpr wchar_t telemetry_name[] = L"PredatorNative.Thermal.Telemetry";
 inline constexpr wchar_t timestamp_name[] = L"PredatorNative.Thermal.Timestamp";
 inline constexpr wchar_t view_name[] = L"PredatorNative.Thermal.View";
-inline constexpr unsigned channel_message = WM_APP + 131, view_message = WM_APP + 132;
+inline constexpr unsigned channel_message = WM_APP + 131, view_message = WM_APP + 132,
+                          reload_message = WM_APP + 133;
 
 bool set_channels(unsigned mask) noexcept;
+
+// Asks the running worker to read the saved profile again.
+bool reload_settings() noexcept;
 
 void request_view() noexcept;
 
@@ -88,6 +92,9 @@ public:
     bool idle() const noexcept;
 
     void channels(unsigned value) noexcept;
+
+    // New curves and timings without releasing the fans.
+    void apply(const thermal_model::Profile &p);
 
     // 0 running, 4 no selected sensor, 6 partial, 7 both AUTO.
     WPARAM sample(bool visible);

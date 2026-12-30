@@ -222,6 +222,8 @@ void select_cooling_mode(HWND h) {
             return;
         }
         show_thermal_mode(h, true);
+        if (ui.thermal && thermal_panel::Panel::auto_start())
+            ui.thermal->start();
         return;
     }
     if (!ui.thermal_page) {

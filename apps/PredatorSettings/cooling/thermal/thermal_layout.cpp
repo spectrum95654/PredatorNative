@@ -7,7 +7,7 @@ void Panel::update_hint(bool running) {
         return;
     std::wstring text = history_view ? (L"Historial de temperaturas · " +
                                         history_graph::range_label(history ? history->range : 300))
-                                     : (running ? L"Control térmico activo · Detener para editar"
+                                     : (running ? L"Control térmico activo · Apaga Inicio auto para editar curvas"
                                                 : L"2 clics: añadir · Der.: borrar · Arrastrar");
     ui_status::context(panel, text.c_str());
 }

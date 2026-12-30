@@ -79,6 +79,11 @@ bool set_channels(unsigned mask) noexcept {
     return h && PostMessageW(h, channel_message, mask, 0);
 }
 
+bool reload_settings() noexcept {
+    auto h = FindWindowW(window_name, nullptr);
+    return h && PostMessageW(h, reload_message, 0, 0);
+}
+
 void request_view() noexcept {
     if (auto h = FindWindowW(window_name, nullptr))
         PostMessageW(h, view_message, 0, 0);
@@ -166,6 +171,19 @@ bool Controller::idle() const noexcept {
 void Controller::channels(unsigned value) noexcept {
     if (thermal_model::valid_channels(value))
         target = value;
+}
+
+void Controller::apply(const thermal_model::Profile &p) {
+    if (!thermal_model::valid(p))
+        throw std::invalid_argument("Thermal profile");
+    thermal_model::Control next_cpu{thermal_model::compile(p.cpu, p.quant), p.hysteresis};
+    thermal_model::Control next_gpu{thermal_model::compile(p.gpu, p.quant), p.hysteresis};
+    next_cpu.rise = next_gpu.rise = p.rise;
+    cpu = next_cpu;
+    gpu = next_gpu;
+    interval = static_cast<uint64_t>(p.seconds) * 1000;
+    target = p.channels;
+    next_curve = 0;
 }
 
 // 0 running, 4 no selected sensor, 6 partial, 7 both AUTO.
@@ -293,6 +311,14 @@ LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (m == channel_message && w <= 3 && r->control) {
             r->control->channels(static_cast<unsigned>(w));
             r->wake = true;
+            return 0;
+        }
+        if (m == reload_message && r->control) {
+            try {
+                const auto settings = preferences_store::load().thermal;
+                r->control->apply(settings.slots[settings.selected]);
+                r->wake = true;
+            } catch (...) {} // Keeps the profile already running.
             return 0;
         }
         if (m == view_message) {

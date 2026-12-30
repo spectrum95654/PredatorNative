@@ -173,19 +173,12 @@ void Panel::refresh_state() {
                         : L"");
     EnableWindow(toggle, !starting);
     for (auto h : {slot, minutes, quant, hysteresis, rise, save})
-        EnableWindow(h, !running && !starting);
+        EnableWindow(h, !starting); // Also editable while running.
     gdi_engine::set_curve_editor_editable(graph, !running && !starting);
     for (auto h : {cpu_auto, gpu_auto}) {
         EnableWindow(h, !starting);
         InvalidateRect(h, nullptr, FALSE);
     }
-    SetWindowTextW(toggle, running ? L"Detener" : L"Iniciar");
-    gdi_engine::ActionPresentation presentation;
-    if (running)
-        presentation.painter = gdi_engine::predator_action_icon<dark_ui::PG::ActionStop>;
-    else
-        presentation.custom_glyph = gdi_engine::Glyph::Play;
-    gdi_engine::set_action_presentation(toggle, presentation);
     update_hint(running);
     SetWindowTextW(profile_label, (wide(profile().name)).c_str());
     InvalidateRect(toggle, nullptr, FALSE);

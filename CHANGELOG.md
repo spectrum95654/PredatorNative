@@ -1,3 +1,9 @@
+# v0.6.82 — Térmico con inicio automático
+
+- El switch "Inicio auto" sustituye a Iniciar/Detener: al elegir Térmico el control arranca solo.
+- Los ajustes de la tuerca se pueden cambiar en marcha y se aplican sin soltar los ventiladores.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.81 — Escala del historial térmico
 
 - El historial de temperatura va de 30 a 100 °C. Requiere GDIEngine 0.9.31.

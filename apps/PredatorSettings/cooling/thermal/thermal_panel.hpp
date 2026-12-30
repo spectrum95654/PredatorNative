@@ -111,6 +111,13 @@ struct Panel {
 
     void command(int id, int code);
 
+    // Starts the control with the current draft; does nothing if it already runs.
+    void start();
+
+    // Remembered "Inicio auto" switch; on by default.
+    static bool auto_start() noexcept;
+    static void set_auto_start(bool on) noexcept;
+
     // Adapt hardware-domain curves to the engine's bounded UI model. Persistence,
     // interpolation for actual fan commands and IPC remain in PredatorNative.
     static gdi_engine::ThermalCurve graphic_curve(const thermal_model::Curve &input);
