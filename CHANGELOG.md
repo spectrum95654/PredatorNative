@@ -1,3 +1,8 @@
+# v0.6.80 — Efectos de iluminación visibles
+
+- Corrección: 0.6.79 había borrado la colocación del rótulo "Efecto" y de sus botones.
+- Pendiente: compilación MSVC y validación visual en el equipo.
+
 # v0.6.79 — Dirección RGB y reparto de la fila
 
 - La dirección se elige con dos botones de flecha; la lista anterior salía vacía porque el desplegable solo pinta texto.

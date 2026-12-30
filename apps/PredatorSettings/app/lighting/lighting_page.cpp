@@ -135,6 +135,16 @@ void page_display() {
     const int columns = 1 + (speed ? 1 : 0) + (wave ? 1 : 0);
     constexpr int gap = 8, control_height = 30, value_height = 25;
     const int width = (settings::layout::content - (columns - 1) * gap) / columns;
+    move(ui.effect_label, 16, l.effect_label, settings::layout::content, 18);
+    const int effects_shown = ui.page == 0 ? 9 : 4;
+    for (int i = 0; i < 9; ++i) {
+        if (ui.page == 0)
+            move(ui.effect_button[i], 16 + (i % 5) * 118, l.effect + (i / 5) * 34, 114, 30);
+        else
+            move(ui.effect_button[i], 16 + i * 148, l.effect, 142, 30);
+        visible(ui.effect_button[i], i < effects_shown);
+        style_effect_button(i, effects[i] == r.mode);
+    }
     move(ui.brightness_label, 16, l.brightness_label, width, 18);
     move(r.brightness, 16, l.brightness, width - 58, control_height);
     move(r.brightness_value, 16 + width - 48, l.brightness + (control_height - value_height) / 2, 48,
