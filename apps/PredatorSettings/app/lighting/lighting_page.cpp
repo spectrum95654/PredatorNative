@@ -80,6 +80,17 @@ void sync_rgb_actions() {
     const bool colors = editable && rgb::color_count(target_for_page(ui.page), current_row().mode) != 0;
     for (auto c : ui.effect_button)
         gdi_engine::set_native_enabled(c, editable);
+    const bool steer = editable && rgb::has_direction(ui.keyboard.mode);
+    for (int i = 0; i < 2; ++i) {
+        gdi_engine::ActionPresentation arrow;
+        arrow.custom_glyph = i ? gdi_engine::Glyph::ChevronRight : gdi_engine::Glyph::ChevronLeft;
+        arrow.show_text = false;
+        arrow.selected = steer && selected(ui.keyboard.direction) == i;
+        arrow.layout.icon_size = 16;
+        arrow.layout.padding = 4;
+        gdi_engine::set_action_presentation(ui.direction_button[i], arrow);
+        gdi_engine::set_native_enabled(ui.direction_button[i], steer);
+    }
     for (auto c : ui.quick_color)
         EnableWindow(c, colors);
     gdi_engine::set_native_enabled(ui.same_color, colors);
@@ -98,7 +109,7 @@ void page_display() {
         visible(r.effect, false); // Kept as the selection holder for the effect buttons.
         visible(r.speed, show && rgb::has_speed(r.mode));
         visible(r.speed_value, show && rgb::has_speed(r.mode));
-        visible(r.direction, show && rgb::has_direction(r.mode));
+        visible(r.direction, false); // Guarda la selección de las flechas.
         const bool colored = rgb::color_count(row_target(r), r.mode) != 0;
         visible(r.color, show && colored);
         visible(r.picker, show && colored);
@@ -119,28 +130,26 @@ void page_display() {
             SetWindowPos(c, nullptr, px(x), px(y), px(w),
                          gdi_engine::is_rounded_dropdown(c) ? px(30) : px(ht), SWP_NOZORDER | SWP_NOACTIVATE);
     };
-    constexpr int width = 190; // Brightness, speed and direction share one row.
-    constexpr int control_height = 30, value_height = 25;
-    move(ui.effect_label, 16, l.effect_label, settings::layout::content, 18);
-    const int effects_shown = ui.page == 0 ? 9 : 4;
-    for (int i = 0; i < 9; ++i) {
-        if (ui.page == 0)
-            move(ui.effect_button[i], 16 + (i % 5) * 118, l.effect + (i / 5) * 34, 114, 30);
-        else
-            move(ui.effect_button[i], 16 + i * 148, l.effect, 142, 30);
-        visible(ui.effect_button[i], i < effects_shown);
-        style_effect_button(i, effects[i] == r.mode);
-    }
+    // Brillo, velocidad y dirección se reparten la fila según cuántos haya.
+    const bool speed = rgb::has_speed(r.mode);
+    const int columns = 1 + (speed ? 1 : 0) + (wave ? 1 : 0);
+    constexpr int gap = 8, control_height = 30, value_height = 25;
+    const int width = (settings::layout::content - (columns - 1) * gap) / columns;
     move(ui.brightness_label, 16, l.brightness_label, width, 18);
     move(r.brightness, 16, l.brightness, width - 58, control_height);
     move(r.brightness_value, 16 + width - 48, l.brightness + (control_height - value_height) / 2, 48,
          value_height);
-    move(ui.speed_label, 214, l.speed_label, width, 18);
-    move(r.speed, 214, l.speed, width - 58, control_height);
-    move(r.speed_value, 214 + width - 48, l.speed + (control_height - value_height) / 2, 48,
-         value_height);
-    move(ui.direction_label, 412, l.direction_label, width, 18);
-    move(r.direction, 412, l.direction, width, 110);
+    const int speed_x = 16 + width + gap;
+    move(ui.speed_label, speed_x, l.speed_label, width, 18);
+    move(r.speed, speed_x, l.speed, width - 58, control_height);
+    move(r.speed_value, speed_x + width - 48, l.speed + (control_height - value_height) / 2, 48, value_height);
+    const int direction_x = 16 + (columns - 1) * (width + gap), arrow_width = (width - 6) / 2;
+    move(ui.direction_label, direction_x, l.direction_label, width, 18);
+    for (int i = 0; i < 2; ++i) {
+        move(ui.direction_button[i], direction_x + i * (arrow_width + 6), l.direction, arrow_width,
+             control_height);
+        visible(ui.direction_button[i], wave);
+    }
     for (int i = 0; i < 8; ++i) {
         move(ui.quick_color[i], 16 + i * 36, l.quick, 30, 28);
         visible(ui.quick_color[i], n != 0);

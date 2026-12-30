@@ -196,12 +196,10 @@ void make_row(HWND h, Row &r, int id, bool keyboard) {
     SendMessageW(r.brightness_value, EM_SETLIMITTEXT, 3, 0);
     if (keyboard) {
         r.direction = control(h, L"COMBOBOX", L"",
-                              CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS | WS_TABSTOP,
+                              CBS_DROPDOWNLIST | WS_TABSTOP,
                               16, 317, 244, 110, 203);
         add(r.direction, L"");
         add(r.direction, L"");
-        SendMessageW(r.direction, CB_SETITEMHEIGHT, static_cast<WPARAM>(-1), px(30));
-        SendMessageW(r.direction, CB_SETITEMHEIGHT, 0, px(30));
     } else {
         r.color = control(h, L"EDIT", L"", ES_UPPERCASE | WS_TABSTOP | ES_CENTER, 16, 337, 118, 25, 0,
                           WS_EX_CLIENTEDGE);
@@ -239,24 +237,6 @@ static double effect_level(size_t mode, double t, int x) {
     case 8: return std::sin(t * 3 + x * 2.4) > .8 ? 1 : .15;
     default: return 1;
     }
-}
-
-void draw_direction(const DRAWITEMSTRUCT &d) {
-    if (d.itemID > 1)
-        return;
-    const auto theme = gdi_engine::theme_for_window(d.hwndItem);
-    const bool edit_field = (d.itemState & ODS_COMBOBOXEDIT) != 0;
-    const bool highlighted = !edit_field && (d.itemState & ODS_SELECTED) != 0;
-    const bool disabled = (d.itemState & ODS_DISABLED) != 0;
-    const RECT r = d.rcItem;
-    const COLORREF face = highlighted ? theme.selected : theme.surface;
-    if (edit_field)
-        gdi_engine::paint_rounded_frame(d.hDC, r, px(6), theme.background, face, theme.border);
-    else
-        gdi_engine::fill(d.hDC, r, face);
-    const auto glyph = d.itemID == 0 ? gdi_engine::Glyph::ChevronLeft : gdi_engine::Glyph::ChevronRight;
-    const COLORREF ink = disabled ? theme.muted : highlighted ? theme.accent : theme.text;
-    gdi_engine::draw(d.hDC, (r.left + r.right) / 2, (r.top + r.bottom) / 2, px(17), glyph, ink, face);
 }
 
 void draw_rgb_preview(const DRAWITEMSTRUCT &d) {
@@ -335,6 +315,17 @@ void make_rgb_extras(HWND h) {
         gdi_engine::ActionPresentation look;
         ui.effect_button[i] = keep(gdi_engine::create_action_button(h, RGB_EFFECT + i, effect_names[i], look));
         style_effect_button(i, false);
+    }
+    // Dirección: dos flechas; el desplegable de GDIEngine solo pinta texto.
+    for (int i = 0; i < 2; ++i) {
+        gdi_engine::ActionPresentation arrow;
+        arrow.custom_glyph = i ? gdi_engine::Glyph::ChevronRight : gdi_engine::Glyph::ChevronLeft;
+        arrow.show_text = false;
+        arrow.layout.icon_size = 16;
+        arrow.layout.padding = 4;
+        ui.direction_button[i] =
+            keep(gdi_engine::create_action_button(h, RGB_ARROW + i, i ? L"Derecha" : L"Izquierda", arrow));
+        gdi_engine::set_action_presentation(ui.direction_button[i], arrow);
     }
     for (int i = 0; i < 8; ++i)
         ui.quick_color[i] =

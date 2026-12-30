@@ -73,7 +73,7 @@ inline constexpr GUID battery_percent = {
 
 inline constexpr int PICK_ZONE = 310, PICK_AUX = 320, RGB_POWER = 330, RGB_PREVIEW = 331,
                     RGB_DIRECTION = 203;
-inline constexpr int RGB_EFFECT = 340, RGB_QUICK = 350, RGB_SAME = 358;
+inline constexpr int RGB_EFFECT = 340, RGB_QUICK = 350, RGB_SAME = 358, RGB_ARROW = 360;
 
 inline constexpr auto &effects = rgb::effects;
 
@@ -103,7 +103,7 @@ struct Ui {
     HWND rgb_divider{}, effect_label{}, timer{}, direction_label{}, devices{}, rgb_preview{},
         brightness_label{}, speed_label{};
     std::vector<HWND> rgb_controls;
-    HWND effect_button[9]{}, quick_color[8]{}, same_color{};
+    HWND effect_button[9]{}, quick_color[8]{}, same_color{}, direction_button[2]{};
     std::array<HWND, 6> modules{};
     hotkeys_panel::Panel hotkeys;
     bool hardware_page = false, cooling_page = false, hotkeys_page = false, collect_rgb_controls = false;
@@ -265,7 +265,6 @@ void apply_quick_color(HWND h, int index);
 void same_color_everywhere(HWND h);
 void pick_preview_zone();
 void draw_rgb_preview(const DRAWITEMSTRUCT &d);
-void draw_direction(const DRAWITEMSTRUCT &d);
 void draw_color(const DRAWITEMSTRUCT &d, HWND edit);
 
 // app/keyboard_timer.cpp

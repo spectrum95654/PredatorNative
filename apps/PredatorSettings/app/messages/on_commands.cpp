@@ -83,6 +83,14 @@ std::optional<LRESULT> on_commands(HWND h, UINT msg, WPARAM w, LPARAM l) {
                 }
                 return 0;
             }
+            if (id >= RGB_ARROW && id < RGB_ARROW + 2) {
+                if (selected(ui.keyboard.direction) != id - RGB_ARROW) {
+                    select(ui.keyboard.direction, id - RGB_ARROW);
+                    sync_rgb_actions();
+                    queue_rgb(h, 0);
+                }
+                return 0;
+            }
             if (id >= RGB_QUICK && id < RGB_QUICK + 8) {
                 apply_quick_color(h, id - RGB_QUICK);
                 return 0;

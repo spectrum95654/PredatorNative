@@ -1,3 +1,9 @@
+# v0.6.79 — Dirección RGB y reparto de la fila
+
+- La dirección se elige con dos botones de flecha; la lista anterior salía vacía porque el desplegable solo pinta texto.
+- Brillo ocupa todo el ancho si está solo, comparte a medias con Velocidad y en tercios cuando también hay Dirección.
+- Pendiente: compilación MSVC y validación visual en el equipo.
+
 # v0.6.78 — Turbo fuera de "Con cargador" y GPU sin lectura
 
 - "Con cargador" ya no ofrece Turbo, así la app no lo pone sola al arrancar; un ajuste anterior pasa a "No cambiar".
