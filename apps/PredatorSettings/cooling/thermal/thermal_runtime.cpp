@@ -57,11 +57,6 @@ uint64_t call(const wchar_t *m, uint64_t v, bool write) {
     return predator::acer::gaming(predator::wmi::Lane::Cooling, m, v, write);
 }
 
-bool restore_auto() {
-    call(L"SetGamingFanBehavior", 0x410009, true);
-    return true;
-}
-
 // Forces a fresh connection for the next thermal operation.
 void reconnect() noexcept {
     try {
@@ -135,7 +130,7 @@ void Controller::write(predator::ManualFan channel, unsigned v, std::optional<un
 }
 
 void Controller::request_auto() {
-    restore_auto();
+    call(L"SetGamingFanBehavior", 0x410009, true);
 }
 
 void Controller::clear() {
@@ -143,7 +138,6 @@ void Controller::clear() {
     sent_cpu.reset();
     sent_gpu.reset();
     cpu.initialized = gpu.initialized = false;
-    cpu_grace = gpu_grace = {};
     next_curve = 0;
 }
 
@@ -196,13 +190,14 @@ WPARAM Controller::sample(bool visible) {
     auto b = ((target & 2u) || visible) ? optional_temperature(0xa01) : 0u;
     telemetry.cpu = a;
     telemetry.gpu = b;
-    const bool hold_cpu = cpu_grace.hold((target & 1u) && !thermal_model::valid_temperature(a),
-                                         (mask & 1u) && sent_cpu);
-    const bool missing_gpu = (target & 2u) && !thermal_model::valid_temperature(b);
-    const bool hold_gpu = gpu_grace.hold(missing_gpu, (mask & 2u) && sent_gpu);
-    // Sin lectura de GPU tras la tolerancia, su curva sigue a la temperatura de la CPU.
-    if (missing_gpu && !hold_gpu)
+    // Sin lectura de GPU, su curva sigue a la temperatura de la CPU.
+    if ((target & 2u) && !thermal_model::valid_temperature(b))
         b = (target & 1u) || visible ? a : optional_temperature(0x101);
+    // Un canal manual sin ninguna lectura conserva su última velocidad.
+    const bool hold_cpu =
+        (target & 1u) && !thermal_model::valid_temperature(a) && (mask & 1u) && sent_cpu;
+    const bool hold_gpu =
+        (target & 2u) && !thermal_model::valid_temperature(b) && (mask & 2u) && sent_gpu;
     const unsigned wanted =
         thermal_model::available_channels(target, a, b) | (hold_cpu ? 1u : 0u) | (hold_gpu ? 2u : 0u);
     const auto now = GetTickCount64();

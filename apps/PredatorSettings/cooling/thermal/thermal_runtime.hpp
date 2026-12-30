@@ -41,8 +41,6 @@ bool launch();
 
 uint64_t call(const wchar_t *m, uint64_t v, bool write = false);
 
-bool restore_auto();
-
 // Forces a fresh connection for the next thermal operation.
 void reconnect() noexcept;
 
@@ -69,7 +67,6 @@ unsigned optional_temperature(unsigned selector) noexcept;
 
 class Controller {
     thermal_model::Control cpu, gpu;
-    thermal_model::Grace cpu_grace, gpu_grace;
     std::optional<unsigned> sent_cpu, sent_gpu;
     uint64_t next_curve = 0, interval;
     unsigned target, mask = 0;

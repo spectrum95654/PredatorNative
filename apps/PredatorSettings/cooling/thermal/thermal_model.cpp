@@ -90,7 +90,7 @@ unsigned Control::sample(unsigned t) {
     recent.push_back(t);
     if (recent.size() > rise + 1)
         recent.erase(recent.begin());
-    if (initialized && wanted > last && t < urgent_temperature) {
+    if (initialized && wanted > last) {
         // Solo se sube hasta lo que se ha sostenido durante todo el filtro.
         wanted = std::max(last, lookup(*std::min_element(recent.begin(), recent.end())));
     } else if (initialized && wanted < last)

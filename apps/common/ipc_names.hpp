@@ -24,7 +24,6 @@ inline constexpr unsigned
 // GUI -> resident: show the touchpad OSD (wParam 1 enabled, 0 disabled).
 inline constexpr unsigned touchpad_osd_message = 0x8000 + 219;
 inline constexpr unsigned thermal_watch_message = 0x8000 + 126;
-inline constexpr unsigned thermal_alert_message = 0x8000 + 127;
 inline constexpr unsigned thermal_state_message = 0x8000 + 125;
 
 constexpr bool unique_messages() noexcept {
@@ -32,7 +31,7 @@ constexpr bool unique_messages() noexcept {
         page_get_message,        page_set_message,        touchpad_get_message,
         hotkeys_state_message,   hotkeys_profile_message, hotkeys_profile_error_message,
         touchpad_state_message,  mic_state_message,       touchpad_set_message,
-        touchpad_result_message, thermal_watch_message,   thermal_alert_message,
+        touchpad_result_message, thermal_watch_message,
         thermal_state_message,   touchpad_osd_message,    overclock_error_message};
     for (unsigned i = 0; i < sizeof(ids) / sizeof(ids[0]); ++i)
         for (unsigned j = i + 1; j < sizeof(ids) / sizeof(ids[0]); ++j)

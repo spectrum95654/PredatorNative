@@ -1,3 +1,10 @@
+# v0.6.85 — Térmico más simple
+
+- El filtro de retardo se aplica también desde 90 °C.
+- Un canal sin lectura ya no pasa a AUTO: conserva su última velocidad. La GPU sigue a la CPU desde la primera lectura perdida.
+- Se eliminan código y mensajes sin uso.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.84 — Inicio auto desde Hotkeys
 
 - "Inicio auto" (apagado por defecto) solo guarda la preferencia; Hotkeys lanza Térmico al iniciar.

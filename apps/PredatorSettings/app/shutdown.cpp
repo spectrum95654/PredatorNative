@@ -138,13 +138,8 @@ void finish_work(HWND h) {
         cooling_visible(h)) {
         const auto &e = result.cooling_error;
         const wchar_t *reason = nullptr;
-        if (e == "Fan behavior changed" || e == "Manual mode changed")
-            reason = L"Modo cambiado; selecciona de nuevo";
-        else if (e == "Fan transaction failed; AUTO recovery not confirmed; restore AUTO immediately")
+        if (e == "Fan transaction failed; AUTO recovery not confirmed; restore AUTO immediately")
             reason = L"Restablece Automático de inmediato";
-        else if (e == "Fan readback mismatch; inspect and restore AUTO" ||
-                 e == "Manual fan readback mismatch")
-            reason = L"Modo no confirmado; comprueba Automático";
         std::wstring message = reason ? reason : L"Refrigeración: operación no confirmada";
         ui_status::show(h, message.c_str());
     }

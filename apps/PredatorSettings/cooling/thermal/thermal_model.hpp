@@ -22,8 +22,6 @@ inline constexpr std::array<unsigned, 4> quantizers{1, 2, 5, 10};
 // Filtro de picos: segundos que debe sostenerse una subida (0 = apagado).
 inline constexpr std::array<unsigned, 8> rise_delays{0, 2, 3, 5, 10, 15, 20, 30};
 inline constexpr unsigned max_hysteresis = 10;
-inline constexpr unsigned urgent_temperature = 90; // desde aquí se sube sin filtrar
-inline constexpr unsigned missing_tolerance = 3;   // lecturas perdidas antes de pasar a AUTO
 inline constexpr std::array<const char *, 4> names{"Silencioso", "Equilibrado", "Gaming", "Intensivo"};
 
 Curve default_curve();
@@ -112,18 +110,6 @@ struct Control {
 };
 
 // Mantiene un canal manual cuando su sensor falla de forma breve.
-struct Grace {
-    unsigned misses = 0;
-
-    bool hold(bool missing, bool manual) noexcept {
-        if (!missing || !manual) {
-            misses = 0;
-            return false;
-        }
-        return ++misses <= missing_tolerance;
-    }
-};
-
 unsigned number(std::string_view s);
 
 std::string_view take(std::string_view &s, char sep);

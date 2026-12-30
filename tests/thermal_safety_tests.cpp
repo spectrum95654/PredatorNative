@@ -65,13 +65,8 @@ int main() {
         check(k.sample(75) > base);
         Control u{compile(default_curve(), 2), 2};
         u.rise = 30;
-        u.sample(60);
-        check(u.sample(urgent_temperature) == 100);
-    }
-    { // Lectura perdida: se mantiene 3 veces y después se suelta.
-        Grace g;
-        check(g.hold(true, true) && g.hold(true, true) && g.hold(true, true) && !g.hold(true, true));
-        check(!g.hold(false, true) && g.hold(true, true) && !g.hold(true, false));
+        const auto low = u.sample(60);
+        check(u.sample(90) == low); // El filtro también rige en alta temperatura.
     }
     { // Perfiles anteriores sin el campo del filtro.
         Profile q;
@@ -87,5 +82,5 @@ int main() {
         check(!valid(q));
     }
     std::cout
-        << "Thermal safety: full temperature range, invalid samples, changed-only writes and immediate rises\n";
+        << "Thermal safety: full temperature range, invalid samples, changed-only writes and filtered rises\n";
 }
