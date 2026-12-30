@@ -1,3 +1,9 @@
+# v0.6.73 — Retirada completa de Windows Update Hide
+
+- Elimina el acceso desde Sistema, el popup, el modelo y el agente COM/WUA.
+- Retira las fuentes del sistema de compilación y el enlace específico `wuguid`.
+- Limpia README, documentación y entradas históricas que describían esa funcionalidad.
+
 # v0.6.72 — Corrección de compilación del instalador
 
 - Corrige las dos llamadas a `setup_app::enabled` para utilizar su firma declarada de un único argumento.
@@ -78,35 +84,11 @@
 - Elimina el parámetro no utilizado de `enabled` y la variable local `title` no utilizada.
 - Actualiza la versión del proyecto; no cambia el comportamiento ni el flujo del instalador.
 
-# v0.6.59 — Integración de GDIList en Windows Update Hide
-
-- Sustituye el LISTBOX de texto por una lista de propietario-dibujo basada en las primitivas públicas de GDIEngine: medición DPI, filas con título, metadatos, tamaño, estado y selección visual.
-- Conserva el LISTBOX nativo como host de interacción para selección múltiple, teclado y desplazamiento; WUA, filtros, búsqueda, detalles y operaciones permanecen en PredatorNative.
-- Activa el módulo `list_widgets` de GDIEngine y verifica en CMake la disponibilidad de `measure_list_row` y `paint_list_row`.
-- No se modifica GDIEngine ni la lógica de Windows Update. Pendiente: compilación MSVC x64 y validación funcional/visual.
-
 # v0.6.58 — Corrección de compilación del panel de dispositivos
 
 - Se unifican los operandos de `std::max` a `int` al calcular la anchura del estado, convirtiendo explícitamente `SIZE::cx` (LONG) para resolver C2672 y la inicialización derivada C2737 en MSVC.
 - Se conserva el cálculo de anchura mínima y el diseño del estado; no se cambia el modelo ni la presentación de filas.
 - Pendiente: compilación MSVC x64 y validación funcional del inventario de dispositivos.
-
-# v0.6.57 — Correcciones de compilación de Windows Update
-
-- Se cualifica `gdi_engine::gdi_engine_theme_changed()` con su namespace real para resolver C3861.
-- Se protege la definición local de `NOMINMAX` en el popup y el agente WUA, evitando C4005 cuando CMake ya la define globalmente.
-- Se conserva la integración WUA y el comportamiento del panel; no se alteran políticas, servicios ni cachés de Windows Update.
-- Pendiente: compilación MSVC x64 y validación funcional en Windows.
-
-# v0.6.56 — Windows Update Hide integrado en Sistema
-
-- Nuevo botón «Windows Update Hide» dentro de Sistema; abre un panel flotante de GDIEngine, no una ventana independiente ni un módulo de navegación nuevo.
-- Búsqueda WUA en segundo plano, filtros Todas/Disponibles/Ocultas, búsqueda por nombre/KB/fabricante, selección múltiple y detalle técnico.
-- Ocultar y restaurar actualizaciones seleccionadas; cada cambio se verifica por Update ID y revisión.
-- Las actualizaciones obligatorias están protegidas contra ocultación. No se instala ninguna actualización, no se modifican políticas globales, servicios, tareas ni cachés.
-- El panel conserva la interacción y el foco mediante el ciclo de foco de GDIEngine; Tab recorre sus controles, Esc o clic exterior lo cierra y el foco vuelve al botón de Sistema.
-- La búsqueda usa COM/WUA en un hilo de trabajo; cerrar el panel solicita cancelar la búsqueda y espera la liberación segura del trabajo.
-- Pendiente: compilación MSVC x64 y validación real de búsqueda, ocultación/restauración, cancelación, DPI y foco.
 
 # v0.6.55 — Inventario de dispositivos ampliado
 
@@ -1203,7 +1185,6 @@ Las entradas anteriores son históricas; pueden mencionar rutas, opciones o meca
 - Referencias HWiNFO CPU/RAM y NVIDIA V3/V4 de solo lectura, sin dependencias.
 - OSD: 13 mapeos de estado, posición superior central proporcional y 1000 ms como referencia histórica aún sin evidencia original recuperada; protección contra temporizadores antiguos.
 - Quinta suite de pruebas portables; sin cambio de protocolos de escritura.
-
 
 ## 0.3.0
 - Añadidas bibliotecas power y osd; 18 targets estáticos.

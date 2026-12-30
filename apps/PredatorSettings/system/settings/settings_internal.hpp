@@ -31,7 +31,6 @@
 #include <GDIAction.hpp>
 #include <GDIPopup.hpp>
 #include "system/calibration/calibration_dialog.hpp"
-#include "system/update/windows_update_popup.hpp"
 #include "predator/wmi/wmi.hpp"
 using namespace predator;
 using settings::Field;
@@ -75,7 +74,6 @@ struct Row {
 struct Ui {
     std::array<Row, settings::count> rows{};
     HWND battery_button{};
-    HWND windows_update_button{};
     std::array<HWND, settings::layout::telemetry_count> values{};
     std::vector<HWND> battery_children;
     HFONT font{}, heading{}, help{};

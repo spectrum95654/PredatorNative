@@ -45,11 +45,6 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
                     return SendMessageW(GetParent(h), msg, w, l);
                 }
             }
-            if (LOWORD(w) == windows_update && HIWORD(w) == BN_CLICKED &&
-                reinterpret_cast<HWND>(l) == ui.windows_update_button && ui.ready && !ui.closing && ui.active) {
-                windows_update_popup::show(ui.windows_update_button, ui.font);
-                return 0;
-            }
             if (LOWORD(w) == timer_switch_id)
                 return SendMessageW(GetParent(h), msg, w, l);
             if (LOWORD(w) == BATTERY_EXPAND && HIWORD(w) == BN_CLICKED && ui.ready && !ui.closing &&
