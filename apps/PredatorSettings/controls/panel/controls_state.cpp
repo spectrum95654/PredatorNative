@@ -4,8 +4,13 @@
 namespace controls_panel {
 
 void Panel::request(bool force_battery) {
-    if (!shown || worker.joinable())
+    if (!shown)
         return;
+    if (worker.joinable()) {
+        resample |= force_battery; // Se repite al terminar la lectura en curso.
+        return;
+    }
+    resample = false;
     sample_active = true;
     auto target = panel;
     auto serial = generation;
@@ -20,10 +25,14 @@ void Panel::request(bool force_battery) {
                 (next.valid && sample.valid && next.sys.ACLineStatus != sample.sys.ACLineStatus);
             next.source = sample.source;
             next.battery = sample.battery;
+            next.modules = sample.modules;
             if (sample_active && read_battery) {
                 next.source.reset();
+                next.modules = read_module_state();
                 try {
-                    next.source = predator::profile_status().source;
+                    const auto status = predator::profile_status();
+                    next.source = status.source;
+                    next.modules.profile = status.current;
                 } catch (...) {}
                 try {
                     next.battery = predator::read_battery_telemetry(false);
@@ -89,6 +98,9 @@ void Panel::apply_sample() {
             std::to_wstring(minutes / 60) + L" h " + std::to_wstring(minutes % 60) + L" min restantes");
     } else
         set(battery_time, L"");
+    show_modules();
+    if (resample)
+        request(true);
 }
 
 void Panel::touch_state(unsigned state) {

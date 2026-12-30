@@ -30,6 +30,7 @@
 #include <atomic>
 #include <vector>
 #include <set>
+#include <array>
 #include <powrprof.h>
 #include <reason.h>
 #include <GDILoading.hpp>
@@ -47,7 +48,20 @@ inline constexpr int wifi_id = 1101, bt_id = 1102, touch_id = 1103, mic_id = 110
                      power_id = 1106, project_id = 1107, hz_id = 1108, volume_id = 1109, mute_id = 1110,
                      output_id = 1111, input_id = 1112, performance_id = 1113, drr_id = 1114,
                      devices_id = 1115, audio_advanced_id = 1116, taskbar_id = 1117, night_id = 1118,
-                     energy_id = 1119;
+                     energy_id = 1119, module_id = 1130; // 1130..1133
+inline constexpr int module_count = 4; // Perfiles, Refrigeración, Iluminación, Energía CPU.
+
+// Sin valor = no se pudo leer; su indicador queda oculto.
+struct ModuleState {
+    std::optional<predator::Profile> profile;
+    std::optional<predator::cooling::Mode> cooling;
+    std::optional<bool> muted;
+    std::optional<predator::LedEffect> effect;
+    std::optional<unsigned> energy;
+    bool thermal = false;
+};
+
+ModuleState read_module_state() noexcept;
 
 // Event subscription is scoped to the visible Controls panel, like audio/radio.
 // The handler never touches HWND controls from a WMI callback thread.
@@ -137,7 +151,24 @@ struct Panel {
         bool valid = false;
         std::optional<predator::PowerSource> source;
         predator::BatteryTelemetry battery;
+        ModuleState modules;
     } sample;
+
+    struct ModuleChip {
+        HWND window{};
+        std::wstring text, tip;
+        dark_ui::PG glyph = dark_ui::PG::ModuleCpuPower;
+        bool dim = false;
+    };
+
+    std::array<ModuleChip, module_count> chips;
+    bool resample = false;
+
+    void create_modules();
+
+    void show_modules();
+
+    void draw_module_state(const DRAWITEMSTRUCT &item);
 
     int px(int v) const;
 

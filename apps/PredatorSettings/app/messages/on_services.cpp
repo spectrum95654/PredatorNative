@@ -7,6 +7,7 @@ std::optional<LRESULT> on_services(HWND h, UINT msg, WPARAM w, LPARAM l) {
     switch (msg) {
     case predator_ipc::thermal_state_message: {
         const bool running = thermal_panel::active();
+        ui.controls.request(true);
         if (running) {
             ui.cooling_pending.reset();
             stop_cooling(h);
@@ -59,8 +60,10 @@ std::optional<LRESULT> on_services(HWND h, UINT msg, WPARAM w, LPARAM l) {
         ui.hotkeys.state_changed();
         return 0;
     case hotkeys_host::profile_message:
-        if (!ui.close_pending)
+        if (!ui.close_pending) {
             ui.hotkeys.refresh();
+            ui.controls.request(true);
+        }
         return 0;
     case settings_panel::work_started_message:
         KillTimer(h, RGB_DEBOUNCE);

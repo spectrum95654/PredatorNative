@@ -1,3 +1,9 @@
+# v0.6.89 — Estado de los módulos en Controles
+
+- A la izquierda de los vatios: perfil actual, refrigeración, iluminación y Energía CPU, con aviso al pasar el ratón.
+- Se actualiza cada 15 s, al abrir Controles y al cambiar de perfil o de Térmico.
+- Pendiente: compilación MSVC y validación visual en el equipo.
+
 # v0.6.88 — Barra de tareas delgada
 
 - Clic derecho en el botón de la barra de tareas: alterna entre barra gruesa y delgada (Windows 11 26H2).
