@@ -28,7 +28,7 @@ void Panel::paint_history(HDC dc, RECT bounds, unsigned dpi, HFONT font, const g
                           void *context) noexcept {
     auto &self = *static_cast<Panel *>(context);
     if (self.history)
-        gdi_engine::temperature_chart(dc, bounds, dpi, font, theme, *self.history, GetTickCount64());
+        gdi_engine::temperature_chart(dc, bounds, dpi, font, theme, *self.history, GetTickCount64(), {}, 30);
 }
 
 void Panel::update_markers() {

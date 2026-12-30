@@ -1,3 +1,8 @@
+# v0.6.81 — Escala del historial térmico
+
+- El historial de temperatura va de 30 a 100 °C. Requiere GDIEngine 0.9.31.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.80 — Efectos de iluminación visibles
 
 - Corrección: 0.6.79 había borrado la colocación del rótulo "Efecto" y de sus botones.

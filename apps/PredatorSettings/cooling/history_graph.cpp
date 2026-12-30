@@ -5,7 +5,7 @@ namespace history_graph {
 void paint(HDC dc, RECT rc, HFONT font, const temperature_history::History &data, int dpi, int) {
     auto theme = dark_ui::theme;
     theme.surface = theme.background;
-    gdi_engine::temperature_chart(dc, rc, dpi, font, theme, data, GetTickCount64());
+    gdi_engine::temperature_chart(dc, rc, dpi, font, theme, data, GetTickCount64(), {}, 30);
 }
 
 std::wstring range_label(unsigned seconds) {
