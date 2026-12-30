@@ -247,6 +247,10 @@ struct Panel {
 
     void toggle_taskbar();
 
+    static bool taskbar_small() noexcept;
+
+    void toggle_taskbar_size();
+
     void power_menu();
 
     void command(int id, int code);

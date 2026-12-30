@@ -137,9 +137,9 @@ LRESULT CALLBACK Panel::proc(HWND h, UINT m, WPARAM w, LPARAM l) {
                 gdi_engine::draw_predator(dc, p(56), p(39), p(32), dark_ui::PG::ExtraBatteryLevel, ink,
                                           theme.surface, level);
                 if (self->battery_charging) {
-                    // El rayo se compone después de la batería y centrado sobre su cuerpo.
-                    const POINT bolt[] = {{p(72), p(44)}, {p(65), p(56)}, {p(71), p(56)}, {p(68), p(66)},
-                                          {p(79), p(52)}, {p(73), p(52)}};
+                    // draw_predator recibe el centro (56, 39): el rayo va centrado sobre el cuerpo.
+                    const POINT bolt[] = {{p(55), p(28)}, {p(48), p(40)}, {p(54), p(40)}, {p(51), p(50)},
+                                          {p(62), p(36)}, {p(56), p(36)}};
                     const auto old_brush = SelectObject(dc, GetStockObject(DC_BRUSH));
                     const auto old_pen = SelectObject(dc, GetStockObject(DC_PEN));
                     SetDCBrushColor(dc, theme.surface);
@@ -179,10 +179,15 @@ LRESULT CALLBACK Panel::proc(HWND h, UINT m, WPARAM w, LPARAM l) {
             return 0;
         case WM_CONTEXTMENU: {
             // Left click opens the panel; right click (or the menu key) switches the radio.
+            // En el botón de la barra de tareas alterna entre barra gruesa y delgada.
             const auto control = reinterpret_cast<HWND>(w);
             if (self->shown && (control == self->wifi || control == self->bt)) {
                 self->radios.Toggle(control == self->bt);
                 self->refresh_radios();
+                return 0;
+            }
+            if (self->shown && control == self->taskbar) {
+                self->toggle_taskbar_size();
                 return 0;
             }
             break;

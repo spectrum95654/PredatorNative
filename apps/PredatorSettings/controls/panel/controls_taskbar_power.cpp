@@ -2,6 +2,12 @@
 
 namespace controls_panel {
 
+namespace {
+// Windows 11 26H2: 1 = barra delgada; 0 o sin valor = barra gruesa (predeterminada).
+constexpr const wchar_t *taskbar_key = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced";
+constexpr const wchar_t *taskbar_size = L"TaskbarSize";
+}
+
 // Use Explorer's native auto-hide setting, not window hiding or registry edits.
 APPBARDATA Panel::taskbar_data() noexcept {
     APPBARDATA data{};
@@ -10,12 +16,39 @@ APPBARDATA Panel::taskbar_data() noexcept {
     return data;
 }
 
+bool Panel::taskbar_small() noexcept {
+    DWORD value = 0, size = sizeof(value);
+    return RegGetValueW(HKEY_CURRENT_USER, taskbar_key, taskbar_size, RRF_RT_REG_DWORD, nullptr, &value,
+                        &size) == ERROR_SUCCESS &&
+           value == 1;
+}
+
+// El tamaño no tiene API: se escribe el mismo valor que Configuración y se avisa a Explorer.
+void Panel::toggle_taskbar_size() {
+    const DWORD value = taskbar_small() ? 0 : 1;
+    if (RegSetKeyValueW(HKEY_CURRENT_USER, taskbar_key, taskbar_size, REG_DWORD, &value, sizeof(value)) !=
+        ERROR_SUCCESS) {
+        ui_status::show(parent, L"No se pudo cambiar el tamaño de la barra de tareas");
+        return;
+    }
+    // En otro hilo: una ventana colgada no debe congelar la interfaz.
+    std::thread([] {
+        DWORD_PTR result = 0;
+        SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0, reinterpret_cast<LPARAM>(L"TraySettings"),
+                            SMTO_ABORTIFHUNG, 2000, &result);
+    }).detach();
+    refresh_taskbar();
+}
+
 void Panel::present_taskbar(int state) {
     const wchar_t *text = state < 0    ? L"Barra de tareas no disponible"
                           : state == 1 ? L"Mostrar siempre la barra de tareas"
                                        : L"Ocultar automáticamente la barra de tareas";
     set(taskbar, text);
-    gdi_engine::set_gdi_engine_tooltip(taskbar, text);
+    std::wstring tip = text;
+    if (state >= 0)
+        tip += taskbar_small() ? L" · clic derecho: barra gruesa" : L" · clic derecho: barra delgada";
+    gdi_engine::set_gdi_engine_tooltip(taskbar, tip.c_str());
     state_button(taskbar, state == 1 ? gdi_engine::Glyph::TaskbarHide : gdi_engine::Glyph::Taskbar,
                  state);
 }

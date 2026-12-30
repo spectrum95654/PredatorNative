@@ -1,3 +1,15 @@
+# v0.6.88 — Barra de tareas delgada
+
+- Clic derecho en el botón de la barra de tareas: alterna entre barra gruesa y delgada (Windows 11 26H2).
+- El clic izquierdo sigue alternando el ocultado automático.
+- Pendiente: compilación MSVC y validación en el equipo.
+
+# v0.6.87 — Avisos de radios y rayo de batería
+
+- El aviso de los iconos Wi-Fi y Bluetooth ya no muestra la red ni los dispositivos conectados.
+- Corrección: el rayo de carga se dibujaba fuera de la batería; ahora va centrado sobre ella.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.86 — Rendimiento rediseñado
 
 - CPU y GPU con anillo de uso, temperatura grande e historial de los últimos 2 minutos.

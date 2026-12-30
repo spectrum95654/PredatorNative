@@ -1,6 +1,4 @@
 #include "controls_panel.hpp"
-#include "controls/bluetooth/bluetooth_popup.hpp"
-#include "controls/wifi/wifi_popup.hpp"
 
 namespace controls_panel {
 
@@ -14,11 +12,6 @@ void Panel::refresh_radios() {
                                 : L" no disponible";
         set(h, text);
         std::wstring tip = text;
-        if (state == 1) {
-            const auto detail = bluetooth ? bluetooth_popup::summary() : wifi_popup::summary();
-            if (!detail.empty())
-                tip = (bluetooth ? L"Bluetooth: " : L"Wi-Fi: ") + detail;
-        }
         if (state >= 0)
             tip += state ? L" · clic derecho: apagar" : L" · clic derecho: encender";
         gdi_engine::set_gdi_engine_tooltip(h, tip.c_str());
