@@ -1,3 +1,15 @@
+# v0.6.92 — Flechas en los planes de Energía CPU
+
+- De Ahorro máximo a Máximo rendimiento: flechas hacia abajo, igual y hacia arriba, distintas de los iconos de Perfiles.
+- Requiere GDIEngine 0.9.33.
+- Pendiente: compilación MSVC y validación visual en el equipo.
+
+# v0.6.91 — Iconos en los perfiles de Energía CPU
+
+- Cada perfil lleva su icono en la lista, en el desplegable cerrado y en «Copiar de perfil».
+- Requiere GDIEngine 0.9.32.
+- Pendiente: compilación MSVC y validación visual en el equipo.
+
 # v0.6.90 — Estados solo con iconos
 
 - Perfil, refrigeración, iluminación y Energía CPU se muestran solo con iconos, sin texto ni avisos al pasar el ratón.

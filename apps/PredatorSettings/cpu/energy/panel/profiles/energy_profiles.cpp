@@ -1,6 +1,23 @@
 #include "../../../cpu_energy.hpp"
 
 namespace cpu_energy {
+namespace {
+
+// Un icono por perfil, en el orden de cpu_presets::names; el último es "Plan actual".
+using dark_ui::PG;
+constexpr gdi_engine::DropdownIconPainter profile_icons[] = {
+    dark_ui::predator_action_icon<PG::ActionReset>,        // Predeterminado de Windows
+    dark_ui::predator_action_icon<PG::ExtraUsbPd>,         // Powerbank
+    dark_ui::predator_action_icon<PG::LevelLowest>,        // Ahorro máximo
+    dark_ui::predator_action_icon<PG::LevelLow>,           // Eficiencia
+    dark_ui::predator_action_icon<PG::LevelMedium>,        // Equilibrado
+    dark_ui::predator_action_icon<PG::LevelHigh>,          // Rendimiento
+    dark_ui::predator_action_icon<PG::LevelHighest>,       // Máximo rendimiento
+    dark_ui::predator_action_icon<PG::ActionGear>,         // Personalizado 1
+    dark_ui::predator_action_icon<PG::ActionGear>,         // Personalizado 2
+    dark_ui::predator_action_icon<PG::ModuleCpuPower>};    // Plan actual
+static_assert(std::size(profile_icons) == cpu_presets::current_plan + 1);
+} // namespace
 
 // Reads preferences and the active plan each time the tab becomes visible.
 void Panel::load() {
@@ -49,6 +66,9 @@ void Panel::refresh_names() {
     }
     if (unmatched || selected == cpu_presets::current_plan)
         SendMessageW(combo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Plan actual"));
+    const int listed = static_cast<int>(SendMessageW(combo, CB_GETCOUNT, 0, 0));
+    for (int i = 0; i < listed; ++i)
+        gdi_engine::set_dropdown_item_icon(combo, i, profile_icons[i]);
     SendMessageW(combo, CB_SETCURSEL, selected, 0);
     InvalidateRect(combo, nullptr, TRUE);
 }
@@ -58,6 +78,7 @@ void Panel::copy_from() {
     int count = 0;
     auto add_item = [&](unsigned profile, const wchar_t *text) {
         items[count].id = profile + 1;
+        items[count].icon = profile_icons[profile];
         items[count++].text = text;
     };
     if (current_valid)
