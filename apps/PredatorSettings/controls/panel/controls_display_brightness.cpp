@@ -59,20 +59,6 @@ Panel::DisplayResult Panel::read_display() {
     return result;
 }
 
-bool Panel::change_rate(const std::wstring &name, bool drr, unsigned hz) {
-    if (drr && SystemActions::SetDynamicRefresh(name.c_str(), false) != ERROR_SUCCESS)
-        return false;
-    DEVMODEW mode{};
-    mode.dmSize = sizeof(mode);
-    if (!EnumDisplaySettingsW(name.c_str(), ENUM_CURRENT_SETTINGS, &mode))
-        return false;
-    mode.dmFields = DM_DISPLAYFREQUENCY;
-    mode.dmDisplayFrequency = hz;
-    return ChangeDisplaySettingsExW(name.c_str(), &mode, nullptr, CDS_TEST, nullptr) == DISP_CHANGE_SUCCESSFUL &&
-           ChangeDisplaySettingsExW(name.c_str(), &mode, nullptr, CDS_UPDATEREGISTRY, nullptr) ==
-               DISP_CHANGE_SUCCESSFUL;
-}
-
 void Panel::display_loading(bool on) {
     gdi_engine::ActionPresentation p;
     p.show_icon = false;
@@ -100,10 +86,28 @@ void Panel::refresh_display(bool reopen, std::optional<unsigned> change) {
             bool failed = false;
             try {
                 if (change) {
-                    if (*change == 0)
+                    if (*change == 0) {
                         failed = SystemActions::SetDynamicRefresh(name.c_str(), true) != ERROR_SUCCESS;
-                    else
-                        failed = !change_rate(name, old_drr.enabled, *change);
+                    } else {
+                        if (old_drr.enabled)
+                            failed =
+                                SystemActions::SetDynamicRefresh(name.c_str(), false) != ERROR_SUCCESS;
+                        if (!failed) {
+                            DEVMODEW mode{};
+                            mode.dmSize = sizeof(mode);
+                            if (!EnumDisplaySettingsW(name.c_str(), ENUM_CURRENT_SETTINGS, &mode))
+                                failed = true;
+                            else {
+                                mode.dmFields = DM_DISPLAYFREQUENCY;
+                                mode.dmDisplayFrequency = *change;
+                                failed = ChangeDisplaySettingsExW(name.c_str(), &mode, nullptr, CDS_TEST,
+                                                                  nullptr) != DISP_CHANGE_SUCCESSFUL ||
+                                         ChangeDisplaySettingsExW(name.c_str(), &mode, nullptr,
+                                                                  CDS_UPDATEREGISTRY,
+                                                                  nullptr) != DISP_CHANGE_SUCCESSFUL;
+                            }
+                        }
+                    }
                 }
                 result = read_display();
             } catch (...) {

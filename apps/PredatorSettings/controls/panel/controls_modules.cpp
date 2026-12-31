@@ -47,7 +47,6 @@ void Panel::create_modules() {
 void Panel::show_modules() {
     modules = sample.modules; // Copia propia: la tarea vuelve a escribir en sample.
     InvalidateRect(module_strip, nullptr, FALSE);
-    show_active_mode();
 }
 
 // Un icono fijo por módulo; si no se pudo leer, su hueco queda vacío.

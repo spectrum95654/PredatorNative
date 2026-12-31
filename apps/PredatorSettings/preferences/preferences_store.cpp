@@ -169,14 +169,6 @@ void save_cpu(const cpu_presets::Settings &cpu) {
     write_changed(s, next);
 }
 
-void save_modes(const modes_model::Modes &modes) {
-    Lock l;
-    auto s = load_unlocked();
-    auto next = s;
-    next.modes = modes;
-    write_changed(s, next);
-}
-
 void export_settings(const std::filesystem::path &destination) {
     Lock l;
     auto s = load_unlocked();

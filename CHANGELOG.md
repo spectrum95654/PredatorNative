@@ -1,10 +1,3 @@
-# v0.6.96 — Modos de un clic
-
-- Controles: fila Modos (Juego, Trabajo, Noche) que cambia perfil, refrigeración, Energía CPU, iluminación y frecuencia.
-- El engranaje abre el editor, con icono y color por opción y «Usar lo actual».
-- Requiere GDIEngine 0.9.34.
-- Pendiente: compilación MSVC y validación en el equipo.
-
 # v0.6.95 — Alertas de temperatura con el tema del motor
 
 - Rendimiento: el aviso desde 80 °C y la alerta desde 90 °C usan `notice_ink` de GDIEngine y respetan el contraste alto.

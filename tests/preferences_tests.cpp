@@ -1,4 +1,3 @@
-#include <cassert>
 #include "preferences/preferences_model.hpp"
 #include <iostream>
 #include <stdexcept>
@@ -19,21 +18,6 @@ template <class F> void reject(F f) {
 }
 
 int main() {
-    {
-        // Modos: ida y vuelta, línea dañada y coincidencia con el estado del equipo.
-        preferences_model::Settings m;
-        m.modes[2] = {1, 1, 3, 2, 60};
-        const auto back = preferences_model::decode(preferences_model::encode(m));
-        assert(back.modes == m.modes);
-        auto bad = modes_model::defaults;
-        modes_model::decode_line(bad, "Mode1=9,0,0,0,0");
-        modes_model::decode_line(bad, "Mode4=1,1,1,1,1");
-        assert(bad == modes_model::defaults);
-        modes_model::State state{2u, 1u, 4u, 2u};
-        assert(modes_model::matches(modes_model::defaults[2], state));
-        assert(!modes_model::matches(modes_model::defaults[0], state));
-        assert(!modes_model::matches(modes_model::Mode{}, state));
-    }
     Settings empty{};
     auto text = encode(empty);
     check(encode(decode(text)) == text);

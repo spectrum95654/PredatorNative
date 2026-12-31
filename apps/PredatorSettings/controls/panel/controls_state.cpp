@@ -226,8 +226,6 @@ void Panel::flush_tasks() noexcept {
     sample_active = false;
     worker.join();
     brightness_task.join();
-    if (mode_worker.joinable())
-        mode_worker.join();
     if (brightness_model.pending) {
         try {
             const auto last = brightness_model.take();

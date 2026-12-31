@@ -52,8 +52,6 @@ void save_cooling_close_on_blur(bool value);
 
 void save_cpu(const cpu_presets::Settings &cpu);
 
-void save_modes(const modes_model::Modes &modes);
-
 void export_settings(const std::filesystem::path &destination);
 
 void import_settings(const std::filesystem::path &source);

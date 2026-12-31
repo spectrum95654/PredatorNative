@@ -87,7 +87,6 @@ void Panel::create(HWND p, HFONT f, HFONT v, int d, int top) {
     battery_rate = label(L"—", 347, 72, 85, 20, SS_RIGHT);
     battery_time = label(L"—", 440, 72, 150, 20, SS_RIGHT);
     create_modules();
-    create_modes();
     wifi = button(L"Wi-Fi", wifi_id, 210, 10, 42, gdi_engine::Glyph::Wifi, nullptr, 42, true);
     bt = button(L"Bluetooth", bt_id, 258, 10, 42, gdi_engine::Glyph::Bluetooth, nullptr, 42, true);
     touchpad = button(L"Touchpad", touch_id, 306, 10, 42, gdi_engine::Glyph::Count,

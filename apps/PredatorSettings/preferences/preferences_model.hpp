@@ -11,7 +11,6 @@
 #include "cooling/thermal/thermal_model.hpp"
 #include "cpu/cpu_presets.hpp"
 #include "cooling/cooling_model.hpp"
-#include "modes/modes_model.hpp"
 
 namespace preferences_model {
 struct Settings {
@@ -21,7 +20,6 @@ struct Settings {
     cpu_presets::Settings cpu{};
     predator::cooling::Preferences cooling{};
     bool cooling_close_on_blur = false;
-    modes_model::Modes modes = modes_model::defaults;
 };
 
 std::string encode(const Settings &s);
