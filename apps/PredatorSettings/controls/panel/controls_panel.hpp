@@ -33,13 +33,16 @@
 #include <powrprof.h>
 #include <reason.h>
 #include <GDILoading.hpp>
+#include "modes/modes_model.hpp"
 
 namespace controls_panel {
 inline constexpr UINT audio_message = WM_APP + 110, radio_message = WM_APP + 111,
                       sample_message = WM_APP + 112, display_done = WM_APP + 114,
                       brightness_done = WM_APP + 115, initialize_message = WM_APP + 116,
                       brightness_event_message = WM_APP + 118, night_event_message = WM_APP + 119,
-                      energy_event_message = WM_APP + 120;
+                      energy_event_message = WM_APP + 120, mode_done = WM_APP + 121;
+// Enviado a la ventana principal; wParam != 0 apaga la iluminación.
+inline constexpr UINT mode_lights_message = WM_APP + 190;
 inline constexpr UINT_PTR energy_verify_timer = 2, touch_verify_timer = 3;
 inline constexpr GUID brightness_event_guid = {
     0x8ffee2c6, 0x2d01, 0x46be, {0xad, 0xb9, 0x39, 0x8a, 0xdd, 0xc5, 0xb4, 0xff}};
@@ -47,7 +50,7 @@ inline constexpr int wifi_id = 1101, bt_id = 1102, touch_id = 1103, mic_id = 110
                      power_id = 1106, project_id = 1107, hz_id = 1108, volume_id = 1109, mute_id = 1110,
                      output_id = 1111, input_id = 1112, performance_id = 1113, drr_id = 1114,
                      devices_id = 1115, audio_advanced_id = 1116, taskbar_id = 1117, night_id = 1118,
-                     energy_id = 1119, module_id = 1130;
+                     energy_id = 1119, module_id = 1130, mode_id = 1140, mode_gear_id = 1143;
 
 // Sin valor = no se pudo leer; su icono no se dibuja.
 struct ModuleState {
@@ -156,6 +159,20 @@ struct Panel {
     ModuleState modules;
     bool resample = false;
 
+    HWND mode_button[modes_model::count]{}, mode_gear{}, mode_label{};
+    modes_model::Modes modes_config = modes_model::defaults;
+    std::thread mode_worker;
+    unsigned mode_failed = 0;
+    int mode_running = -1, mode_last = -1;
+
+    void create_modes();
+    void load_modes() noexcept;
+    void show_active_mode();
+    void apply_mode(unsigned index);
+    void finish_mode();
+    void edit_modes();
+    static bool change_rate(const std::wstring &name, bool drr, unsigned hz);
+
     void create_modules();
 
     void show_modules();
@@ -165,7 +182,8 @@ struct Panel {
     int px(int v) const;
 
     static constexpr int gap = predator::settings::layout::vertical_gap;
-    static constexpr int card_top = 100 + gap, slider_y = card_top + 10 + 32 + gap + 3,
+    static constexpr int modes_y = 100 + gap;
+    static constexpr int card_top = modes_y + 30 + gap, slider_y = card_top + 10 + 32 + gap + 3,
                          combo_y = slider_y + 29 + gap, combo2_y = combo_y + 30 + gap,
                          card_bottom = combo2_y + 30 + gap, perf_top = card_bottom + gap, perf_y = perf_top;
 

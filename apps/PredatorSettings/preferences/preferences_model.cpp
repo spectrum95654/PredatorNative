@@ -10,12 +10,12 @@ std::string encode(const Settings &s) {
            "[CpuPower]\n" + cpu_presets::encode(s.cpu) +
            "[Cooling]\nCpuSpeed=" + std::to_string(s.cooling.cpu) +
            "\nGpuSpeed=" + std::to_string(s.cooling.gpu) + "\nManualMask=" + std::to_string(s.cooling.mask) +
-           "\nCloseOnBlur=" + (s.cooling_close_on_blur ? "1" : "0") + "\n";
+           "\nCloseOnBlur=" + (s.cooling_close_on_blur ? "1" : "0") + "\n[Modes]\n" + modes_model::encode(s.modes);
 }
 
 Settings decode(std::string_view text) {
     Settings s;
-    std::array<std::string, 6> body;
+    std::array<std::string, 7> body;
     int section = -1;
     bool recognized = false;
     while (!text.empty()) {
@@ -33,8 +33,8 @@ Settings decode(std::string_view text) {
                 continue;
             }
             constexpr std::string_view names[] = {"[General]", "[RGB]",      "[Hotkeys]",
-                                                  "[Thermal]", "[CpuPower]", "[Cooling]"};
-            for (int i = 0; i < 6; ++i)
+                                                  "[Thermal]", "[CpuPower]", "[Cooling]", "[Modes]"};
+            for (int i = 0; i < 7; ++i)
                 if (line == names[i]) {
                     section = i;
                     recognized = true;
@@ -131,6 +131,7 @@ Settings decode(std::string_view text) {
         else if (k == "CloseOnBlur" && n <= 1)
             s.cooling_close_on_blur = n != 0;
     });
+    lines(body[6], [&](auto l) { modes_model::decode_line(s.modes, l); });
     return s;
 }
 }

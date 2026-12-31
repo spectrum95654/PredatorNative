@@ -1,5 +1,5 @@
 ﻿cmake_minimum_required(VERSION 3.21)
-project(PredatorNative VERSION 0.6.95 LANGUAGES CXX)
+project(PredatorNative VERSION 0.6.96 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -69,8 +69,8 @@ file(READ "${PREDATOR_GDI_HEADER_DIR}/GDIPopup.hpp" _predator_popup_header)
 file(READ "${PREDATOR_GDI_HEADER_DIR}/GDIUI.hpp" _predator_ui_header)
 file(READ "${PREDATOR_GDI_HEADER_DIR}/GDICanvas.hpp" _predator_canvas_header)
 file(READ "${PREDATOR_GDI_HEADER_DIR}/GDIToast.hpp" _predator_toast_header)
-if(NOT _predator_icons_header MATCHES "LevelHighest" OR NOT _predator_dropdown_header MATCHES "set_dropdown_item_icon" OR NOT _predator_canvas_header MATCHES "class PaintCanvas" OR NOT _predator_canvas_header MATCHES "void frame" OR NOT _predator_window_header MATCHES "set_right_text" OR NOT _predator_glyph_header MATCHES "NightLight,[ \t\r\n]*Leaf" OR NOT _predator_composite_header MATCHES "create_slider_row" OR NOT _predator_list_header MATCHES "reconcile_list_rows" OR NOT _predator_list_widgets_header MATCHES "paint_list_row" OR NOT _predator_list_widgets_header MATCHES "measure_list_row" OR NOT _predator_popup_header MATCHES "popup_context_menu_compact" OR NOT _predator_ui_header MATCHES "hardware_palette" OR NOT _predator_toast_header MATCHES "show_battery_source" OR NOT _predator_glyph_header MATCHES "void fill\\(")
-  message(FATAL_ERROR "PredatorNative 0.6.95 requires GDIEngine 0.9.33 or compatible with dropdown item icons and level glyphs.")
+if(NOT _predator_icons_header MATCHES "LevelHighest" OR NOT _predator_dropdown_header MATCHES "set_dropdown_item_tone" OR NOT _predator_canvas_header MATCHES "class PaintCanvas" OR NOT _predator_canvas_header MATCHES "void frame" OR NOT _predator_window_header MATCHES "set_right_text" OR NOT _predator_glyph_header MATCHES "NightLight,[ \t\r\n]*Leaf" OR NOT _predator_composite_header MATCHES "create_slider_row" OR NOT _predator_list_header MATCHES "reconcile_list_rows" OR NOT _predator_list_widgets_header MATCHES "paint_list_row" OR NOT _predator_list_widgets_header MATCHES "measure_list_row" OR NOT _predator_popup_header MATCHES "popup_context_menu_compact" OR NOT _predator_ui_header MATCHES "hardware_palette" OR NOT _predator_toast_header MATCHES "show_battery_source" OR NOT _predator_glyph_header MATCHES "void fill\\(")
+  message(FATAL_ERROR "PredatorNative 0.6.96 requires GDIEngine 0.9.34 or compatible with dropdown item tones.")
 endif()
 unset(_predator_dropdown_header)
 unset(_predator_icons_header)
@@ -233,6 +233,9 @@ target_sources(PredatorNative PRIVATE
   apps/PredatorSettings/controls/panel/controls_display_brightness.cpp
   apps/PredatorSettings/controls/panel/controls_layout.cpp
   apps/PredatorSettings/controls/panel/controls_messages.cpp
+  apps/PredatorSettings/controls/panel/controls_modes.cpp
+  apps/PredatorSettings/modes/modes_apply.cpp
+  apps/PredatorSettings/modes/modes_editor.cpp
   apps/PredatorSettings/controls/panel/controls_modules.cpp
   apps/PredatorSettings/controls/panel/controls_panel.cpp
   apps/PredatorSettings/controls/panel/controls_state.cpp

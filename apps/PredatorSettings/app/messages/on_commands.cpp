@@ -4,6 +4,10 @@
 namespace app::messages {
 std::optional<LRESULT> on_commands(HWND h, UINT msg, WPARAM w, LPARAM l) {
     switch (msg) {
+    case controls_panel::mode_lights_message:
+        if (ui.ready && !ui.close_pending && ui.saved.muted != (w != 0))
+            toggle_rgb_power(h);
+        return 0;
     case WM_COMMAND: {
         int id = LOWORD(w);
         auto code = HIWORD(w);

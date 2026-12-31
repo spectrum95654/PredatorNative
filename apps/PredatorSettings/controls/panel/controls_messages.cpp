@@ -39,6 +39,10 @@ void Panel::command(int id, int code) {
             toggle_energy();
         else if (id == power_id)
             power_menu();
+        else if (id >= mode_id && id < mode_id + static_cast<int>(modes_model::count))
+            apply_mode(static_cast<unsigned>(id - mode_id));
+        else if (id == mode_gear_id)
+            edit_modes();
         else if (id == mute_id) {
             if (FAILED(audio.Mute(!audio.Read().muted)))
                 ui_status::show(parent, L"No se pudo cambiar el audio");
@@ -168,7 +172,9 @@ LRESULT CALLBACK Panel::proc(HWND h, UINT m, WPARAM w, LPARAM l) {
             if (child == self->battery_flow || child == self->battery_detail ||
                 child == self->battery_rate || child == self->battery_time || child == self->audio_format)
                 ink = theme.muted;
-            return gdi_engine::native_control_colors(m, dc, child, theme.surface, ink);
+            // El rótulo "Modos" va sobre el fondo de la ventana, no sobre una tarjeta.
+            return gdi_engine::native_control_colors(
+                m, dc, child, child == self->mode_label ? theme.background : theme.surface, ink);
         }
         case WM_CTLCOLORBTN:
         case WM_CTLCOLOREDIT:
@@ -227,6 +233,9 @@ LRESULT CALLBACK Panel::proc(HWND h, UINT m, WPARAM w, LPARAM l) {
             return 0;
         case display_done:
             self->finish_display(w);
+            return 0;
+        case mode_done:
+            self->finish_mode();
             return 0;
         case brightness_done:
             self->finish_brightness(w);
