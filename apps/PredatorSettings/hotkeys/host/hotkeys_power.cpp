@@ -185,9 +185,6 @@ void Host::power_event(WPARAM w, LPARAM l) {
         resume_rgb_pending = true;
         arm_resume_rgb();
         schedule_auto(3000);
-        // Térmico es un control por software: se relanza si "Inicio auto" está activo.
-        if (thermal_runtime::auto_start())
-            thermal_runtime::launch();
         return;
     }
     bool changed = w == PBT_APMPOWERSTATUSCHANGE;

@@ -106,6 +106,7 @@ int run(HINSTANCE instance) {
     if (last == ERROR_ALREADY_EXISTS)
         return 0;
     ResetEvent(stop_event.h);
+    RegDeleteKeyValueW(HKEY_CURRENT_USER, L"Software\\PredatorNative", L"ThermalAutoStart");
     predator::wmi::ComApartment com; // Core Audio and Task Scheduler
     Host host;
     host.prefs = load();
@@ -153,8 +154,6 @@ int run(HINSTANCE instance) {
             host.remove_icon();
             host.runtime->begin_stop();
         };
-        if (thermal_runtime::auto_start())
-            thermal_runtime::launch();
         for (;;) {
             HANDLE handles[4]{};
             int kinds[4]{};

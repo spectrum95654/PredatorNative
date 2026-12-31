@@ -89,23 +89,15 @@ int main() {
         q.rise = 4;
         check(!valid(q));
     }
-    { // Rampa: sube y baja por pasos; 0 salta directo.
-        check(ramp(30, 90, 10, 2) == 40 && ramp(85, 90, 10, 2) == 90 && ramp(30, 90, 0, 2) == 90);
-        check(ramp(90, 30, 10, 2) == 88 && ramp(31, 30, 10, 2) == 30 && ramp(90, 30, 10, 0) == 30);
-    }
-    { // Perfiles sin los campos de rampa.
+    { // Perfiles antiguos con rampas: se leen, pero los campos se descartan.
         Profile q;
         q.name = "a";
-        q.ramp_up = 0;
-        q.ramp_down = 7;
-        const auto text = encode_profile(q);
-        check(decode_profile(text).ramp_up == 0 && decode_profile(text).ramp_down == 7);
-        auto before = text;
-        before.erase(before.find(",0,7|"), 4);
-        check(decode_profile(before).rise == q.rise && decode_profile(before).ramp_up == 10 &&
-              decode_profile(before).ramp_down == 2);
-        q.ramp_up = 11;
-        check(!valid(q));
+        auto text = encode_profile(q);
+        auto legacy_ramps = text.substr(0, text.find("|"));
+        legacy_ramps += ",10,2";
+        legacy_ramps += text.substr(text.find("|"));
+        check(decode_profile(legacy_ramps).rise == q.rise);
+        check(encode_profile(decode_profile(legacy_ramps)).find(",10,2|") == std::string::npos);
     }
     std::cout
         << "Thermal safety: full temperature range, invalid samples, changed-only writes and filtered rises\n";

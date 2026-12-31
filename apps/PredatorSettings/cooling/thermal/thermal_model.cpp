@@ -29,7 +29,7 @@ bool valid(const Profile &p) {
     return valid_channels(p.channels) && valid_name(p.name) &&
            std::find(intervals.begin(), intervals.end(), p.seconds) != intervals.end() &&
            std::find(quantizers.begin(), quantizers.end(), p.quant) != quantizers.end() &&
-           p.hysteresis >= 1 && p.hysteresis <= max_hysteresis && p.ramp_up <= max_ramp && p.ramp_down <= max_ramp &&
+           p.hysteresis >= 1 && p.hysteresis <= max_hysteresis &&
            std::find(rise_delays.begin(), rise_delays.end(), p.rise) != rise_delays.end() && valid_curve(p.cpu) && valid_curve(p.gpu);
 }
 
@@ -181,8 +181,11 @@ Profile decode_profile(std::string_view s) {
                     p.rise = number(config);
                 else {
                     p.rise = number(take(config, ','));
-                    p.ramp_up = number(take(config, ','));
-                    p.ramp_down = number(config);
+                    // Los dos campos de rampa de versiones anteriores se aceptan e ignoran.
+                    if (config.find(',') != config.npos) {
+                        (void)number(take(config, ','));
+                        (void)number(config);
+                    }
                 }
             }
         }
@@ -199,8 +202,8 @@ std::string encode_profile(const Profile &p) {
     if (!valid(p))
         throw std::runtime_error("Thermal profile");
     return std::to_string(p.seconds) + "," + std::to_string(p.quant) + "," + std::to_string(p.hysteresis) +
-           "," + std::to_string(p.channels) + "," + std::to_string(p.rise) + "," + std::to_string(p.ramp_up) + "," + std::to_string(p.ramp_down) + "|" + p.name + "|" + encode_curve(p.cpu) + "|" +
-           encode_curve(p.gpu);
+           "," + std::to_string(p.channels) + "," + std::to_string(p.rise) + "|" + p.name + "|" +
+           encode_curve(p.cpu) + "|" + encode_curve(p.gpu);
 }
 
 std::string encode(const Settings &s) {
@@ -211,8 +214,7 @@ std::string encode(const Settings &s) {
         out += "Slot" + std::to_string(i + 1) + "=" + encode_profile(s.slots[i]) + "\n";
     for (unsigned i = 0; i < 4; ++i)
         if (!s.archived[i].empty()) {
-            decode_profile(s.archived[i]);
-            out += "Archive" + std::to_string(i + 5) + "=" + s.archived[i] + "\n";
+            out += "Archive" + std::to_string(i + 5) + "=" + encode_profile(decode_profile(s.archived[i])) + "\n";
         }
     return out;
 }

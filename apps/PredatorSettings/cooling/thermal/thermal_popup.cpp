@@ -13,8 +13,7 @@ constexpr int title_height = 30, gap = 8;
 constexpr int field_height = gdi_engine::dropdown_anchor_height, button_height = gdi_engine::action_height,
               row_height = field_height + gdi_engine::standard_visual_metrics.gap;
 constexpr const wchar_t *labels[]{L"Perfil", L"Intervalo de bajada", L"Retardo de subida",
-                                  L"Histéresis térmica", L"Paso de velocidad",
-                                  L"Rampa de subida",  L"Rampa de bajada"};
+                                  L"Histéresis térmica", L"Paso de velocidad"};
 
 bool open(HWND popup, RECT area, unsigned, void *context) noexcept {
     auto &p = *static_cast<Panel *>(context);
@@ -56,7 +55,7 @@ void Panel::create_sheet() {
     column += gap;
     // Campos cortos: el texto más largo de fábrica más la flecha. Sigue la escala de la fuente.
     const int box = text_width(L"1. Silencioso") + 34;
-    const int width = column + box, rows = 8;
+    const int width = column + box, rows = 6;
     sheet_width = width;
     sheet_height = title_height + (rows - 1) * row_height + button_height;
     sheet = CreateWindowExW(WS_EX_CONTROLPARENT, L"PredatorNative.ThermalPanel", L"",
@@ -98,11 +97,6 @@ void Panel::create_sheet() {
     quant = combo(quant_id, 150);
     for (auto v : thermal_model::quantizers)
         append(quant, std::to_wstring(v) + L" %");
-    ramp_up = combo(ramp_up_id, 240);
-    ramp_down = combo(ramp_down_id, 240);
-    for (unsigned v = 0; v <= thermal_model::max_ramp; ++v)
-        for (auto box_window : {ramp_up, ramp_down})
-            append(box_window, std::to_wstring(v) + L" %/s");
     save = add(L"BUTTON", L"Guardar", WS_TABSTOP, 0, row * row_height, width, button_height, save_id);
     gdi_engine::set_action_presentation(save, dark_ui::action_presentation<dark_ui::PG::ActionSave>());
     to_sheet = false;

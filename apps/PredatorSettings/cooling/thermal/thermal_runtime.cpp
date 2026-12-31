@@ -29,13 +29,6 @@ bool stop() noexcept {
     return event.h && SetEvent(event.h);
 }
 
-bool auto_start() noexcept {
-    DWORD value = 0, size = sizeof(value);
-    RegGetValueW(HKEY_CURRENT_USER, L"Software\\PredatorNative", L"ThermalAutoStart", RRF_RT_REG_DWORD, nullptr,
-                 &value, &size);
-    return value != 0;
-}
-
 bool launch() {
     std::wstring exe(32768, L'\0');
     auto n = GetModuleFileNameW(nullptr, exe.data(), static_cast<DWORD>(exe.size()));
@@ -149,8 +142,6 @@ Controller::Controller(const thermal_model::Profile &p) : cpu{thermal_model::com
     if (!thermal_model::valid(p))
         throw std::invalid_argument("Thermal profile");
     cpu.rise = gpu.rise = p.rise;
-    ramp_up = p.ramp_up;
-    ramp_down = p.ramp_down;
 }
 
 void Controller::resume() noexcept {
@@ -244,19 +235,9 @@ WPARAM Controller::sample(bool visible) {
         goal_cpu = c;
     if ((wanted & 2u) && (hold_gpu || !goal_gpu || thermal_model::write_due(g, *goal_gpu, due)))
         goal_gpu = g;
-    // Un paso de rampa por segundo aunque un mensaje despierte antes al bucle.
-    const bool step = now - ramp_tick >= 900;
-    if (step)
-        ramp_tick = now;
-    auto next_value = [&](const std::optional<unsigned> &sent, unsigned goal) {
-        if (!sent)
-            return goal;
-        if ((goal > *sent ? ramp_up : ramp_down) && !step)
-            return *sent;
-        return thermal_model::ramp(*sent, goal, ramp_up, ramp_down);
-    };
-    auto out_c = (wanted & 1u) ? next_value(sent_cpu, *goal_cpu) : 0u;
-    auto out_g = (wanted & 2u) ? next_value(sent_gpu, *goal_gpu) : 0u;
+    // La curva define directamente la velocidad solicitada; la EC gestiona la transición física.
+    auto out_c = (wanted & 1u) ? *goal_cpu : 0u;
+    auto out_g = (wanted & 2u) ? *goal_gpu : 0u
     bool change_cpu = (wanted & 1u) && (!sent_cpu || out_c != *sent_cpu);
     bool change_gpu = (wanted & 2u) && (!sent_gpu || out_g != *sent_gpu);
     const bool transition = !mode_known || wanted != mask;
@@ -426,12 +407,9 @@ int run(HINSTANCE inst) {
             while (WaitForSingleObject(event.h, 0) == WAIT_TIMEOUT) {
                 if (receiver.resumed) {
                     receiver.resumed = false;
-                    // Se restaura solo con "Inicio auto"; si no, queda en AUTO.
-                    if (!auto_start()) {
-                        control.release();
-                        break;
-                    }
-                    control.resume();
+                    // Térmico es exclusivamente manual: tras suspender libera los ventiladores a AUTO.
+                    control.release();
+                    break;
                 }
                 WPARAM next = 0;
                 try {

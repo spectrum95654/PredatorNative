@@ -6,18 +6,15 @@ void Panel::collect() {
     auto p = profile();
     auto v = SendMessageW(minutes, CB_GETCURSEL, 0, 0), q = SendMessageW(quant, CB_GETCURSEL, 0, 0),
          h = SendMessageW(hysteresis, CB_GETCURSEL, 0, 0),
-         r = SendMessageW(rise, CB_GETCURSEL, 0, 0),
-         up = SendMessageW(ramp_up, CB_GETCURSEL, 0, 0), down = SendMessageW(ramp_down, CB_GETCURSEL, 0, 0);
+         r = SendMessageW(rise, CB_GETCURSEL, 0, 0);
     if (v < 0 || v >= static_cast<LRESULT>(thermal_model::intervals.size()) || q < 0 || q >= 4 || h < 0 ||
         h >= static_cast<LRESULT>(thermal_model::max_hysteresis) || r < 0 ||
-        r >= static_cast<LRESULT>(thermal_model::rise_delays.size()) || up < 0 || down < 0)
+        r >= static_cast<LRESULT>(thermal_model::rise_delays.size()))
         throw std::runtime_error("Thermal options");
     p.seconds = thermal_model::intervals[v];
     p.quant = thermal_model::quantizers[q];
     p.hysteresis = static_cast<unsigned>(h + 1);
     p.rise = thermal_model::rise_delays[r];
-    p.ramp_up = static_cast<unsigned>(up);
-    p.ramp_down = static_cast<unsigned>(down);
     if (!thermal_model::valid(p))
         throw std::runtime_error("Thermal profile");
     profile() = std::move(p);
@@ -40,8 +37,6 @@ void Panel::sync() {
             thermal_model::quantizers.begin(),
         0);
     SendMessageW(hysteresis, CB_SETCURSEL, profile().hysteresis - 1, 0);
-    SendMessageW(ramp_up, CB_SETCURSEL, profile().ramp_up, 0);
-    SendMessageW(ramp_down, CB_SETCURSEL, profile().ramp_down, 0);
     SendMessageW(
         rise, CB_SETCURSEL,
         std::find(thermal_model::rise_delays.begin(), thermal_model::rise_delays.end(), profile().rise) -
@@ -177,8 +172,7 @@ void Panel::refresh_state() {
                            : code == 7 ? L"CPU y GPU en AUTO."
                                        : L"")
                         : L"");
-    EnableWindow(toggle, !starting);
-    for (auto h : {slot, minutes, quant, hysteresis, rise, ramp_up, ramp_down, save})
+    for (auto h : {slot, minutes, quant, hysteresis, rise, save})
         EnableWindow(h, !starting); // Also editable while running.
     gdi_engine::set_curve_editor_editable(graph, !starting);
     for (auto h : {cpu_auto, gpu_auto}) {
@@ -187,7 +181,6 @@ void Panel::refresh_state() {
     }
     update_hint(running);
     SetWindowTextW(profile_label, (wide(profile().name)).c_str());
-    InvalidateRect(toggle, nullptr, FALSE);
 }
 
 void Panel::state_changed(WPARAM code) {

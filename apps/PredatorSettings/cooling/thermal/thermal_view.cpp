@@ -68,7 +68,7 @@ LRESULT CALLBACK Panel::proc(HWND h, UINT m, WPARAM w, LPARAM l) {
             } else {
                 // Separadores entre los grupos de la fila única.
                 dark_ui::erase(h, w);
-                for (int x : {207, 407, 491}) {
+                for (int x : {93, 293, 377}) {
                     const RECT line{self->px(x), self->px(4), self->px(x) + 1, self->px(24)};
                     gdi_engine::fill(reinterpret_cast<HDC>(w), line, dark_ui::line);
                 }
@@ -117,10 +117,6 @@ LRESULT CALLBACK Panel::proc(HWND h, UINT m, WPARAM w, LPARAM l) {
                                       d.CtlID == channel_id ? colors.cpu : colors.gpu);
                 return TRUE;
             }
-            if (d.CtlID == toggle_id) {
-                gdi_engine::paint_host_toggle(d, auto_start());
-                return TRUE;
-            }
             if (d.CtlID == cpu_auto_id || d.CtlID == gpu_auto_id) {
                 gdi_engine::paint_host_toggle(
                     d, !(self->profile().channels & (d.CtlID == cpu_auto_id ? 1u : 2u)));
@@ -161,22 +157,20 @@ void Panel::create(HWND parent, HFONT f, HFONT title, HFONT hint, int d, int top
                             inst, this);
     if (!panel)
         throw std::runtime_error("Thermal panel");
-    // Una sola fila: ejecutar, AUTO, canal que se edita y vista.
-    add(L"STATIC", L"Inicio auto", 0, 16, 0, 64, 28);
-    toggle = add(L"BUTTON", L"Inicio auto", BS_OWNERDRAW | WS_TABSTOP, 82, 4, 40, 20, toggle_id);
-    profile_label = add(L"STATIC", L"", SS_ENDELLIPSIS, 130, 0, 76, 28);
+    // Una sola fila: perfil, AUTO, canal que se edita y vista.
+    profile_label = add(L"STATIC", L"", SS_ENDELLIPSIS, 16, 0, 76, 28);
     SendMessageW(profile_label, WM_SETFONT, reinterpret_cast<WPARAM>(heading), TRUE);
-    add(L"STATIC", L"AUTO", 0, 214, 0, 38, 28);
-    add(L"STATIC", L"CPU", 0, 256, 0, 28, 28);
-    cpu_auto = add(L"BUTTON", L"CPU AUTO", BS_OWNERDRAW | WS_TABSTOP, 286, 4, 40, 20, cpu_auto_id);
-    add(L"STATIC", L"GPU", 0, 332, 0, 28, 28);
-    gpu_auto = add(L"BUTTON", L"GPU AUTO", BS_OWNERDRAW | WS_TABSTOP, 362, 4, 40, 20, gpu_auto_id);
-    channel_cpu = add(L"BUTTON", L"CPU", BS_OWNERDRAW | WS_TABSTOP, 414, 0, 32, 28, channel_id);
-    channel_gpu = add(L"BUTTON", L"GPU", BS_OWNERDRAW | WS_TABSTOP, 452, 0, 32, 28, gpu_channel_id);
-    view_curve = add(L"BUTTON", L"Curvas", BS_OWNERDRAW | WS_TABSTOP, 498, 0, 32, 28, view_curve_id);
+    add(L"STATIC", L"AUTO", 0, 100, 0, 38, 28);
+    add(L"STATIC", L"CPU", 0, 142, 0, 28, 28);
+    cpu_auto = add(L"BUTTON", L"CPU AUTO", BS_OWNERDRAW | WS_TABSTOP, 172, 4, 40, 20, cpu_auto_id);
+    add(L"STATIC", L"GPU", 0, 218, 0, 28, 28);
+    gpu_auto = add(L"BUTTON", L"GPU AUTO", BS_OWNERDRAW | WS_TABSTOP, 248, 4, 40, 20, gpu_auto_id);
+    channel_cpu = add(L"BUTTON", L"CPU", BS_OWNERDRAW | WS_TABSTOP, 300, 0, 32, 28, channel_id);
+    channel_gpu = add(L"BUTTON", L"GPU", BS_OWNERDRAW | WS_TABSTOP, 338, 0, 32, 28, gpu_channel_id);
+    view_curve = add(L"BUTTON", L"Curvas", BS_OWNERDRAW | WS_TABSTOP, 384, 0, 32, 28, view_curve_id);
     view_history =
-        add(L"BUTTON", L"Historial", BS_OWNERDRAW | WS_TABSTOP, 534, 0, 32, 28, view_history_id);
-    gear = add(L"BUTTON", L"Ajustes térmicos", BS_OWNERDRAW | WS_TABSTOP, 570, 0, 32, 28, gear_id);
+        add(L"BUTTON", L"Historial", BS_OWNERDRAW | WS_TABSTOP, 420, 0, 32, 28, view_history_id);
+    gear = add(L"BUTTON", L"Ajustes térmicos", BS_OWNERDRAW | WS_TABSTOP, 456, 0, 32, 28, gear_id);
     create_sheet();
     graph = gdi_engine::create_curve_editor(panel, graph_id, graphic_curve(profile().cpu),
                                             graphic_curve(profile().gpu));

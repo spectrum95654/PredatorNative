@@ -47,16 +47,6 @@ LRESULT CALLBACK Panel::slot_proc(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR i
     return DefSubclassProc(h, m, w, l);
 }
 
-bool Panel::auto_start() noexcept {
-    return thermal_runtime::auto_start();
-}
-
-void Panel::set_auto_start(bool on) noexcept {
-    const DWORD value = on;
-    RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\PredatorNative", L"ThermalAutoStart", REG_DWORD, &value,
-                    sizeof(value));
-}
-
 void Panel::start() {
     if (starting || active())
         return;
@@ -120,13 +110,6 @@ void Panel::command(int id, int code) {
         InvalidateRect(channel_cpu, nullptr, FALSE);
         InvalidateRect(channel_gpu, nullptr, FALSE);
         sync_graph();
-        return;
-    }
-    if (id == toggle_id && code == BN_CLICKED) {
-        if (starting)
-            return;
-        set_auto_start(!auto_start());
-        InvalidateRect(toggle, nullptr, FALSE);
         return;
     }
     if ((id == cpu_auto_id || id == gpu_auto_id) && code == BN_CLICKED && !starting) {

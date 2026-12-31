@@ -174,14 +174,6 @@ LRESULT CALLBACK Panel::proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         case WM_CTLCOLOREDIT:
         case WM_CTLCOLORLISTBOX:
             return dark_ui::colors(m, w, l);
-        case WM_DRAWITEM: {
-            const auto item = reinterpret_cast<const DRAWITEMSTRUCT *>(l);
-            if (item->CtlID == module_id) {
-                self->draw_module_state(*item);
-                return TRUE;
-            }
-            break;
-        }
         case WM_COMMAND:
             self->command(LOWORD(w), HIWORD(w));
             return 0;

@@ -1,3 +1,11 @@
+# v0.6.96 — Térmico manual y controles compactos
+
+- Controles: retirados los cuatro indicadores de perfil, refrigeración, iluminación y Energía CPU junto a los vatios; se elimina también su lectura auxiliar.
+- Térmico: eliminadas las rampas de subida y bajada; las solicitudes de curva se envían sin escalones artificiales. Se conserva el filtro de picos de subida y la histéresis.
+- Térmico: eliminado «Inicio auto» y toda su persistencia. No se inicia con Hotkeys ni se relanza al reanudar Windows; solo se inicia mediante la acción manual. Se limpia el valor de registro heredado.
+- Los perfiles guardados con rampas se siguen leyendo; los nuevos guardados ya no contienen esos campos.
+- Pendiente: compilación MSVC y validación física en Windows.
+
 # v0.6.95 — Alertas de temperatura con el tema del motor
 
 - Rendimiento: el aviso desde 80 °C y la alerta desde 90 °C usan `notice_ink` de GDIEngine y respetan el contraste alto.
