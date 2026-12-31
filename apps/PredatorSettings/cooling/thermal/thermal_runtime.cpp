@@ -178,8 +178,6 @@ void Controller::apply(const thermal_model::Profile &p) {
     gpu = next_gpu;
     interval = static_cast<uint64_t>(p.seconds) * 1000;
     target = p.channels;
-    ramp_up = p.ramp_up;
-    ramp_down = p.ramp_down;
     next_curve = 0;
 }
 
