@@ -54,6 +54,7 @@ struct ModuleState {
     std::optional<predator::Profile> profile;
     std::optional<predator::cooling::Mode> cooling;
     std::optional<bool> lights_off;
+    std::optional<predator::LedEffect> effect;
     std::optional<unsigned> energy;
     bool thermal = false;
 };

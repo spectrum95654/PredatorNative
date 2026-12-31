@@ -1,5 +1,4 @@
 ﻿#include "../../devices_panel.hpp"
-#include "controls/wifi/wifi_popup.hpp"
 #include <objbase.h>
 
 namespace devices_panel {
@@ -83,15 +82,6 @@ void network(Category &group) {
         std::wstring detail = kind + (connected ? L" · Conectado" : L" · Desconectado");
         if (!address.empty())
             detail += L" · IPv4 " + address;
-        if (adapter->IfType == IF_TYPE_IEEE80211) {
-            GUID interface_id{};
-            const std::wstring adapter_name = adapter_id(adapter, L"");
-            if (!adapter_name.empty() && CLSIDFromString(adapter_name.c_str(), &interface_id) == S_OK) {
-                const auto wifi = wifi_popup::link_summary(interface_id);
-                if (!wifi.empty())
-                    detail += L" · " + wifi;
-            }
-        }
         if (connected && adapter->TransmitLinkSpeed != static_cast<ULONG64>(-1) &&
             adapter->TransmitLinkSpeed) {
             detail += L" · ↓ " + std::to_wstring(adapter->ReceiveLinkSpeed / 1000000) + L" ↑ " +

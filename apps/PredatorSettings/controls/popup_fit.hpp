@@ -47,10 +47,43 @@ inline void fit_scroll(HWND window, HWND anchor, unsigned dpi, RECT &area, int w
                   gdi_engine::scale(popup_limit - header, dpi), dpi);
 }
 
-// Aplica el desplazamiento a una fila; false si no cabe entera y debe ocultarse.
-inline bool scroll_row(const gdi_engine::ScrollBar &bar, int &top, int height, int header) {
-    top -= bar.position();
-    return !bar.visible() || (top >= header && top + height <= popup_limit);
+// Coloca un control del cuerpo desplazable. Lo que sobresale se recorta en vez de ocultarse,
+// así no quedan huecos. left y width en píxeles; top, height y header, lógicos.
+// Termina el cambio con redraw_popup: aquí no se pinta nada, para no parpadear.
+inline void place_row(HWND control, const gdi_engine::ScrollBar &bar, const RECT &area, unsigned dpi, int left,
+                      int top, int width, int height, int header, bool used) noexcept {
+    const int y = area.top + gdi_engine::scale(top - bar.position(), dpi);
+    const int tall = gdi_engine::scale(height, dpi);
+    int from = 0, to = tall;
+    if (bar.visible()) {
+        const int view_top = area.top + gdi_engine::scale(header, dpi) - y;
+        const int view_bottom = area.top + gdi_engine::scale(popup_limit, dpi) - y;
+        if (view_top > from)
+            from = view_top;
+        if (view_bottom < to)
+            to = view_bottom;
+    }
+    const bool visible = used && to > from;
+    if (visible) {
+        HRGN region = from > 0 || to < tall ? CreateRectRgn(0, from, width, to) : nullptr;
+        if (!SetWindowRgn(control, region, FALSE) && region)
+            DeleteObject(region);
+    }
+    RECT now{};
+    GetWindowRect(control, &now);
+    MapWindowPoints(nullptr, GetParent(control), reinterpret_cast<POINT *>(&now), 2);
+    const bool shown = (GetWindowLongPtrW(control, GWL_STYLE) & WS_VISIBLE) != 0;
+    if (shown == visible && (!visible || (now.left == left && now.top == y && now.right - now.left == width &&
+                                          now.bottom - now.top == tall)))
+        return; // Sin cambios: no cierra el aviso emergente.
+    SetWindowPos(control, nullptr, left, y, width, tall,
+                 SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW | SWP_NOCOPYBITS |
+                     (visible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
+}
+
+// Pinta de una vez la ventana y sus controles ya colocados.
+inline void redraw_popup(HWND window) noexcept {
+    RedrawWindow(window, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
 }
 
 inline bool popup_scrolled(UINT m, WPARAM w, LPARAM l, gdi_engine::ScrollBar &bar) {

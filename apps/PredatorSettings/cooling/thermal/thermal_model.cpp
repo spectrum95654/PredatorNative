@@ -29,7 +29,7 @@ bool valid(const Profile &p) {
     return valid_channels(p.channels) && valid_name(p.name) &&
            std::find(intervals.begin(), intervals.end(), p.seconds) != intervals.end() &&
            std::find(quantizers.begin(), quantizers.end(), p.quant) != quantizers.end() &&
-           p.hysteresis >= 1 && p.hysteresis <= max_hysteresis &&
+           p.hysteresis >= 1 && p.hysteresis <= max_hysteresis && p.ramp_up <= max_ramp && p.ramp_down <= max_ramp &&
            std::find(rise_delays.begin(), rise_delays.end(), p.rise) != rise_delays.end() && valid_curve(p.cpu) && valid_curve(p.gpu);
 }
 
@@ -176,7 +176,14 @@ Profile decode_profile(std::string_view s) {
                 p.channels = number(config);
             else {
                 p.channels = number(take(config, ','));
-                p.rise = number(config);
+                // Las rampas son opcionales: los perfiles anteriores usan 10 y 2.
+                if (config.find(',') == config.npos)
+                    p.rise = number(config);
+                else {
+                    p.rise = number(take(config, ','));
+                    p.ramp_up = number(take(config, ','));
+                    p.ramp_down = number(config);
+                }
             }
         }
     }
@@ -192,7 +199,7 @@ std::string encode_profile(const Profile &p) {
     if (!valid(p))
         throw std::runtime_error("Thermal profile");
     return std::to_string(p.seconds) + "," + std::to_string(p.quant) + "," + std::to_string(p.hysteresis) +
-           "," + std::to_string(p.channels) + "," + std::to_string(p.rise) + "|" + p.name + "|" + encode_curve(p.cpu) + "|" +
+           "," + std::to_string(p.channels) + "," + std::to_string(p.rise) + "," + std::to_string(p.ramp_up) + "," + std::to_string(p.ramp_down) + "|" + p.name + "|" + encode_curve(p.cpu) + "|" +
            encode_curve(p.gpu);
 }
 

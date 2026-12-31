@@ -143,33 +143,3 @@ void read_networks(HANDLE wlan, const GUID &adapter, std::vector<Network> &netwo
     });
 }
 } // namespace wifi_popup
-
-namespace wifi_popup {
-std::wstring link_summary(const GUID &adapter) {
-    HANDLE wlan{};
-    DWORD version = 0;
-    if (WlanOpenHandle(2, nullptr, &version, &wlan) != ERROR_SUCCESS)
-        return {};
-    PWLAN_CONNECTION_ATTRIBUTES link = nullptr;
-    DWORD size = 0;
-    const DWORD error = WlanQueryInterface(wlan, &adapter, wlan_intf_opcode_current_connection, nullptr, &size,
-                                           reinterpret_cast<PVOID *>(&link), nullptr);
-    std::wstring result;
-    if (error == ERROR_SUCCESS && link && link->isState == wlan_interface_state_connected) {
-        const auto &association = link->wlanAssociationAttributes;
-        wchar_t ssid[DOT11_SSID_MAX_LENGTH + 1]{};
-        const int converted = MultiByteToWideChar(CP_UTF8, 0,
-                                                  reinterpret_cast<const char *>(association.dot11Ssid.ucSSID),
-                                                  static_cast<int>(association.dot11Ssid.uSSIDLength), ssid,
-                                                  DOT11_SSID_MAX_LENGTH);
-        if (converted > 0)
-            result = std::wstring(ssid, converted) + L" · " +
-                     std::to_wstring(association.wlanSignalQuality) + L" %";
-    }
-    if (link)
-        WlanFreeMemory(link);
-    WlanCloseHandle(wlan, nullptr);
-    return result;
-}
-
-} // namespace wifi_popup

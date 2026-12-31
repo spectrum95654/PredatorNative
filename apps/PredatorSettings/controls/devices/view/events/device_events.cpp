@@ -33,18 +33,30 @@ bool Panel::message(HWND, UINT m, WPARAM w, LPARAM l, LRESULT &out, void *p) noe
     auto &s = *static_cast<Panel *>(p);
     try {
         if (m == WM_DRAWITEM) {
-            s.draw(*reinterpret_cast<const DRAWITEMSTRUCT *>(l));
+            gdi_engine::paint_owner_item(*reinterpret_cast<const DRAWITEMSTRUCT *>(l),
+                                         [&](const DRAWITEMSTRUCT &item) { s.draw(item); });
             out = TRUE;
             return true;
         }
         if (m == WM_COMMAND && HIWORD(w) == BN_CLICKED) {
             const int id = LOWORD(w) - 1000;
-            if (id >= 0 && static_cast<size_t>(id) < s.rows.size() && s.rows[id].item >= 0) {
+            if (id >= 0 && static_cast<size_t>(id) < s.rows.size()) {
                 const Row row = s.rows[id];
-                const Item &item = s.groups[row.group].items[row.item];
-                const auto identity = devices_core::Registry::identity(item.category, item.key);
-                s.expanded_id = s.expanded_id == identity ? std::wstring{} : identity;
+                if (row.item < 0) { // Un solo grupo desplegado; cambiar cierra también el dispositivo.
+                    s.open_group = s.open_group == row.group ? -1 : row.group;
+                    s.expanded_id.clear();
+                } else {
+                    const Item &item = s.groups[row.group].items[row.item];
+                    const auto identity = devices_core::Registry::identity(item.category, item.key);
+                    s.expanded_id = s.expanded_id == identity ? std::wstring{} : identity;
+                }
                 s.layout();
+                // Lo recién pulsado debe quedar a la vista tras plegar lo demás.
+                if (s.bar.visible() && (s.tops[id] - s.bar.position() < Panel::margin ||
+                                        s.tops[id] + s.row_height(id) - s.bar.position() > popup_limit)) {
+                    s.bar.set_position(s.tops[id] - Panel::margin);
+                    s.layout();
+                }
             }
             out = 0;
             return true;

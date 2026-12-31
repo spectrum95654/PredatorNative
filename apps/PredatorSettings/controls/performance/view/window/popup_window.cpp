@@ -18,9 +18,25 @@ void Panel::request() {
     } catch (...) {}
 }
 
-bool Panel::init(HWND h, RECT, unsigned, void *p) noexcept {
+bool Panel::init(HWND h, RECT area, unsigned dpi, void *p) noexcept {
     auto &s = *static_cast<Panel *>(p);
     s.window = h;
+    // Icono junto al título de la tarjeta de GPU; visible solo si hay integrada.
+    gdi_engine::ActionPresentation look;
+    look.custom_glyph = gdi_engine::Glyph::Refresh;
+    look.show_text = false;
+    look.layout.icon_size = 14;
+    look.layout.padding = 3;
+    s.swap = gdi_engine::create_action_button(h, swap_id, L"Ver GPU integrada", look);
+    if (s.swap) {
+        const int half = (MulDiv(area.right - area.left, 96, static_cast<int>(dpi)) - 8) / 2;
+        gdi_engine::set_action_presentation(s.swap, look);
+        gdi_engine::set_gdi_engine_tooltip(s.swap, L"Ver GPU integrada");
+        gdi_engine::place(s.swap, area.left + gdi_engine::scale(half + 8 + 96, dpi),
+                          area.top + gdi_engine::scale(8, dpi), gdi_engine::scale(28, dpi),
+                          gdi_engine::scale(24, dpi));
+        ShowWindow(s.swap, SW_HIDE);
+    }
     s.active = true;
     s.request();
     // Rates need two samples: the second one comes early.
@@ -43,6 +59,14 @@ bool Panel::message(HWND h, UINT m, WPARAM w, LPARAM, LRESULT &out, void *p) noe
         s.worker.join();
         s.shot = std::move(s.next);
         s.history.push(s.shot);
+        if (s.swap)
+            ShowWindow(s.swap, s.shot.gpu.integrated ? SW_SHOW : SW_HIDE);
+        InvalidateRect(h, nullptr, FALSE);
+    } else if (m == WM_COMMAND && LOWORD(w) == swap_id && HIWORD(w) == BN_CLICKED) {
+        s.integrated = !s.integrated;
+        const auto tip = s.integrated ? L"Ver GPU NVIDIA" : L"Ver GPU integrada";
+        SetWindowTextW(s.swap, tip);
+        gdi_engine::set_gdi_engine_tooltip(s.swap, tip);
         InvalidateRect(h, nullptr, FALSE);
     } else
         return false;
@@ -61,7 +85,7 @@ void show(HWND anchor, HFONT font) {
     gdi_engine::PopupPanelConfig config;
     config.title = L"Rendimiento";
     config.width = 580;
-    config.height = 414; // Contenido más el margen del panel
+    config.height = 392; // Contenido más el margen del panel
     config.right_align = false;
     config.prefer_above = true;
     config.context = &panel;

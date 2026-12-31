@@ -4,7 +4,13 @@
 #include <cstdint>
 
 namespace gpu_telemetry {
+// GPU integrada (Intel o AMD): mismos contadores, sin sensor de temperatura propio.
+struct Integrated {
+    std::optional<unsigned> utilization, three_d, decode, encode;
+    std::optional<uint64_t> shared_used, shared_total;
+};
 struct Sample {
+    std::optional<Integrated> integrated;
     std::optional<unsigned> temperature, utilization, three_d, decode, encode;
     std::optional<uint64_t> used, total, shared_used, shared_total;
     bool native_temperature_answered = false;

@@ -1,5 +1,7 @@
 // Iconos del estado de Perfiles, Refrigeración, Iluminación y Energía CPU junto a los vatios.
 #include "controls_panel.hpp"
+#include "app/lighting/effect_icons.hpp"
+#include "cpu/energy/profile_icons.hpp"
 #include "cooling/thermal/thermal_panel.hpp"
 #include "cpu/cpu_energy.hpp"
 #include "predator/power/fans.hpp"
@@ -17,6 +19,7 @@ ModuleState read_module_state() noexcept {
     try {
         const auto saved = preferences_store::load();
         state.lights_off = saved.lighting.muted;
+        state.effect = saved.lighting.devices[0].active; // Teclado.
         const auto scheme = cpu_energy::active();
         const auto current = cpu_energy::read(scheme, false);
         std::optional<cpu_presets::Values> defaults;
@@ -67,16 +70,19 @@ void Panel::draw_module_state(const DRAWITEMSTRUCT &item) {
         constexpr PG icons[]{PG::CoolingAuto, PG::CoolingMax, PG::CoolingManual};
         draw(1, icons[static_cast<unsigned>(*modules.cooling)], theme.text);
     }
-    if (modules.lights_off)
-        draw(2, PG::RgbDeviceKeyboard, *modules.lights_off ? theme.muted : theme.text);
-    if (modules.energy) {
-        // Con un solo icono, el color indica el plan: verde ahorra, ámbar da más rendimiento.
-        const auto i = *modules.energy;
-        const COLORREF ink = i >= 1 && i <= 3 ? gdi_engine::battery_status_ink(dark_ui::dark_mode)
-                             : i == 5 || i == 6
-                                 ? (dark_ui::dark_mode ? RGB(242, 191, 97) : RGB(160, 101, 0))
-                                 : theme.text;
-        draw(3, PG::ModuleCpuPower, ink);
+    if (modules.lights_off && modules.effect) {
+        // Icono del efecto del teclado; atenuado con las luces apagadas.
+        for (std::size_t i = 0; i < rgb::effects.size(); ++i)
+            if (rgb::effects[i] == *modules.effect)
+                gdi_engine::draw(item.hDC, item.rcItem.left + px(51), item.rcItem.top + px(8), px(14),
+                                 effect_icons[i], *modules.lights_off ? theme.muted : theme.text,
+                                 theme.surface);
+    }
+    if (modules.energy && *modules.energy <= cpu_presets::current_plan) {
+        // El mismo icono que el perfil tiene en Energía CPU.
+        const int left = item.rcItem.left + px(66), top = item.rcItem.top + px(1);
+        cpu_energy::profile_icons[*modules.energy](item.hDC, {left, top, left + px(14), top + px(14)},
+                                                   theme.text, theme.surface);
     }
 }
 }

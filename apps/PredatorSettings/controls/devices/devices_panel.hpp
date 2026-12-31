@@ -114,9 +114,10 @@ struct Panel {
         int group, item; // item < 0: título del grupo
     };
 
-    std::vector<Row> rows;
-    std::wstring expanded_id;
-    static constexpr int header_height = 36;
+    std::vector<Row> rows; // Una ventana en lines por cada fila.
+    int open_group = -1;   // Grupo desplegado; abre con todos plegados.
+    std::wstring expanded_id; // Dispositivo desplegado, como mucho uno.
+    static constexpr int margin = 4;
     static constexpr int panel_width = 430;
     int row_height(size_t index) const;
 

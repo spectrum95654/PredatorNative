@@ -1,23 +1,7 @@
 #include "../../../cpu_energy.hpp"
+#include "../../profile_icons.hpp"
 
 namespace cpu_energy {
-namespace {
-
-// Un icono por perfil, en el orden de cpu_presets::names; el último es "Plan actual".
-using dark_ui::PG;
-constexpr gdi_engine::DropdownIconPainter profile_icons[] = {
-    dark_ui::predator_action_icon<PG::ActionReset>,        // Predeterminado de Windows
-    dark_ui::predator_action_icon<PG::ExtraUsbPd>,         // Powerbank
-    dark_ui::predator_action_icon<PG::LevelLowest>,        // Ahorro máximo
-    dark_ui::predator_action_icon<PG::LevelLow>,           // Eficiencia
-    dark_ui::predator_action_icon<PG::LevelMedium>,        // Equilibrado
-    dark_ui::predator_action_icon<PG::LevelHigh>,          // Rendimiento
-    dark_ui::predator_action_icon<PG::LevelHighest>,       // Máximo rendimiento
-    dark_ui::predator_action_icon<PG::ActionGear>,         // Personalizado 1
-    dark_ui::predator_action_icon<PG::ActionGear>,         // Personalizado 2
-    dark_ui::predator_action_icon<PG::ModuleCpuPower>};    // Plan actual
-static_assert(std::size(profile_icons) == cpu_presets::current_plan + 1);
-} // namespace
 
 // Reads preferences and the active plan each time the tab becomes visible.
 void Panel::load() {

@@ -15,7 +15,7 @@ using Microsoft::WRL::ComPtr;
 
 // DXGI inventory revived from v0.4.2; select exactly one NVIDIA adapter
 // (this application's target is the PHN16-73, not GPU index zero).
-std::optional<DXGI_ADAPTER_DESC1> adapter() {
+std::optional<DXGI_ADAPTER_DESC1> adapter(bool integrated = false) {
     ComPtr<IDXGIFactory1> f;
     if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(f.GetAddressOf()))))
         return {};
@@ -30,8 +30,11 @@ std::optional<DXGI_ADAPTER_DESC1> adapter() {
         DXGI_ADAPTER_DESC1 d{};
         if (FAILED(a->GetDesc1(&d)))
             continue;
-        if (d.VendorId != 0x10de || (d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE))
+        const bool wanted = integrated ? d.VendorId == 0x8086 || d.VendorId == 0x1002 : d.VendorId == 0x10de;
+        if (!wanted || (d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE))
             continue;
+        if (integrated)
+            return d;
         if (result)
             return {};
         result = d;
@@ -63,11 +66,12 @@ template <class Fn> void array(PDH_HCOUNTER h, DWORD format, Fn fn) {
 struct Meter::Impl {
     PDH_HQUERY query = nullptr;
     PDH_HCOUNTER engine = nullptr, dedicated = nullptr, shared = nullptr;
-    std::optional<DXGI_ADAPTER_DESC1> gpu;
+    std::optional<DXGI_ADAPTER_DESC1> gpu, igpu;
 
     Impl() {
         gpu = adapter();
-        if (!gpu || PdhOpenQueryW(nullptr, 0, &query) != ERROR_SUCCESS)
+        igpu = adapter(true);
+        if ((!gpu && !igpu) || PdhOpenQueryW(nullptr, 0, &query) != ERROR_SUCCESS)
             return;
         auto add = [&](const wchar_t *path, PDH_HCOUNTER &counter) {
             if (PdhAddEnglishCounterW(query, path, 0, &counter) != ERROR_SUCCESS)
@@ -93,18 +97,20 @@ Sample Meter::Read() {
         if (!impl_)
             impl_ = std::make_unique<Impl>();
         auto &m = *impl_;
-        if (!m.gpu) {
+        if (!m.gpu)
             out.native_temperature_answered = true;
+        if (!m.gpu && !m.igpu)
             return out;
+        if (m.gpu) {
+            out.total = m.gpu->DedicatedVideoMemory;
+            out.shared_total = m.gpu->SharedSystemMemory;
         }
-        const auto &d = *m.gpu;
-        out.total = d.DedicatedVideoMemory;
-        out.shared_total = d.SharedSystemMemory;
-
+        if (m.igpu) {
+            out.integrated.emplace();
+            out.integrated->shared_total = m.igpu->SharedSystemMemory;
+        }
         if (!m.query || PdhCollectQueryData(m.query) != ERROR_SUCCESS)
             return out;
-        const uint32_t high = static_cast<uint32_t>(d.AdapterLuid.HighPart),
-                       low = static_cast<uint32_t>(d.AdapterLuid.LowPart);
         std::vector<std::pair<EngineKey, double>> rows, three_d, decode, encode;
         array(m.engine, PDH_FMT_DOUBLE | PDH_FMT_NOCAP100,
               [&](const std::wstring &name, const PDH_FMT_COUNTERVALUE &v) {
@@ -118,11 +124,10 @@ Sample Meter::Read() {
                           encode.emplace_back(*k, v.doubleValue);
                   }
               });
-        out.utilization = busiest(rows, high, low);
-        out.three_d = busiest(three_d, high, low);
-        out.decode = busiest(decode, high, low);
-        out.encode = busiest(encode, high, low);
-        auto memory = [&](PDH_HCOUNTER counter) -> std::optional<uint64_t> {
+        // Los mismos contadores sirven para las dos GPU; se separan por su LUID.
+        auto memory = [&](PDH_HCOUNTER counter, const DXGI_ADAPTER_DESC1 &d) -> std::optional<uint64_t> {
+            const auto high = static_cast<uint32_t>(d.AdapterLuid.HighPart),
+                       low = static_cast<uint32_t>(d.AdapterLuid.LowPart);
             std::optional<uint64_t> value;
             bool ambiguous = false;
             array(counter, PDH_FMT_LARGE, [&](const std::wstring &name, const PDH_FMT_COUNTERVALUE &v) {
@@ -136,8 +141,23 @@ Sample Meter::Read() {
             });
             return ambiguous ? std::nullopt : value;
         };
-        out.used = memory(m.dedicated);
-        out.shared_used = memory(m.shared);
+        auto engines = [&](auto &target, const DXGI_ADAPTER_DESC1 &d) {
+            const auto high = static_cast<uint32_t>(d.AdapterLuid.HighPart),
+                       low = static_cast<uint32_t>(d.AdapterLuid.LowPart);
+            target.utilization = busiest(rows, high, low);
+            target.three_d = busiest(three_d, high, low);
+            target.decode = busiest(decode, high, low);
+            target.encode = busiest(encode, high, low);
+        };
+        if (m.gpu) {
+            engines(out, *m.gpu);
+            out.used = memory(m.dedicated, *m.gpu);
+            out.shared_used = memory(m.shared, *m.gpu);
+        }
+        if (m.igpu) {
+            engines(*out.integrated, *m.igpu);
+            out.integrated->shared_used = memory(m.shared, *m.igpu);
+        }
     } catch (...) {}
     return out;
 }

@@ -18,7 +18,7 @@ Esta actualización inicia la evolución del apartado de dispositivos a un inven
 | Bluetooth | Dispositivos autenticados/recordados y conectados; el estado distingue conectado de emparejado-desconectado. |
 | Pantallas | `QueryDisplayConfig`, nombre amigable, ruta de dispositivo, resolución y frecuencia; fallback a `EnumDisplayDevices`. |
 | Audio | Entradas, salidas y dispositivo predeterminado mediante el `Audio::Session` existente. |
-| Red | Adaptadores activos e inactivos, tipo, IPv4, MAC, velocidades de enlace y SSID/calidad para Wi-Fi a través de `wifi_popup::link_summary`. |
+| Red | Adaptadores activos e inactivos, tipo, IPv4, MAC y velocidades de enlace. |
 | Almacenamiento | Discos físicos consultados con `IOCTL_STORAGE_QUERY_PROPERTY` y volúmenes lógicos separados con GUID de volumen, letra, etiqueta y espacio libre/total. |
 | USB4 / Thunderbolt | Se conserva el criterio de detección de `USB4DEVICEROUTER` y se incorporan los metadatos comunes. |
 | Impresoras y escáneres | Clases PnP `Printer` e `Image`; los dispositivos de imagen con servicio `usbvideo` se clasifican como cámaras. |

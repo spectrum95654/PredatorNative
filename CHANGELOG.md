@@ -1,3 +1,25 @@
+# v0.6.95 — Alertas de temperatura con el tema del motor
+
+- Rendimiento: el aviso desde 80 °C y la alerta desde 90 °C usan `notice_ink` de GDIEngine y respetan el contraste alto.
+- Pendiente: compilación MSVC y validación visual en el equipo.
+
+# v0.6.94 — Dispositivos plegables, desplazamiento e iconos de estado
+
+- Rendimiento y Dispositivos conectados se abren sin encabezado.
+- Dispositivos conectados: grupos y dispositivos plegados, uno desplegado a la vez; sin SSID ni señal Wi-Fi.
+- Dispositivos, Wi-Fi y Bluetooth: al desplazarse, las filas se recortan en vez de ocultarse y se repintan de una vez.
+- Controles: el icono de Iluminación es el del efecto del teclado y el de Energía CPU, el de su perfil.
+- Pendiente: compilación MSVC y validación visual en el equipo.
+
+# v0.6.93 — Rampas térmicas, espera de lecturas y GPU integrada
+
+- Térmico: "Rampa de subida" y "Rampa de bajada" por perfil, de 0 a 10 %/s (0 = sin rampa); por defecto 10 y 2.
+- Térmico: no toca los ventiladores hasta leer CPU y GPU (o la CPU en su lugar).
+- Térmico: tras suspender se restaura si "Inicio auto" está activo; si no, los ventiladores quedan en AUTO.
+- Rendimiento: un icono en la tarjeta de GPU alterna entre NVIDIA e integrada.
+- Versiones anteriores no leen los perfiles térmicos guardados con esta.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.92 — Flechas en los planes de Energía CPU
 
 - De Ahorro máximo a Máximo rendimiento: flechas hacia abajo, igual y hacia arriba, distintas de los iconos de Perfiles.

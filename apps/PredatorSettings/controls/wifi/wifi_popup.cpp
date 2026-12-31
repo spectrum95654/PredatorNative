@@ -42,6 +42,7 @@ struct Panel {
     std::vector<Label> labels;
     std::wstring status, notice, link, tips[rows];
     int labelled[rows]{}, link_top = -1, status_top = -1, notice_top = -1, more_count = 0;
+    int wide = 360, content = 0, more_top = -1, tops[rows]{}; // Disposición calculada por refresh.
 };
 
 // Llega desde un hilo de Windows: solo avisa a la ventana.
@@ -140,6 +141,26 @@ void button_look(HWND b, const wchar_t *text, gdi_engine::Glyph glyph, bool on =
     gdi_engine::set_action_presentation(b, look);
 }
 
+// Solo mueve: el desplazamiento no vuelve a consultar Windows.
+void arrange(Panel &p) {
+    fit_scroll(p.window, p.anchor, p.dpi, p.area, p.wide, p.content, 32, p.bar);
+    const int wide = p.wide;
+    put(p, p.power, true, wide - gdi_engine::switch_width, 0, gdi_engine::switch_width, 28);
+    put(p, p.scan, !p.off && p.ready, 0, 0, 32, 28);
+    auto row = [&](HWND control, bool used, int left, int top, int width) {
+        place_row(control, p.bar, p.area, p.dpi, p.area.left + gdi_engine::scale(left, p.dpi), top,
+                  gdi_engine::scale(width, p.dpi), 28, 32, used);
+    };
+    for (int i = 0; i < rows; ++i) {
+        const bool used = i < static_cast<int>(p.visible.size());
+        const int top = used ? p.tops[i] : 0;
+        row(p.line[i], used, 0, top, wide - button_width - 6);
+        row(p.action[i], used, wide - button_width, top, button_width);
+    }
+    row(p.more, p.more_top >= 0, 0, p.more_top, 130);
+    redraw_popup(p.window);
+}
+
 void refresh(Panel &p) {
     const int radio = p.radios.Read(false);
     const bool switching = radio >= 0 && p.radios.Busy();
@@ -196,12 +217,13 @@ void refresh(Panel &p) {
         p.notice_top = y;
         y += 22;
     }
-    fit_scroll(p.window, p.anchor, p.dpi, p.area, wide, y + 4, 32, p.bar);
+    p.wide = wide;
+    p.content = y + 4;
+    p.more_top = more_top;
+    std::copy(std::begin(tops), std::end(tops), std::begin(p.tops));
 
-    put(p, p.power, true, wide - gdi_engine::switch_width, 0, gdi_engine::switch_width, 28);
     gdi_engine::set_toggle(p.power, p.off == switching);
     gdi_engine::set_native_enabled(p.power, radio >= 0 && !switching);
-    put(p, p.scan, !p.off && p.ready, 0, 0, 32, 28);
     gdi_engine::set_native_enabled(p.scan, !p.scanning);
     for (int i = 0; i < rows; ++i) {
         const bool used = i < static_cast<int>(p.visible.size());
@@ -217,22 +239,18 @@ void refresh(Panel &p) {
                 button_look(p.action[i], label == 2 ? L"Desconectar" : L"Conectar", gdi_engine::Glyph::Wifi,
                             label == 2);
             }
-            SetWindowTextW(p.line[i], (p.visible[i].name + L" " + meta_of(p.visible[i])).c_str());
+            const std::wstring name = p.visible[i].name + L" " + meta_of(p.visible[i]);
+            wchar_t current[160]{};
+            GetWindowTextW(p.line[i], current, 160);
+            if (name.compare(0, 159, current) != 0)
+                SetWindowTextW(p.line[i], name.c_str()); // Nombre accesible.
         }
-        int top = used ? tops[i] : 0;
-        const bool in = scroll_row(p.bar, top, 28, 32) && used;
-        put(p, p.line[i], in, 0, top, wide - button_width - 6, 28);
-        put(p, p.action[i], in, wide - button_width, top, button_width, 28);
-        InvalidateRect(p.line[i], nullptr, FALSE);
     }
     if (more_top >= 0) {
         const auto text = p.expanded ? std::wstring(L"Ver menos") : L"Ver " + std::to_wstring(p.more_count) + L" más";
         button_look(p.more, text.c_str(), p.expanded ? gdi_engine::Glyph::ArrowUp : gdi_engine::Glyph::ArrowDown);
     }
-    int top = more_top;
-    const bool in = scroll_row(p.bar, top, 28, 32) && more_top >= 0;
-    put(p, p.more, in, 0, top, 130, 28);
-    InvalidateRect(p.window, nullptr, FALSE);
+    arrange(p);
 }
 
 void connect(Panel &p, const Network &n) {
@@ -387,7 +405,7 @@ bool message(HWND, UINT m, WPARAM w, LPARAM l, LRESULT &out, void *context) noex
             const int i = static_cast<int>(d.CtlID) - line_id;
             if (i < 0 || i >= static_cast<int>(p.visible.size()))
                 return false;
-            draw_row(p, d, p.visible[i]);
+            gdi_engine::paint_owner_item(d, [&](const DRAWITEMSTRUCT &item) { draw_row(p, item, p.visible[i]); });
             out = TRUE;
             return true;
         }
@@ -404,6 +422,9 @@ bool message(HWND, UINT m, WPARAM w, LPARAM l, LRESULT &out, void *context) noex
             else
                 return false;
         } else if (popup_scrolled(m, w, l, p.bar)) {
+            arrange(p);
+            out = 0;
+            return true;
         } else if (m == wlan_changed) {
             if (w == wlan_notification_acm_scan_complete)
                 p.scanning = false;

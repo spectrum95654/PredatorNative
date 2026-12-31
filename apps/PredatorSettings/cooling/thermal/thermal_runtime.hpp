@@ -68,6 +68,10 @@ unsigned optional_temperature(unsigned selector) noexcept;
 class Controller {
     thermal_model::Control cpu, gpu;
     std::optional<unsigned> sent_cpu, sent_gpu;
+    std::optional<unsigned> goal_cpu, goal_gpu; // velocidad pedida; la rampa la alcanza
+    unsigned ramp_up = 0, ramp_down = 0;
+    uint64_t ramp_tick = 0;
+    bool ready = false; // ya hubo lectura de CPU y de GPU (o la de CPU en su lugar)
     uint64_t next_curve = 0, interval;
     unsigned target, mask = 0;
     bool waiting = false, mode_known = false;
@@ -98,12 +102,18 @@ public:
     WPARAM sample(bool visible);
 
     void transient_failure() noexcept;
+
+    // Tras suspender: conexión nueva, espera lecturas y vuelve a escribir todo.
+    void resume() noexcept;
+
+    // Devuelve los ventiladores a AUTO.
+    void release() noexcept;
 };
 
 struct Receiver {
     HANDLE event{};
     Controller *control{};
-    bool wake = false;
+    bool wake = false, resumed = false;
 };
 
 LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l);

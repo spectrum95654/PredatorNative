@@ -137,6 +137,8 @@ void Controller::clear() {
     mask = 0;
     sent_cpu.reset();
     sent_gpu.reset();
+    goal_cpu.reset();
+    goal_gpu.reset();
     cpu.initialized = gpu.initialized = false;
     next_curve = 0;
 }
@@ -147,6 +149,23 @@ Controller::Controller(const thermal_model::Profile &p) : cpu{thermal_model::com
     if (!thermal_model::valid(p))
         throw std::invalid_argument("Thermal profile");
     cpu.rise = gpu.rise = p.rise;
+    ramp_up = p.ramp_up;
+    ramp_down = p.ramp_down;
+}
+
+void Controller::resume() noexcept {
+    reconnect();
+    clear();
+    mode_known = ready = false;
+}
+
+void Controller::release() noexcept {
+    try {
+        predator::OperationLock lock;
+        reconnect();
+        request_auto();
+        clear();
+    } catch (...) {}
 }
 
 bool Controller::idle() const noexcept {
@@ -168,6 +187,8 @@ void Controller::apply(const thermal_model::Profile &p) {
     gpu = next_gpu;
     interval = static_cast<uint64_t>(p.seconds) * 1000;
     target = p.channels;
+    ramp_up = p.ramp_up;
+    ramp_down = p.ramp_down;
     next_curve = 0;
 }
 
@@ -186,13 +207,23 @@ WPARAM Controller::sample(bool visible) {
         return 7;
     }
     // Selected readings are the only ones needed by the controller. Display-only reads cannot stop it.
-    const auto a = ((target & 1u) || visible) ? optional_temperature(0x101) : 0u;
-    auto b = ((target & 2u) || visible) ? optional_temperature(0xa01) : 0u;
+    // Antes de tocar los ventiladores se comprueban las dos.
+    const bool need_cpu = (target & 1u) || visible || !ready;
+    const auto a = need_cpu ? optional_temperature(0x101) : 0u;
+    auto b = ((target & 2u) || visible || !ready) ? optional_temperature(0xa01) : 0u;
     telemetry.cpu = a;
     telemetry.gpu = b;
-    // Sin lectura de GPU, su curva sigue a la temperatura de la CPU.
-    if ((target & 2u) && !thermal_model::valid_temperature(b))
-        b = (target & 1u) || visible ? a : optional_temperature(0x101);
+    // Sin lectura de GPU, su curva sigue a la temperatura de la CPU; vuelve a la GPU en cuanto responde.
+    if (((target & 2u) || !ready) && !thermal_model::valid_temperature(b))
+        b = need_cpu ? a : optional_temperature(0x101);
+    if (!ready) {
+        if (!thermal_model::valid_temperature(a) || !thermal_model::valid_temperature(b)) {
+            if (visible && view_visible())
+                telemetry.system = optional_temperature(0x301);
+            return target ? 4 : 7;
+        }
+        ready = true;
+    }
     // Un canal manual sin ninguna lectura conserva su última velocidad.
     const bool hold_cpu =
         (target & 1u) && !thermal_model::valid_temperature(a) && (mask & 1u) && sent_cpu;
@@ -202,14 +233,32 @@ WPARAM Controller::sample(bool visible) {
         thermal_model::available_channels(target, a, b) | (hold_cpu ? 1u : 0u) | (hold_gpu ? 2u : 0u);
     const auto now = GetTickCount64();
     const bool due = now >= next_curve;
-    if (sent_cpu)
-        cpu.last = *sent_cpu;
-    if (sent_gpu)
-        gpu.last = *sent_gpu;
+    // El filtro y la histéresis comparan con la velocidad pedida, no con la que va subiendo.
+    if (goal_cpu)
+        cpu.last = *goal_cpu;
+    if (goal_gpu)
+        gpu.last = *goal_gpu;
     const auto c = !(wanted & 1u) ? 0u : hold_cpu ? *sent_cpu : cpu.sample(a);
     const auto g = !(wanted & 2u) ? 0u : hold_gpu ? *sent_gpu : gpu.sample(b);
-    bool change_cpu = (wanted & 1u) && (!sent_cpu || thermal_model::write_due(c, *sent_cpu, due));
-    bool change_gpu = (wanted & 2u) && (!sent_gpu || thermal_model::write_due(g, *sent_gpu, due));
+    if ((wanted & 1u) && (hold_cpu || !goal_cpu || thermal_model::write_due(c, *goal_cpu, due)))
+        goal_cpu = c;
+    if ((wanted & 2u) && (hold_gpu || !goal_gpu || thermal_model::write_due(g, *goal_gpu, due)))
+        goal_gpu = g;
+    // Un paso de rampa por segundo aunque un mensaje despierte antes al bucle.
+    const bool step = now - ramp_tick >= 900;
+    if (step)
+        ramp_tick = now;
+    auto next_value = [&](const std::optional<unsigned> &sent, unsigned goal) {
+        if (!sent)
+            return goal;
+        if ((goal > *sent ? ramp_up : ramp_down) && !step)
+            return *sent;
+        return thermal_model::ramp(*sent, goal, ramp_up, ramp_down);
+    };
+    auto out_c = (wanted & 1u) ? next_value(sent_cpu, *goal_cpu) : 0u;
+    auto out_g = (wanted & 2u) ? next_value(sent_gpu, *goal_gpu) : 0u;
+    bool change_cpu = (wanted & 1u) && (!sent_cpu || out_c != *sent_cpu);
+    bool change_gpu = (wanted & 2u) && (!sent_gpu || out_g != *sent_gpu);
     const bool transition = !mode_known || wanted != mask;
     if (transition) {
         // A partial command may leave the other channel unchanged; release previous manual mode first.
@@ -224,24 +273,28 @@ WPARAM Controller::sample(bool visible) {
             clear();
             change_cpu = (wanted & 1u) != 0;
             change_gpu = (wanted & 2u) != 0;
+            if (change_cpu)
+                goal_cpu = out_c = c;
+            if (change_gpu)
+                goal_gpu = out_g = g;
         }
         mode_known = true;
     }
     if (change_cpu)
-        write(predator::ManualFan::Cpu, c, sent_cpu);
+        write(predator::ManualFan::Cpu, out_c, sent_cpu);
     if (change_gpu)
-        write(predator::ManualFan::Gpu, g, sent_gpu);
+        write(predator::ManualFan::Gpu, out_g, sent_gpu);
     if (transition && wanted) {
         call(L"SetGamingFanBehavior", predator::fan_manual_command(fan(wanted)), true);
         mask = wanted;
     }
     if (sent_cpu) {
-        cpu.last = *sent_cpu;
+        cpu.last = goal_cpu.value_or(*sent_cpu);
         cpu.initialized = true;
         telemetry.cpu_percent = *sent_cpu;
     }
     if (sent_gpu) {
-        gpu.last = *sent_gpu;
+        gpu.last = goal_gpu.value_or(*sent_gpu);
         gpu.initialized = true;
         telemetry.gpu_percent = *sent_gpu;
     }
@@ -282,6 +335,10 @@ LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
             if (r->control && r->control->idle())
                 r->wake = true;
             return 0;
+        }
+        if (m == WM_POWERBROADCAST && w == PBT_APMRESUMEAUTOMATIC && r->control) {
+            r->resumed = r->wake = true;
+            return TRUE;
         }
         if (m == WM_QUERYENDSESSION)
             return TRUE;
@@ -367,6 +424,15 @@ int run(HINSTANCE inst) {
         bool failed = false;
         try {
             while (WaitForSingleObject(event.h, 0) == WAIT_TIMEOUT) {
+                if (receiver.resumed) {
+                    receiver.resumed = false;
+                    // Se restaura solo con "Inicio auto"; si no, queda en AUTO.
+                    if (!auto_start()) {
+                        control.release();
+                        break;
+                    }
+                    control.resume();
+                }
                 WPARAM next = 0;
                 try {
                     next = control.sample(view_visible());

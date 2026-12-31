@@ -10,6 +10,8 @@
 #include "predator/power/sensors.hpp"
 #include "predator/wmi/wmi.hpp"
 #include <GDIChart.hpp>
+#include <GDIControls.hpp>
+#include <GDINativeHost.hpp>
 #include <GDIPopup.hpp>
 #include <GDIPredator.hpp>
 #include <pdh.h>
@@ -65,7 +67,7 @@ struct History {
 };
 
 struct Histories {
-    History cpu, gpu, received, sent, read, written;
+    History cpu, gpu, integrated, received, sent, read, written;
 
     void push(const Snapshot &s) {
         auto kilo = [](const std::optional<std::uint64_t> &v) {
@@ -73,6 +75,8 @@ struct Histories {
         };
         cpu.push(s.cpu ? std::optional<std::uint64_t>(*s.cpu) : std::nullopt);
         gpu.push(s.gpu.utilization ? std::optional<std::uint64_t>(*s.gpu.utilization) : std::nullopt);
+        const auto &i = s.gpu.integrated;
+        integrated.push(i && i->utilization ? std::optional<std::uint64_t>(*i->utilization) : std::nullopt);
         received.push(kilo(s.received));
         sent.push(kilo(s.sent));
         read.push(kilo(s.read));
@@ -123,6 +127,7 @@ public:
 struct Panel {
     static constexpr UINT_PTR timer = 0x5046;
     static constexpr UINT sample_message = WM_APP + 0x3A1;
+    static constexpr int swap_id = 1;
     HFONT font;
     HWND window = nullptr;
     std::atomic<bool> active{false};
@@ -130,6 +135,8 @@ struct Panel {
     Collector collector;
     Snapshot shot, next;
     Histories history;
+    HWND swap = nullptr;    // alterna la tarjeta entre NVIDIA e integrada
+    bool integrated = false;
 
     void request();
 

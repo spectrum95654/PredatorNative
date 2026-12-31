@@ -1,4 +1,5 @@
 // Iluminación: colores, valores numéricos y vista previa.
+#include "effect_icons.hpp"
 #include <algorithm>
 #include <cmath>
 #include "app/app.hpp"
@@ -291,12 +292,8 @@ void draw_rgb_preview(const DRAWITEMSTRUCT &d) {
 }
 
 void style_effect_button(int i, bool selected) {
-    static constexpr gdi_engine::Glyph icons[] = {
-        gdi_engine::Glyph::Edit,      gdi_engine::Glyph::Rectangle, gdi_engine::Glyph::Wind,
-        gdi_engine::Glyph::Palette,   gdi_engine::Glyph::Activity,  gdi_engine::Glyph::NextTrack,
-        gdi_engine::Glyph::Maximize,  gdi_engine::Glyph::LiftOff,   gdi_engine::Glyph::Rain};
     gdi_engine::ActionPresentation look;
-    look.custom_glyph = icons[i];
+    look.custom_glyph = effect_icons[i];
     look.selected = selected;
     look.layout.icon_size = 16;
     look.layout.padding = 4;

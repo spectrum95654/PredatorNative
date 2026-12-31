@@ -22,6 +22,14 @@ inline constexpr std::array<unsigned, 4> quantizers{1, 2, 5, 10};
 // Filtro de picos: segundos que debe sostenerse una subida (0 = apagado).
 inline constexpr std::array<unsigned, 8> rise_delays{0, 2, 3, 5, 10, 15, 20, 30};
 inline constexpr unsigned max_hysteresis = 10;
+inline constexpr unsigned max_ramp = 10; // %/s; 0 = sin rampa
+
+// Acerca la velocidad enviada a la pedida, como mucho `up` o `down` puntos por paso de 1 s.
+inline constexpr unsigned ramp(unsigned current, unsigned goal, unsigned up, unsigned down) noexcept {
+    if (goal > current)
+        return up && goal - current > up ? current + up : goal;
+    return down && current - goal > down ? current - down : goal;
+}
 inline constexpr std::array<const char *, 4> names{"Silencioso", "Equilibrado", "Gaming", "Intensivo"};
 
 Curve default_curve();
@@ -32,6 +40,7 @@ struct Profile {
     Curve cpu = default_curve(), gpu = default_curve();
     unsigned channels = 3;
     unsigned rise = 3;
+    unsigned ramp_up = 10, ramp_down = 2;
 };
 
 struct Settings {

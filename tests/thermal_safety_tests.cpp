@@ -8,6 +8,14 @@ void check(bool value) {
         throw std::runtime_error("Thermal safety policy failed");
 }
 
+// Deja solo los primeros `count` números de la cabecera del perfil, como en versiones anteriores.
+static std::string keep_fields(const std::string &text, int count) {
+    std::size_t at = 0;
+    while (count--)
+        at = text.find_first_of(",|", at + 1);
+    return text.substr(0, at) + text.substr(text.find('|'));
+}
+
 int main() {
     check(safety_period_ms == 1000);
     check(!valid_temperature(0) && valid_temperature(1) && valid_temperature(65) && valid_temperature(75) &&
@@ -34,7 +42,7 @@ int main() {
     }
     p.channels = 3;
     auto old = encode_profile(p);
-    old.erase(old.find(",3|"), 2);
+    old = keep_fields(old, 3); // formato sin canales
     check(decode_profile(old).channels == 3);
     p.channels = 4;
     check(!valid(p));
@@ -76,9 +84,27 @@ int main() {
         const auto text = encode_profile(q);
         check(decode_profile(text).rise == 30 && decode_profile(text).hysteresis == 10);
         auto before = text;
-        before.erase(before.find(",30|"), 3);
+        before = keep_fields(before, 4); // formato sin filtro
         check(decode_profile(before).rise == 3);
         q.rise = 4;
+        check(!valid(q));
+    }
+    { // Rampa: sube y baja por pasos; 0 salta directo.
+        check(ramp(30, 90, 10, 2) == 40 && ramp(85, 90, 10, 2) == 90 && ramp(30, 90, 0, 2) == 90);
+        check(ramp(90, 30, 10, 2) == 88 && ramp(31, 30, 10, 2) == 30 && ramp(90, 30, 10, 0) == 30);
+    }
+    { // Perfiles sin los campos de rampa.
+        Profile q;
+        q.name = "a";
+        q.ramp_up = 0;
+        q.ramp_down = 7;
+        const auto text = encode_profile(q);
+        check(decode_profile(text).ramp_up == 0 && decode_profile(text).ramp_down == 7);
+        auto before = text;
+        before.erase(before.find(",0,7|"), 4);
+        check(decode_profile(before).rise == q.rise && decode_profile(before).ramp_up == 10 &&
+              decode_profile(before).ramp_down == 2);
+        q.ramp_up = 11;
         check(!valid(q));
     }
     std::cout

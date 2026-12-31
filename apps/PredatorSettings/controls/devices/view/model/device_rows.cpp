@@ -133,96 +133,55 @@ void Panel::refresh(unsigned mask) {
             DestroyWindow(h);
     lines.clear();
     rows.clear();
+    const auto add_row = [this](int group, int item, const wchar_t *name) {
+        rows.push_back({group, item});
+        lines.push_back(CreateWindowExW(
+            0, L"BUTTON", name, WS_CHILD | WS_CLIPSIBLINGS | BS_OWNERDRAW | WS_TABSTOP, 0, 0, 0, 0, window,
+            reinterpret_cast<HMENU>(static_cast<INT_PTR>(1000 + rows.size() - 1)), GetModuleHandleW(nullptr),
+            nullptr));
+    };
     for (int i = 0; i < static_cast<int>(groups.size()); ++i) {
         auto &items = groups[i].items;
         if (items.empty())
             continue;
         std::sort(items.begin(), items.end(), [](const Item &a, const Item &b) { return a.title < b.title; });
-        rows.push_back({i, -1});
-        for (int j = 0; j < static_cast<int>(items.size()); ++j) {
-            rows.push_back({i, j});
-            const HWND line = CreateWindowExW(
-                0, L"BUTTON", items[j].title.c_str(), WS_CHILD | BS_OWNERDRAW | WS_TABSTOP, 0, 0, 0, 0, window,
-                reinterpret_cast<HMENU>(static_cast<INT_PTR>(1000 + rows.size() - 1)), GetModuleHandleW(nullptr),
-                nullptr);
-            lines.push_back(line);
-        }
+        add_row(i, -1, groups[i].title);
+        for (int j = 0; j < static_cast<int>(items.size()); ++j)
+            add_row(i, j, items[j].title.c_str());
     }
     layout();
 }
 
+// Alto lógico; 0 = oculta por estar su grupo plegado.
 int Panel::row_height(size_t index) const {
     if (index >= rows.size())
         return 0;
     const Row &row = rows[index];
     if (row.item < 0)
-        return 28;
+        return 32;
+    if (row.group != open_group)
+        return 0;
     const Item &item = groups[row.group].items[row.item];
-    const auto id = devices_core::Registry::identity(item.category, item.key);
-    if (id != expanded_id)
-        return 56;
+    if (devices_core::Registry::identity(item.category, item.key) != expanded_id)
+        return 30;
     const auto metadata = expanded_metadata(item);
-    return 64 + static_cast<int>((metadata.size() + 1) / 2) * 18;
+    return 58 + static_cast<int>((metadata.size() + 1) / 2) * 18;
 }
 
 void Panel::layout() {
-    auto px = [this](int n) { return gdi_engine::scale(n, dpi); };
     tops.clear();
-    int y = header_height;
+    int y = margin;
     for (size_t i = 0; i < rows.size(); ++i) {
         tops.push_back(y);
         y += row_height(i);
     }
-    fit_scroll(window, anchor, dpi, area, panel_width, y + 4, header_height, bar);
-    // Batch child-window moves and suppress their implicit redraws. The old
-    // parent-wide invalidation plus one invalidation per child made the fixed
-    // header and every row repaint on each wheel tick.
-    HDWP batch = BeginDeferWindowPos(static_cast<int>(lines.size()));
-    size_t next = 0;
-    bool batched = batch != nullptr;
-    for (size_t i = 0; i < rows.size(); ++i) {
-        if (rows[i].item < 0)
-            continue;
+    fit_scroll(window, anchor, dpi, area, panel_width, rows.empty() ? 44 : y + margin, margin, bar);
+    for (size_t i = 0; i < rows.size() && i < lines.size(); ++i) {
         const int height = row_height(i);
-        int top = tops[i];
-        const bool in = scroll_row(bar, top, height, header_height);
-        if (next >= lines.size())
-            break;
-        const HWND line = lines[next++];
-        if (!IsWindow(line) || !batched)
-            continue;
-        const UINT visibility = in ? SWP_SHOWWINDOW : SWP_HIDEWINDOW;
-        batch = DeferWindowPos(batch, line, nullptr, area.left, area.top + px(top),
-                               area.right - area.left, px(height),
-                               SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW | visibility);
-        if (!batch)
-            batched = false;
+        if (lines[i])
+            place_row(lines[i], bar, area, dpi, area.left, tops[i], area.right - area.left, height, margin,
+                      height > 0);
     }
-    if (batched) {
-        EndDeferWindowPos(batch);
-    } else {
-        // A failed batch is not partially applied; redo every row sequentially.
-        next = 0;
-        for (size_t i = 0; i < rows.size() && next < lines.size(); ++i) {
-            if (rows[i].item < 0)
-                continue;
-            const int height = row_height(i);
-            int top = tops[i];
-            const bool in = scroll_row(bar, top, height, header_height);
-            const HWND line = lines[next++];
-            if (!IsWindow(line))
-                continue;
-            gdi_engine::place(line, area.left, area.top + px(top), area.right - area.left, px(height));
-            ShowWindow(line, in ? SW_SHOWNA : SW_HIDE);
-        }
-    }
-
-    // Repaint only the scrolling viewport; the title/header stays untouched.
-    RECT viewport{area.left, area.top + px(header_height), area.right, area.top + px(popup_limit)};
-    InvalidateRect(window, &viewport, FALSE);
-    for (HWND line : lines) {
-        if (IsWindow(line) && IsWindowVisible(line))
-            InvalidateRect(line, nullptr, FALSE);
-    }
+    redraw_popup(window);
 }
 } // namespace devices_panel

@@ -22,7 +22,7 @@ void paint_history(Canvas &cv, int left, int top, int width, int height, const H
                    COLORREF color);
 
 void paint_processor(Canvas &cv, const Snapshot &a, const Histories &history);
-void paint_graphics(Canvas &cv, const Snapshot &a, const Histories &history);
+void paint_graphics(Canvas &cv, const Snapshot &a, const Histories &history, bool integrated);
 void paint_processes(Canvas &cv, const Snapshot &a);
 void paint_io(Canvas &cv, const Snapshot &a, const Histories &history);
 void paint_footer(Canvas &cv, const Snapshot &a);

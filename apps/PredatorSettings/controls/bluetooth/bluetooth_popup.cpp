@@ -71,6 +71,8 @@ struct Panel {
     gdi_engine::ScrollBar bar;
     RECT area{};
     int status_top = 82;
+    int wide = 340, content = 0; // Disposición calculada por refresh.
+    bool confirm = false, typing = false;
     int labelled[shown]{}; // 1 connect, 2 disconnect, 3 confirm unpairing.
     ::winrt::hstring asking; // Device waiting for the unpair confirmation.
     ::winrt::hstring waiting; // Device whose connection change was requested.
@@ -416,6 +418,41 @@ void unpair_device(const std::shared_ptr<State> &state, const ::winrt::hstring &
     });
 }
 
+// Solo mueve: el desplazamiento no vuelve a consultar Windows.
+void arrange(Panel &p) {
+    resize(p, p.wide, p.content);
+    auto px = [&](int n) { return gdi_engine::scale(n, p.dpi); };
+    auto put = [&](HWND b, bool visible, int right, int top, int width) {
+        const int left = p.area.right - px(right + width);
+        if (top > 0) {
+            place_row(b, p.bar, p.area, p.dpi, left, top, px(width), 28, 26, visible);
+            return;
+        }
+        gdi_engine::place(b, left, p.area.top, px(width), px(28)); // Cabecera fija.
+        ShowWindow(b, visible ? SW_SHOW : SW_HIDE);
+    };
+    const int count = static_cast<int>(p.rows.size()), extra = static_cast<int>(p.candidates.size());
+    // Header switch: shows the target state while Windows changes the radio.
+    put(p.power, true, 0, 0, gdi_engine::switch_width);
+    put(p.scan, !p.confirm && !p.off, p.wide - 32, 0, 32);
+    const bool appearing = p.typing && !(GetWindowLongPtrW(p.pin, GWL_STYLE) & WS_VISIBLE);
+    const int answer_top = p.status_top + (p.typing ? 34 : 0);
+    put(p.pin, p.typing, 190, answer_top, 140);
+    put(p.yes, p.confirm, 96, answer_top, 86);
+    put(p.no, p.confirm, 0, answer_top, 92);
+    if (appearing) {
+        SetWindowTextW(p.pin, L"");
+        SetFocus(p.pin);
+    }
+    for (int i = 0; i < shown; ++i) {
+        put(p.connect[i], i < count, 40, 52 + i * 30, 34);
+        put(p.unpair[i], i < count, 0, 52 + i * 30, 34);
+    }
+    for (int i = 0; i < offered; ++i)
+        put(p.pair[i], i < extra, 0, p.status_top + 34 + i * 30, 104);
+    redraw_popup(p.window);
+}
+
 void refresh(Panel &p) {
     bool busy, confirm, dirty, typing = false;
     {
@@ -522,35 +559,17 @@ void refresh(Panel &p) {
         SelectObject(dc, previous);
         ReleaseDC(p.window, dc);
     }
-    wide = wide > 560 ? 560 : wide;
-    resize(p, wide, p.off ? 90 : p.status_top + 36 + extra * 30 + (typing ? 34 : 0));
-    auto px = [&](int n) { return gdi_engine::scale(n, p.dpi); };
+    p.wide = wide > 560 ? 560 : wide;
+    p.content = p.off ? 90 : p.status_top + 36 + extra * 30 + (typing ? 34 : 0);
+    p.confirm = confirm;
+    p.typing = typing;
+    resize(p, p.wide, p.content);
     if (confirm)
         p.bar.set_position(p.status_top - 200); // La respuesta debe quedar a la vista.
-    auto put = [&](HWND b, bool visible, int right, int top, int width) {
-        if (top > 0) {
-            const bool in = scroll_row(p.bar, top, 28, 26);
-            visible = visible && in;
-        }
-        gdi_engine::place(b, p.area.right - px(right + width), p.area.top + px(top), px(width), px(28));
-        ShowWindow(b, visible ? SW_SHOW : SW_HIDE);
-    };
-    // Header switch: shows the target state while Windows changes the radio.
-    put(p.power, true, 0, 0, gdi_engine::switch_width);
     gdi_engine::set_toggle(p.power, p.off == switching);
     gdi_engine::set_native_enabled(p.power, radio >= 0 && !switching);
-    put(p.scan, !confirm && !p.off, wide - 32, 0, 32);
-    const bool appearing = typing && !(GetWindowLongPtrW(p.pin, GWL_STYLE) & WS_VISIBLE);
-    const int answer_top = p.status_top + (typing ? 34 : 0);
     SetWindowTextW(p.yes, typing ? L"Enviar" : L"Sí");
     SetWindowTextW(p.no, typing ? L"Cancelar" : L"No");
-    put(p.pin, typing, 190, answer_top, 140);
-    put(p.yes, confirm, 96, answer_top, 86);
-    put(p.no, confirm, 0, answer_top, 92);
-    if (appearing) {
-        SetWindowTextW(p.pin, L"");
-        SetFocus(p.pin);
-    }
     gdi_engine::set_native_enabled(p.scan, !busy);
     for (int i = 0; i < shown; ++i) {
         const bool asked = i < count && p.rows[i].id == p.asking;
@@ -565,16 +584,12 @@ void refresh(Panel &p) {
             icon_button(p.unpair[i], asked ? L"Cancelar" : L"Desemparejar",
                         asked ? gdi_engine::Glyph::Error : gdi_engine::Glyph::Delete);
         }
-        put(p.connect[i], i < count, 40, 52 + i * 30, 34);
-        put(p.unpair[i], i < count, 0, 52 + i * 30, 34);
         gdi_engine::set_native_enabled(p.connect[i], !busy);
         gdi_engine::set_native_enabled(p.unpair[i], !busy);
     }
-    for (int i = 0; i < offered; ++i) {
-        put(p.pair[i], i < extra, 0, p.status_top + 34 + i * 30, 104);
+    for (int i = 0; i < offered; ++i)
         gdi_engine::set_native_enabled(p.pair[i], !busy);
-    }
-    InvalidateRect(p.window, nullptr, FALSE);
+    arrange(p);
 }
 
 bool init(HWND h, RECT r, unsigned dpi, void *context) noexcept {
@@ -701,8 +716,10 @@ void paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void *conte
 bool message(HWND, UINT m, WPARAM w, LPARAM l, LRESULT &out, void *context) noexcept {
     auto &p = *static_cast<Panel *>(context);
     try {
-        if (m == changed || popup_scrolled(m, w, l, p.bar)) {
+        if (m == changed) {
             refresh(p);
+        } else if (popup_scrolled(m, w, l, p.bar)) {
+            arrange(p);
         } else if (m == WM_TIMER && w == status_timer) {
             KillTimer(p.window, status_timer);
             p.waiting = {};

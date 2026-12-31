@@ -50,45 +50,15 @@ void Panel::destroy(HWND, void *p) noexcept {
 
 void Panel::paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void *p) noexcept {
     auto &s = *static_cast<Panel *>(p);
+    if (!s.rows.empty())
+        return; // Las filas, incluidos los grupos, se dibujan solas.
     auto px = [dpi](int n) { return gdi_engine::scale(n, dpi); };
     r.right = s.area.right;
     gdi_engine::DrawContext c(dc, dpi, t);
-
-    // Single-line header uses the same typography and icon scale as Wi-Fi/Bluetooth.
-    gdi_engine::draw(dc, r.left + px(16), r.top + px(14), px(16), gdi_engine::Glyph::Usb, t.text, t.surface);
-    c.text({r.left + px(32), r.top, r.right - px(132), r.top + px(28)},
-           L"Dispositivos conectados", s.font, t.text, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-    const size_t total = s.registry.records().size();
-    const std::wstring summary = std::to_wstring(total) + (total == 1 ? L" detectado" : L" detectados");
-    c.text({r.right - px(124), r.top, r.right - px(12), r.top + px(28)}, summary.c_str(), s.font, t.muted,
-           DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-
-    if (s.rows.empty()) {
-        c.text({r.left + px(12), r.top + px(header_height + 18), r.right - px(12),
-                r.top + px(header_height + 54)},
-               L"No hay dispositivos para mostrar", s.font, t.muted,
-               DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-    }
-
-    const int saved = SaveDC(dc);
-    if (s.bar.visible())
-        IntersectClipRect(dc, r.left, r.top + px(header_height), r.right, r.top + px(popup_limit));
-
-    for (size_t i = 0; i < s.rows.size() && i < s.tops.size(); ++i) {
-        if (s.rows[i].item >= 0)
-            continue;
-        const int y = r.top + px(s.tops[i] - s.bar.position());
-        const auto &group = s.groups[s.rows[i].group];
-        const int middle = y + px(14);
-        gdi_engine::draw(dc, r.left + px(14), middle, px(15), group.icon, t.muted, t.surface);
-        c.text({r.left + px(29), y, r.right - px(42), y + px(28)}, group.title, s.font, t.text,
-               DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-        const std::wstring count = std::to_wstring(group.items.size());
-        c.text({r.right - px(36), y, r.right - px(10), y + px(28)}, count.c_str(), s.font, t.muted,
-               DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-    }
-    RestoreDC(dc, saved);
+    c.text({r.left + px(12), r.top + px(8), r.right - px(12), r.top + px(36)}, L"No hay dispositivos para mostrar",
+           s.font, t.muted, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 }
+
 void show(HWND anchor, Audio::Session &audio, HFONT font) {
     Panel p(audio, font);
     p.anchor = anchor;

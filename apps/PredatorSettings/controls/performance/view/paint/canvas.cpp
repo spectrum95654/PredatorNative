@@ -7,6 +7,9 @@ Canvas::Canvas(HDC dc_, RECT r_, unsigned dpi_, const gdi_engine::Theme &t_, HFO
       half((width - 8) / 2) {}
 
 COLORREF Canvas::heat(const std::optional<unsigned> &value) const {
-    return value && *value >= 90 ? RGB(232, 72, 72) : value && *value >= 80 ? RGB(224, 150, 32) : t.text;
+    using gdi_engine::NoticeKind;
+    if (!value || *value < 80)
+        return t.text;
+    return gdi_engine::notice_ink(t, *value >= 90 ? NoticeKind::Error : NoticeKind::Warning);
 }
 } // namespace performance_popup

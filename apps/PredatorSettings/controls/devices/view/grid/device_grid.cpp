@@ -30,14 +30,45 @@ std::wstring secondary_text(const Item &item) {
 
 void Panel::draw(const DRAWITEMSTRUCT &d) const {
     const size_t index = d.CtlID - 1000;
-    if (index >= rows.size() || rows[index].item < 0)
+    if (index >= rows.size())
         return;
 
     const Row row = rows[index];
-    const Item &item = groups[row.group].items[row.item];
     const auto t = gdi_engine::theme_for_window(window);
     auto px = [this](int n) { return gdi_engine::scale(n, dpi); };
     const RECT r = d.rcItem;
+    gdi_engine::DrawContext c(d.hDC, dpi, t);
+    constexpr UINT left_flags = DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX;
+    const auto mark = [&](bool open, int height) {
+        c.text({r.right - px(27), r.top, r.right - px(10), r.top + px(height)}, open ? L"−" : L"+", font, t.muted,
+               DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    };
+    const auto focus_and_line = [&] {
+        // El contorno de foco solo aparece al navegar con el teclado.
+        if ((d.itemState & ODS_FOCUS) && !(d.itemState & ODS_NOFOCUSRECT)) {
+            RECT focus = r;
+            InflateRect(&focus, -px(3), -px(3));
+            DrawFocusRect(d.hDC, &focus);
+        }
+        gdi_engine::fill(d.hDC, {r.left + px(10), r.bottom - px(1), r.right - px(10), r.bottom}, t.border);
+    };
+
+    if (row.item < 0) { // Título del grupo.
+        const auto &group = groups[row.group];
+        const bool open = row.group == open_group;
+        gdi_engine::fill(d.hDC, r, t.surface);
+        gdi_engine::draw(d.hDC, r.left + px(14), r.top + px(16), px(15), group.icon, open ? t.accent : t.muted,
+                         t.surface);
+        c.text({r.left + px(29), r.top, r.right - px(62), r.bottom}, group.title, font, t.text, left_flags);
+        const std::wstring count = std::to_wstring(group.items.size());
+        c.text({r.right - px(60), r.top, r.right - px(32), r.bottom}, count.c_str(), font, t.muted,
+               DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        mark(open, 32);
+        focus_and_line();
+        return;
+    }
+
+    const Item &item = groups[row.group].items[row.item];
     const auto id = devices_core::Registry::identity(item.category, item.key);
     const bool expanded = id == expanded_id;
 
@@ -53,14 +84,16 @@ void Panel::draw(const DRAWITEMSTRUCT &d) const {
     else if (row.group == 5 && item.title.find(L"Wi-Fi") != std::wstring::npos)
         icon = gdi_engine::Glyph::Wifi;
 
-    const int text_left = r.left + px(38);
-    const int title_top = r.top + px(4);
-    const int title_bottom = r.top + px(27);
-    const int detail_top = r.top + px(27);
-    const int detail_bottom = r.top + px(49);
-    const int icon_y = r.top + px(26);
-    gdi_engine::draw(d.hDC, r.left + px(18), icon_y, px(19), icon,
-                     item.state == devices_core::State::Problem ? RGB(218, 88, 88) : t.accent, t.surface);
+    const int text_left = r.left + px(50);
+    const int detail_top = r.top + px(28);
+    const int detail_bottom = r.top + px(48);
+    const bool inactive = item.state == devices_core::State::Disconnected ||
+                          item.state == devices_core::State::Disabled;
+    gdi_engine::draw(d.hDC, r.left + px(32), r.top + px(15), px(16), icon,
+                     item.state == devices_core::State::Problem ? RGB(218, 88, 88)
+                     : inactive                                 ? t.muted
+                                                                : t.accent,
+                     t.surface);
 
     std::wstring title = item.title;
     if (!item.detail.empty() && title.rfind(item.detail + L" · ", 0) == 0)
@@ -80,11 +113,12 @@ void Panel::draw(const DRAWITEMSTRUCT &d) const {
         }
     }
 
-    gdi_engine::DrawContext c(d.hDC, dpi, t);
-    constexpr UINT left_flags = DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX;
-    c.text({text_left, title_top, r.right - px(30), title_bottom}, title.c_str(), font, t.text, left_flags);
-    c.text({r.right - px(27), title_top, r.right - px(10), title_bottom}, expanded ? L"−" : L"+", font, t.muted,
-           DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    c.text({text_left, r.top, r.right - px(30), r.top + px(30)}, title.c_str(), font, t.text, left_flags);
+    mark(expanded, 30);
+    if (!expanded) {
+        focus_and_line();
+        return;
+    }
 
     int detail_right = r.right - px(12);
     if (!state.empty()) {
@@ -104,29 +138,20 @@ void Panel::draw(const DRAWITEMSTRUCT &d) const {
     if (!detail.empty())
         c.text({text_left, detail_top, detail_right, detail_bottom}, detail.c_str(), font, t.muted, left_flags);
 
-    if (d.itemState & ODS_FOCUS) {
-        RECT focus = r;
-        InflateRect(&focus, -px(3), -px(3));
-        DrawFocusRect(d.hDC, &focus);
-    }
+    focus_and_line();
 
-    // Thin separators keep the device inventory readable without card borders.
-    gdi_engine::fill(d.hDC, {r.left + px(10), r.bottom - px(1), r.right - px(10), r.bottom}, t.border);
-
-    if (expanded) {
-        const auto metadata = expanded_metadata(item);
-        const int first_top = r.top + px(54);
-        const int cell_gap = px(12);
-        const int cell_width = (r.right - text_left - px(10) - cell_gap) / 2;
-        for (size_t i = 0; i < metadata.size(); ++i) {
-            const size_t column = i % 2;
-            const size_t line = i / 2;
-            const int left = text_left + static_cast<int>(column) * (cell_width + cell_gap);
-            const int top = first_top + static_cast<int>(line) * px(18);
-            const std::wstring text = metadata[i].first + L": " + metadata[i].second;
-            c.text({left, top, left + cell_width, top + px(18)}, text.c_str(), font, t.muted,
-                   DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-        }
+    const auto metadata = expanded_metadata(item);
+    const int first_top = r.top + px(52);
+    const int cell_gap = px(12);
+    const int cell_width = (r.right - text_left - px(10) - cell_gap) / 2;
+    for (size_t i = 0; i < metadata.size(); ++i) {
+        const size_t column = i % 2;
+        const size_t line = i / 2;
+        const int left = text_left + static_cast<int>(column) * (cell_width + cell_gap);
+        const int top = first_top + static_cast<int>(line) * px(18);
+        const std::wstring text = metadata[i].first + L": " + metadata[i].second;
+        c.text({left, top, left + cell_width, top + px(18)}, text.c_str(), font, t.muted,
+               DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
     }
 }
 } // namespace devices_panel
