@@ -15,7 +15,7 @@ void stop_cooling(HWND h) {
     KillTimer(h, COOLING_TICK);
     ui.cooling_due = 0;
     ui.cooling_initial = true;
-    ui.next_channel = SensorChannel::CpuTemperature;
+    ui.next_channel = SensorChannel::CpuRpm;
 }
 
 void arm_cooling(HWND h, UINT delay) {
@@ -86,6 +86,8 @@ void start_cooling(HWND h, std::optional<cooling::Request> request, bool full) {
                     }
                 }
                 if (!request && !full && sensor_read_allowed(&ui.cooling_sample)) {
+                    // Las tres temperaturas en cada ciclo; una sola RPM, alternando.
+                    result.temperatures = read_temperatures(true, &ui.cooling_sample);
                     result.channel = channel;
                     try {
                         result.sensor = read_sensor(channel, &ui.cooling_sample);

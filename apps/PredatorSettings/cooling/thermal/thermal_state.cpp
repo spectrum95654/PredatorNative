@@ -109,9 +109,8 @@ void Panel::tick() {
             thermal_runtime::request_view();
         return;
     }
-    if (starting || monitor.joinable() || GetTickCount64() < next_monitor)
+    if (starting || monitor.joinable())
         return;
-    next_monitor = GetTickCount64() + 2000;
     // OFF: a short, read-only job, never a second reader while the thermal worker owns WMI.
     try {
         monitor_result = std::make_shared<thermal_model::Telemetry>();

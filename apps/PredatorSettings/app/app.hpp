@@ -115,7 +115,7 @@ struct Ui {
     std::optional<cooling::Request> cooling_pending;
     bool cooling_initial = true;
     std::atomic<bool> cooling_sample{false};
-    SensorChannel next_channel = SensorChannel::CpuTemperature;
+    SensorChannel next_channel = SensorChannel::CpuRpm; // Las RPM se alternan.
     ULONGLONG cooling_due = 0;
     int system_scroll = 0, system_content = 0, system_viewport = 0;
     bool fitting = false;
@@ -146,6 +146,7 @@ struct Ui {
         std::optional<FansState> fans;
         std::optional<SensorChannel> channel;
         std::optional<uint16_t> sensor;
+        Sensors temperatures;
         uint64_t sensor_tick = 0;
         bool fans_read = false, save_ok = false, batch_ok = false, all_saved = false;
         std::string cooling_error, rgb_error;

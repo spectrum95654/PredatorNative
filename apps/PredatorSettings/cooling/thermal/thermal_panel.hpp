@@ -37,7 +37,6 @@ struct Panel {
     thermal_model::Telemetry readings{};
     predator::wmi::Task monitor;
     std::shared_ptr<thermal_model::Telemetry> monitor_result;
-    uint64_t next_monitor = 0;
     static constexpr UINT_PTR monitor_timer = 749;
 
     int px(int n) const;

@@ -56,7 +56,12 @@ void finish_work(HWND h) {
         if (result.fans_read && (work == Ui::Work::CoolingWrite || sensor_read_allowed(&ui.cooling_sample)))
             ui.cooling.observe(result.fans, work == Ui::Work::CoolingWrite);
         if (cooling_visible(h) && sensor_read_allowed(&ui.cooling_sample) && result.channel) {
-            ui.next_channel = next_sensor(*result.channel);
+            ui.next_channel =
+                *result.channel == SensorChannel::CpuRpm ? SensorChannel::GpuRpm : SensorChannel::CpuRpm;
+            const auto tick = result.sensor_tick;
+            ui.cooling.record(SensorChannel::CpuTemperature, result.temperatures.cpu_c, tick);
+            ui.cooling.record(SensorChannel::GpuTemperature, result.temperatures.gpu_c, tick);
+            ui.cooling.record(SensorChannel::SystemTemperature, result.temperatures.auxiliary_c, tick);
             ui.cooling.record(*result.channel, result.sensor, result.sensor_tick);
         }
         ui.cooling_sample.store(false, std::memory_order_release);
