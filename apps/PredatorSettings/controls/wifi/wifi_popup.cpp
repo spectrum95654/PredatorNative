@@ -270,6 +270,25 @@ void connect(Panel &p, const Network &n) {
     }
 }
 
+void load(Panel &p) {
+    DWORD version = 0;
+    PWLAN_INTERFACE_INFO_LIST adapters = nullptr;
+    if (WlanOpenHandle(2, nullptr, &version, &p.wlan) == ERROR_SUCCESS &&
+        WlanEnumInterfaces(p.wlan, nullptr, &adapters) == ERROR_SUCCESS) {
+        if (adapters->dwNumberOfItems) {
+            p.adapter = adapters->InterfaceInfo[0].InterfaceGuid;
+            p.ready = true;
+            WlanRegisterNotification(p.wlan, WLAN_NOTIFICATION_SOURCE_ACM, TRUE, wlan_event, p.window, nullptr,
+                                     nullptr);
+        }
+        WlanFreeMemory(adapters);
+    }
+    p.radios.Open(p.window, changed, 0);
+    if (p.radios.Read(false) != 0)
+        start_scan(p);
+    SetTimer(p.window, tick, 3000, nullptr);
+}
+
 bool init(HWND h, RECT r, unsigned dpi, void *context) noexcept {
     auto &p = *static_cast<Panel *>(context);
     try {
@@ -295,23 +314,11 @@ bool init(HWND h, RECT r, unsigned dpi, void *context) noexcept {
             p.action[i] = button(action_id + i, L"Conectar");
         }
         p.more = button(more_id, L"Ver más");
-        DWORD version = 0;
-        PWLAN_INTERFACE_INFO_LIST adapters = nullptr;
-        if (WlanOpenHandle(2, nullptr, &version, &p.wlan) == ERROR_SUCCESS &&
-            WlanEnumInterfaces(p.wlan, nullptr, &adapters) == ERROR_SUCCESS) {
-            if (adapters->dwNumberOfItems) {
-                p.adapter = adapters->InterfaceInfo[0].InterfaceGuid;
-                p.ready = true;
-                WlanRegisterNotification(p.wlan, WLAN_NOTIFICATION_SOURCE_ACM, TRUE, wlan_event, h, nullptr,
-                                         nullptr);
-            }
-            WlanFreeMemory(adapters);
-        }
-        p.radios.Open(h, changed, 0);
-        if (p.radios.Read(false) != 0)
-            start_scan(p);
-        SetTimer(h, tick, 3000, nullptr);
-        refresh(p);
+        // La ventana aparece ya; la red se consulta después de pintarla.
+        p.status = L"Buscando redes…";
+        p.status_top = 34;
+        reveal_when_painted(h);
+        PostMessageW(h, popup_load, 0, 0);
         return true;
     } catch (...) {
         return false;
@@ -439,6 +446,8 @@ bool message(HWND, UINT m, WPARAM w, LPARAM l, LRESULT &out, void *context) noex
             // Por si Windows no avisa del fin de la búsqueda.
             if (p.scanning && GetTickCount64() - p.scan_started > scan_timeout_ms)
                 p.scanning = false;
+        } else if (m == popup_load) {
+            load(p);
         } else if (m != changed)
             return false;
         refresh(p);

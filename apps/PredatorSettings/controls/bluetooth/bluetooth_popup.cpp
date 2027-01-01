@@ -2,6 +2,7 @@
 #include "ui/dark_ui.hpp"
 #include "controls/connectivity/radio/radio.hpp"
 #include <GDIControls.hpp>
+#include <future>
 #include <GDIPopup.hpp>
 #include <GDIVisualMetrics.hpp>
 #include <setupapi.h>
@@ -83,6 +84,7 @@ struct Panel {
     std::vector<Row> rows;
     std::vector<Enum::DeviceInformation> candidates;
     std::vector<std::pair<::winrt::guid, int>> levels;
+    std::future<std::vector<std::pair<::winrt::guid, int>>> reading;
     std::wstring status;
 };
 
@@ -460,8 +462,17 @@ void refresh(Panel &p) {
         dirty = p.state->battery_dirty;
         p.state->battery_dirty = false;
     }
-    if (dirty)
-        p.levels = battery_levels();
+    if (dirty) {
+        if (p.reading.valid()) { // Ya se está leyendo: repetir al terminar.
+            std::lock_guard guard(p.state->lock);
+            p.state->battery_dirty = true;
+        } else // Recorre todos los dispositivos: fuera del hilo de la ventana.
+            p.reading = std::async(std::launch::async, [window = p.window] {
+                auto levels = battery_levels();
+                PostMessageW(window, popup_load, 0, 0);
+                return levels;
+            });
+    }
     {
         std::lock_guard guard(p.state->lock);
         p.rows.clear();
@@ -599,6 +610,7 @@ bool init(HWND h, RECT r, unsigned dpi, void *context) noexcept {
         p.dpi = dpi;
         p.area = r;
         p.state->window = h;
+        reveal_when_painted(h);
         auto button = [&](int id, const wchar_t *text, gdi_engine::Glyph glyph) {
             gdi_engine::ActionPresentation look;
             look.custom_glyph = glyph;
@@ -720,6 +732,12 @@ bool message(HWND, UINT m, WPARAM w, LPARAM l, LRESULT &out, void *context) noex
             refresh(p);
         } else if (popup_scrolled(m, w, l, p.bar)) {
             arrange(p);
+        } else if (m == popup_load) {
+            if (p.reading.valid())
+                p.levels = p.reading.get();
+            refresh(p);
+            out = 0;
+            return true;
         } else if (m == WM_TIMER && w == status_timer) {
             KillTimer(p.window, status_timer);
             p.waiting = {};

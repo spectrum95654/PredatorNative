@@ -1,5 +1,7 @@
 #pragma once
 #include <windows.h>
+#include <commctrl.h>
+#include <dwmapi.h>
 #include <GDIDropdownModel.hpp>
 #include <GDIScrollBar.hpp>
 #include <GDITheme.hpp>
@@ -86,8 +88,33 @@ inline void redraw_popup(HWND window) noexcept {
     RedrawWindow(window, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
 }
 
+inline constexpr UINT popup_reveal = WM_APP + 0x3B0, popup_load = WM_APP + 0x3B1;
+
+inline LRESULT CALLBACK popup_reveal_proc(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR) {
+    if (m == popup_reveal) {
+        redraw_popup(h);
+        const BOOL off = FALSE;
+        DwmSetWindowAttribute(h, DWMWA_CLOAK, &off, sizeof(off));
+        return 0;
+    }
+    if (m == WM_NCDESTROY)
+        RemoveWindowSubclass(h, popup_reveal_proc, id);
+    return DefSubclassProc(h, m, w, l);
+}
+
+// Mantiene oculta la ventana hasta su primer pintado completo: sin destello blanco.
+inline void reveal_when_painted(HWND window) noexcept {
+    const BOOL on = TRUE;
+    if (!SetWindowSubclass(window, popup_reveal_proc, 2, 0))
+        return;
+    DwmSetWindowAttribute(window, DWMWA_CLOAK, &on, sizeof(on));
+    PostMessageW(window, popup_reveal, 0, 0);
+}
+
 inline bool popup_scrolled(UINT m, WPARAM w, LPARAM l, gdi_engine::ScrollBar &bar) {
-    if (m == WM_MOUSEWHEEL)
-        return bar.wheel(GET_WHEEL_DELTA_WPARAM(w));
+    if (m == WM_MOUSEWHEEL) { // La barra ya avisa por WM_NOTIFY: recolocar solo una vez.
+        bar.wheel(GET_WHEEL_DELTA_WPARAM(w));
+        return false;
+    }
     return m == WM_NOTIFY && reinterpret_cast<NMHDR *>(l)->code == gdi_engine::GDI_ENGINE_SCROLL_CHANGED;
 }

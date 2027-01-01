@@ -1,3 +1,10 @@
+# v0.6.103 — Wi-Fi y Bluetooth abren antes
+
+- Las dos ventanas se muestran ya pintadas (sin destello blanco).
+- Wi-Fi consulta la red tras mostrarse; Bluetooth lee las baterías en un hilo aparte.
+- La rueda recoloca una sola vez por giro.
+- Pendiente: compilación MSVC y validación visual en el equipo.
+
 # v0.6.102 — Dispositivos conectados abre al instante
 
 - La búsqueda se hace en un hilo aparte y la lista se dibuja en una sola superficie.
