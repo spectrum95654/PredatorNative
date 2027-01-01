@@ -36,10 +36,7 @@ gdi_engine::Glyph group_icon(devices_core::Category type, gdi_engine::Glyph fall
     using G = gdi_engine::Glyph;
     switch (type) {
     case C::Display: return G::DualMonitor;
-    case C::Audio: return G::Volume;
     case C::PrinterScanner: return G::Printer;
-    case C::Camera: return G::Camera;
-    case C::Hid: return G::Mouse;
     default: return fallback;
     }
 }
@@ -99,11 +96,7 @@ void Panel::draw(const DRAWITEMSTRUCT &d) const {
     const bool expanded = devices_core::Registry::identity(item.category, item.key) == expanded_id;
 
     auto icon = group_icon(group.type, group.icon);
-    if (item.title.find(L"Mouse") != std::wstring::npos || item.title.find(L"mouse") != std::wstring::npos)
-        icon = gdi_engine::Glyph::Mouse;
-    else if (group.type == devices_core::Category::Audio && begins(item.detail, L"Entrada"))
-        icon = gdi_engine::Glyph::Microphone;
-    else if (group.type == devices_core::Category::Network && item.title.find(L"Wi-Fi") != std::wstring::npos)
+    if (group.type == devices_core::Category::Network && item.title.find(L"Wi-Fi") != std::wstring::npos)
         icon = gdi_engine::Glyph::Wifi;
 
     const bool problem = item.state == devices_core::State::Problem;

@@ -14,6 +14,8 @@
 #include <cfgmgr32.h>
 #include <bluetoothapis.h>
 #include <atomic>
+#include <thread>
+#include <dwmapi.h>
 #include <set>
 #include <vector>
 #include <map>
@@ -78,8 +80,6 @@ struct PnpList {
 
 void pnp(std::vector<Category> &groups);
 
-void bluetooth(Category &group);
-
 void displays(Category &group);
 
 void storage(Category &group);
@@ -94,7 +94,12 @@ struct Panel {
     unsigned dpi = 96;
     RECT area{};
     gdi_engine::ScrollBar bar;
-    std::vector<HWND> lines;
+    HWND canvas{}; // Una sola superficie para todas las filas.
+    std::thread worker; // Enumera sin bloquear la ventana.
+    std::vector<Category> scanned_groups;
+    bool loaded = false, keys = false;
+    int focus_row = -1;
+    static constexpr UINT scanned = WM_APP + 195, reveal = WM_APP + 196;
     std::vector<int> tops;
     HCMNOTIFICATION notification{}, interfaces{};
     HANDLE network_notification{}, address_notification{};
@@ -106,20 +111,16 @@ struct Panel {
     devices_core::Registry registry;
     std::vector<Category> groups{{L"Puertos COM", gdi_engine::Glyph::Terminal, {}, devices_core::Category::Serial},
                                  {L"USB", gdi_engine::Glyph::Usb, {}, devices_core::Category::Usb},
-                                 {L"Bluetooth", gdi_engine::Glyph::Bluetooth, {}, devices_core::Category::Bluetooth},
                                  {L"Pantallas", gdi_engine::Glyph::System, {}, devices_core::Category::Display},
-                                 {L"Audio", gdi_engine::Glyph::Activity, {}, devices_core::Category::Audio},
                                  {L"Red", gdi_engine::Glyph::Ethernet, {}, devices_core::Category::Network},
                                  {L"Almacenamiento", gdi_engine::Glyph::Drive, {}, devices_core::Category::Storage},
                                  {L"USB4 / Thunderbolt", gdi_engine::Glyph::Usb, {}, devices_core::Category::Usb4},
-                                 {L"Impresoras y escáneres", gdi_engine::Glyph::System, {}, devices_core::Category::PrinterScanner},
-                                 {L"Cámaras y webcams", gdi_engine::Glyph::System, {}, devices_core::Category::Camera},
-                                 {L"Teclados y ratones", gdi_engine::Glyph::Usb, {}, devices_core::Category::Hid}};
+                                 {L"Impresoras y escáneres", gdi_engine::Glyph::System, {}, devices_core::Category::PrinterScanner}};
     struct Row {
         int group, item; // item < 0: título del grupo
     };
 
-    std::vector<Row> rows; // Una ventana en lines por cada fila.
+    std::vector<Row> rows;
     int open_group = -1;   // Grupo desplegado; abre con todos plegados.
     std::wstring expanded_id; // Dispositivo desplegado, como mucho uno.
     int copied_line = -1;     // Línea de la ficha recién copiada.
@@ -131,7 +132,11 @@ struct Panel {
 
     void layout();
 
-    bool copy_at_cursor(size_t index);
+    bool copy_at(size_t index, POINT local, int width);
+    void apply();
+    void activate(int index, const POINT *mouse);
+    void render(HDC dc) const;
+    static LRESULT CALLBACK canvas_proc(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
 
     void draw(const DRAWITEMSTRUCT &d) const;
 
@@ -159,8 +164,6 @@ struct Panel {
     static bool init(HWND h, RECT r, unsigned dpi, void *p) noexcept;
 
     static void destroy(HWND, void *p) noexcept;
-
-    static void paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void *p) noexcept;
 
     static bool message(HWND, UINT m, WPARAM, LPARAM, LRESULT &out, void *p) noexcept;
 };

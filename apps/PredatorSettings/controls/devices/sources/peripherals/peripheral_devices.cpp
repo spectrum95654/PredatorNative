@@ -99,37 +99,6 @@ void add_display_fallback(Category &group) {
 
 } // namespace
 
-void bluetooth(Category &group) {
-    BLUETOOTH_DEVICE_SEARCH_PARAMS search{sizeof(search)};
-    search.fReturnConnected = TRUE;
-    search.fReturnAuthenticated = TRUE;
-    search.fReturnRemembered = TRUE;
-    search.fReturnUnknown = FALSE;
-    search.fIssueInquiry = FALSE;
-    BLUETOOTH_DEVICE_INFO info{sizeof(info)};
-    auto h = BluetoothFindFirstDevice(&search, &info);
-    if (!h)
-        return;
-    do {
-        wchar_t id[40]{};
-        swprintf_s(id, L"%012llX", static_cast<unsigned long long>(info.Address.ullLong));
-        const bool connected = info.fConnected != FALSE;
-        Item item{id,
-                  info.szName[0] ? info.szName : L"Bluetooth",
-                  connected ? L"Conectado" : L"Emparejado · desconectado",
-                  L"",
-                  L"",
-                  L"",
-                  id};
-        item.category = devices_core::Category::Bluetooth;
-        item.transport = devices_core::Transport::Bluetooth;
-        item.state = connected ? devices_core::State::Connected : devices_core::State::Paired;
-        group.items.push_back(std::move(item));
-        info.dwSize = sizeof(info);
-    } while (BluetoothFindNextDevice(h, &info));
-    BluetoothFindDeviceClose(h);
-}
-
 void displays(Category &group) {
     UINT32 path_count = 0, mode_count = 0;
     if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &path_count, &mode_count) != ERROR_SUCCESS ||

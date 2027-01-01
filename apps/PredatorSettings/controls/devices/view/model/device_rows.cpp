@@ -76,56 +76,46 @@ bool copyable(const std::wstring &label) {
 Panel::Panel(Audio::Session &a, HFONT f) : audio(a), font(f) {}
 
 void Panel::refresh(unsigned mask) {
-    if (mask & RefreshPnp) {
-        groups[0].items.clear();
-        groups[1].items.clear();
-        groups[7].items.clear();
-        groups[8].items.clear();
-        groups[9].items.clear();
-        groups[10].items.clear();
-        pnp(groups);
+    if (worker.joinable()) { // Ya hay una búsqueda: se repite al terminar.
+        dirty.fetch_or(mask, std::memory_order_relaxed);
+        return;
     }
-    if (mask & RefreshBluetooth) {
-        groups[2].items.clear();
-        bluetooth(groups[2]);
-    }
-    if (mask & RefreshDisplay) {
-        groups[3].items.clear();
-        displays(groups[3]);
-    }
-    if (mask & RefreshAudio) {
-        audio.RefreshDevices();
-        groups[4].items.clear();
-        const int selected_output = audio.Selected();
-        const auto &outputs = audio.Devices();
-        for (size_t i = 0; i < outputs.size(); ++i) {
-            Item item{outputs[i].id, outputs[i].name,
-                      static_cast<int>(i) == selected_output ? L"Salida · Predeterminada" : L"Salida"};
-            item.category = devices_core::Category::Audio;
-            item.transport = devices_core::Transport::Audio;
-            item.state = devices_core::State::Available;
-            groups[4].items.push_back(std::move(item));
+    worker = std::thread([this, mask, data = groups, target = window]() mutable {
+        try {
+            const auto clear = [&data](std::initializer_list<int> list) {
+                for (int i : list)
+                    data[i].items.clear();
+            };
+            if (mask & RefreshPnp) {
+                clear({0, 1, 5, 6});
+                pnp(data);
+            }
+            if (mask & RefreshDisplay) {
+                clear({2});
+                displays(data[2]);
+            }
+            if (mask & RefreshNetwork) {
+                clear({3});
+                network(data[3]);
+            }
+            if (mask & RefreshStorage) {
+                clear({4});
+                storage(data[4]);
+            }
+        } catch (...) {
         }
-        const int selected_input = audio.SelectedInput();
-        const auto &inputs = audio.Inputs();
-        for (size_t i = 0; i < inputs.size(); ++i) {
-            Item item{inputs[i].id, inputs[i].name,
-                      static_cast<int>(i) == selected_input ? L"Entrada · Predeterminada" : L"Entrada"};
-            item.category = devices_core::Category::Audio;
-            item.transport = devices_core::Transport::Audio;
-            item.state = devices_core::State::Available;
-            groups[4].items.push_back(std::move(item));
-        }
-    }
-    if (mask & RefreshNetwork) {
-        groups[5].items.clear();
-        network(groups[5]);
-    }
-    if (mask & RefreshStorage) {
-        groups[6].items.clear();
-        storage(groups[6]);
-    }
+        scanned_groups = std::move(data);
+        PostMessageW(target, scanned, 0, 0);
+    });
+}
 
+void Panel::apply() {
+    if (!worker.joinable())
+        return;
+    worker.join();
+    groups = std::move(scanned_groups);
+    const bool first = !loaded;
+    loaded = true;
     std::vector<Item> snapshot;
     for (auto &group : groups)
         for (auto &record : group.items) {
@@ -133,7 +123,7 @@ void Panel::refresh(unsigned mask) {
             snapshot.push_back(record);
         }
     const auto diff = registry.replace(std::move(snapshot));
-    if (!diff.changed() && !lines.empty())
+    if (!diff.changed() && !first)
         return; // A notification that did not change the inventory should not rebuild controls.
 
     for (auto &group : groups)
@@ -143,26 +133,17 @@ void Panel::refresh(unsigned mask) {
             if (record.category == group.type)
                 group.items.push_back(record);
 
-    for (HWND h : lines)
-        if (IsWindow(h))
-            DestroyWindow(h);
-    lines.clear();
     rows.clear();
-    const auto add_row = [this](int group, int item, const wchar_t *name) {
-        rows.push_back({group, item});
-        lines.push_back(CreateWindowExW(
-            0, L"BUTTON", name, WS_CHILD | WS_CLIPSIBLINGS | BS_OWNERDRAW | WS_TABSTOP, 0, 0, 0, 0, window,
-            reinterpret_cast<HMENU>(static_cast<INT_PTR>(1000 + rows.size() - 1)), GetModuleHandleW(nullptr),
-            nullptr));
-    };
+    copied_line = -1;
+    const auto add_row = [this](int group, int item) { rows.push_back({group, item}); };
     for (int i = 0; i < static_cast<int>(groups.size()); ++i) {
         auto &items = groups[i].items;
         if (items.empty())
             continue;
         std::sort(items.begin(), items.end(), [](const Item &a, const Item &b) { return a.title < b.title; });
-        add_row(i, -1, groups[i].title);
+        add_row(i, -1);
         for (int j = 0; j < static_cast<int>(items.size()); ++j)
-            add_row(i, j, items[j].title.c_str());
+            add_row(i, j);
     }
     layout();
 }
@@ -190,13 +171,11 @@ void Panel::layout() {
         tops.push_back(y);
         y += row_height(i);
     }
-    fit_scroll(window, anchor, dpi, area, panel_width, rows.empty() ? 44 : y + margin, margin, bar);
-    for (size_t i = 0; i < rows.size() && i < lines.size(); ++i) {
-        const int height = row_height(i);
-        if (lines[i])
-            place_row(lines[i], bar, area, dpi, area.left, tops[i], area.right - area.left, height, margin,
-                      height > 0);
-    }
+    const int content = rows.empty() ? 44 : y + margin;
+    fit_scroll(window, anchor, dpi, area, panel_width, content, margin, bar);
+    const int shown = (std::min)(content, popup_limit) - margin;
+    SetWindowPos(canvas, nullptr, area.left, area.top + gdi_engine::scale(margin, dpi), area.right - area.left,
+                 gdi_engine::scale(shown, dpi), SWP_NOZORDER | SWP_NOACTIVATE);
     redraw_popup(window);
 }
 } // namespace devices_panel

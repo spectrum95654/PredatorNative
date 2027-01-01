@@ -70,9 +70,8 @@ void pnp(std::vector<Category> &groups) {
                 transport = devices_core::Transport::Usb;
             else if (begins(id, L"BTHENUM\\") || begins(id, L"BTHLEDEVICE\\"))
                 transport = devices_core::Transport::Bluetooth;
-            // BluetoothFindFirstDevice already supplies the paired/connected
-            // device record; do not repeat its PnP HID child in this group.
-            if (special == devices_core::Category::Hid && transport == devices_core::Transport::Bluetooth)
+            // Cámaras, teclados y ratones no se listan.
+            if (special != devices_core::Category::PrinterScanner)
                 continue;
             const wchar_t *kind = device_class == L"KEYBOARD" ? L"Teclado"
                                 : device_class == L"MOUSE" ? L"Ratón"
@@ -82,9 +81,7 @@ void pnp(std::vector<Category> &groups) {
             Item item{instance, name, kind, L"", property(list.h, dev, SPDRP_MFG),
                       driver_version(list.h, dev), instance};
             enrich(item, list.h, dev, special, transport);
-            const size_t target = special == devices_core::Category::PrinterScanner ? 8
-                                : special == devices_core::Category::Camera ? 9 : 10;
-            groups[target].items.push_back(std::move(item));
+            groups[6].items.push_back(std::move(item));
             continue;
         }
         if (service == L"USB4DEVICEROUTER") {
@@ -98,7 +95,7 @@ void pnp(std::vector<Category> &groups) {
                 Item item{instance, name, L"Router USB4 / Thunderbolt", L"", property(list.h, dev, SPDRP_MFG),
                           driver_version(list.h, dev), instance};
                 enrich(item, list.h, dev, devices_core::Category::Usb4, devices_core::Transport::Thunderbolt);
-                groups[7].items.push_back(std::move(item));
+                groups[5].items.push_back(std::move(item));
             }
             continue;
         }

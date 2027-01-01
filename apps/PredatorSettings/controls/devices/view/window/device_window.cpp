@@ -7,9 +7,15 @@ bool Panel::init(HWND h, RECT r, unsigned dpi, void *p) noexcept {
     try {
         s.window = h;
         s.receiver = h;
-        // Todo el panel y sus filas se componen fuera de pantalla: sin parpadeos al desplazar.
-        SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) | WS_EX_COMPOSITED);
-        s.dirty.store(RefreshNone, std::memory_order_release);
+        // Oculta hasta el primer pintado completo.
+        const BOOL on = TRUE;
+        DwmSetWindowAttribute(h, DWMWA_CLOAK, &on, sizeof(on));
+        s.canvas = CreateWindowExW(0, L"STATIC", L"Dispositivos conectados",
+                                   WS_CHILD | WS_VISIBLE | WS_TABSTOP | SS_NOTIFY, 0, 0, 0, 0, h, nullptr,
+                                   GetModuleHandleW(nullptr), nullptr);
+        if (!s.canvas || !SetWindowSubclass(s.canvas, canvas_proc, 1, reinterpret_cast<DWORD_PTR>(p)))
+            return false;
+        PostMessageW(h, reveal, 0, 0);
         CM_NOTIFY_FILTER filter{};
         filter.cbSize = sizeof(filter);
         filter.FilterType = CM_NOTIFY_FILTER_TYPE_DEVICEINSTANCE;
@@ -24,6 +30,7 @@ bool Panel::init(HWND h, RECT r, unsigned dpi, void *p) noexcept {
         CM_Register_Notification(&filter, &s, pnp_event, &s.interfaces);
         s.dpi = dpi;
         s.area = r;
+        s.layout();
         s.refresh();
         return true;
     } catch (...) {
@@ -35,6 +42,8 @@ void Panel::destroy(HWND, void *p) noexcept {
     auto &s = *static_cast<Panel *>(p);
     s.receiver = nullptr;
     KillTimer(s.window, refresh_timer);
+    if (s.worker.joinable())
+        s.worker.join();
     s.bar.destroy();
     if (s.notification)
         CM_Unregister_Notification(s.notification);
@@ -50,17 +59,6 @@ void Panel::destroy(HWND, void *p) noexcept {
     s.network_notification = nullptr;
 }
 
-void Panel::paint(HDC dc, RECT r, unsigned dpi, const gdi_engine::Theme &t, void *p) noexcept {
-    auto &s = *static_cast<Panel *>(p);
-    if (!s.rows.empty())
-        return; // Las filas, incluidos los grupos, se dibujan solas.
-    auto px = [dpi](int n) { return gdi_engine::scale(n, dpi); };
-    r.right = s.area.right;
-    gdi_engine::DrawContext c(dc, dpi, t);
-    c.text({r.left + px(12), r.top + px(8), r.right - px(12), r.top + px(36)}, L"No hay dispositivos para mostrar",
-           s.font, t.muted, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-}
-
 void show(HWND anchor, Audio::Session &audio, HFONT font) {
     Panel p(audio, font);
     p.anchor = anchor;
@@ -72,7 +70,6 @@ void show(HWND anchor, Audio::Session &audio, HFONT font) {
     cfg.context = &p;
     cfg.initialize = Panel::init;
     cfg.destroy = Panel::destroy;
-    cfg.paint = Panel::paint;
     cfg.message = Panel::message;
     gdi_engine::show_popup_panel(anchor, cfg);
 }

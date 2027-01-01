@@ -1,3 +1,10 @@
+# v0.6.102 — Dispositivos conectados abre al instante
+
+- La búsqueda se hace en un hilo aparte y la lista se dibuja en una sola superficie.
+- La ventana se muestra ya pintada (sin destello blanco).
+- Se quitan Bluetooth, Audio, Cámaras y Teclados y ratones.
+- Pendiente: compilación MSVC y validación visual en el equipo.
+
 # v0.6.101 — Dispositivos conectados rediseñado
 
 - Sin encabezado: iconos por categoría, estado visible, ficha en una columna y copiar identificadores.
