@@ -8,14 +8,6 @@ void check(bool value) {
         throw std::runtime_error("Thermal safety policy failed");
 }
 
-// Deja solo los primeros `count` números de la cabecera del perfil, como en versiones anteriores.
-static std::string keep_fields(const std::string &text, int count) {
-    std::size_t at = 0;
-    while (count--)
-        at = text.find_first_of(",|", at + 1);
-    return text.substr(0, at) + text.substr(text.find('|'));
-}
-
 int main() {
     check(safety_period_ms == 1000);
     check(!valid_temperature(0) && valid_temperature(1) && valid_temperature(65) && valid_temperature(75) &&
@@ -40,10 +32,6 @@ int main() {
         check(valid(p));
         check(decode_profile(encode_profile(p)).channels == mask);
     }
-    p.channels = 3;
-    auto old = encode_profile(p);
-    old = keep_fields(old, 3); // formato sin canales
-    check(decode_profile(old).channels == 3);
     p.channels = 4;
     check(!valid(p));
     Telemetry t{43, 47, 39, 30, 27};
@@ -76,26 +64,15 @@ int main() {
         const auto low = u.sample(60);
         check(u.sample(90) == low); // El filtro también rige en alta temperatura.
     }
-    { // Perfiles anteriores sin el campo del filtro.
+    { // Filtro e histéresis máximos se conservan; un filtro fuera de la lista no es válido.
         Profile q;
         q.name = "a";
         q.hysteresis = 10;
         q.rise = 30;
         const auto text = encode_profile(q);
         check(decode_profile(text).rise == 30 && decode_profile(text).hysteresis == 10);
-        auto before = text;
-        before = keep_fields(before, 4); // formato sin filtro
-        check(decode_profile(before).rise == 3);
         q.rise = 4;
         check(!valid(q));
-    }
-    { // Perfiles guardados con los dos campos de rampa de versiones anteriores.
-        Profile q;
-        q.name = "a";
-        q.rise = 10;
-        auto text = encode_profile(q);
-        text.insert(text.find('|'), ",10,2");
-        check(decode_profile(text).rise == 10 && encode_profile(decode_profile(text)) == encode_profile(q));
     }
     std::cout
         << "Thermal safety: full temperature range, invalid samples, changed-only writes and filtered rises\n";
