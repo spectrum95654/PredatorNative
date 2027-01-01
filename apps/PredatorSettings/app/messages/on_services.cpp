@@ -16,8 +16,6 @@ std::optional<LRESULT> on_services(HWND h, UINT msg, WPARAM w, LPARAM l) {
         }
         if (ui.thermal) {
             ui.thermal->state_changed(w);
-            if (running && ui.thermal_exit)
-                EnableWindow(ui.thermal->toggle, FALSE);
         }
         if (!running && ui.thermal_exit) {
             auto target = *ui.thermal_exit;

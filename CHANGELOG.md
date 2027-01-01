@@ -1,3 +1,20 @@
+# v0.6.99 — La gráfica térmica llena el espacio libre
+
+- La ventana vuelve a su altura anterior (se deshacen los 80 px de la v0.6.98).
+- Térmico: el gráfico llega hasta el borde inferior. Los márgenes internos se reducen con GDIEngine 0.9.36.
+- Pendiente: compilación MSVC y validación visual en el equipo.
+
+# v0.6.98 — Refrigeración más alta
+
+- Refrigeración y Térmico: 80 px lógicos más de altura para los gráficos; si la pantalla no alcanza, la ventana se ajusta al área de trabajo.
+- Pendiente: compilación MSVC y validación visual en el equipo.
+
+# v0.6.97 — Gráfico térmico más ancho, sin «Editar curva»
+
+- Térmico: se retira el botón «Editar curva»; la curva vuelve a editarse directamente en el gráfico.
+- Térmico: el gráfico usa más ancho. La escala cada 20 % llega con GDIEngine 0.9.35.
+- Pendiente: compilación MSVC y validación visual en el equipo.
+
 # v0.6.96 — Térmico sin inicio auto ni rampas
 
 - Controles: se retiran los cuatro iconos de estado junto a los vatios.

@@ -157,9 +157,8 @@ void Panel::create(HWND parent, HFONT f, HFONT title, HFONT hint, int d, int top
                             inst, this);
     if (!panel)
         throw std::runtime_error("Thermal panel");
-    // Una sola fila: ejecutar, AUTO, canal que se edita y vista.
-    toggle = add(L"BUTTON", L"Editar curva", WS_TABSTOP, 16, 0, 108, 28, toggle_id);
-    profile_label = add(L"STATIC", L"", SS_ENDELLIPSIS, 130, 0, 76, 28);
+    // Una sola fila: perfil, AUTO, canal que se edita y vista.
+    profile_label = add(L"STATIC", L"", SS_ENDELLIPSIS, 16, 0, 188, 28);
     SendMessageW(profile_label, WM_SETFONT, reinterpret_cast<WPARAM>(heading), TRUE);
     add(L"STATIC", L"AUTO", 0, 214, 0, 38, 28);
     add(L"STATIC", L"CPU", 0, 256, 0, 28, 28);

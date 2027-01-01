@@ -7,9 +7,8 @@ void Panel::update_hint(bool running) {
         return;
     std::wstring text = history_view ? (L"Historial de temperaturas · " +
                                         history_graph::range_label(history ? history->range : 300))
-                                     : curve_editing ? std::wstring(L"2 clics: añadir · Der.: borrar · Arrastrar")
-                                     : std::wstring(running ? L"Control térmico activo"
-                                                            : L"Pulsa «Editar curva» para modificarla");
+                                     : (running ? L"Control térmico activo · 2 clics: añadir · Der.: borrar · Arrastrar"
+                                                : L"2 clics: añadir · Der.: borrar · Arrastrar");
     ui_status::context(panel, text.c_str());
 }
 
@@ -28,10 +27,10 @@ void Panel::layout_options() {
         return;
     RECT client{};
     GetClientRect(panel, &client);
+    // Menos margen lateral que la fila de botones, para ganar ancho de gráfico.
     SetWindowPos(
-        graph, nullptr, px(16), px(graph_top()), (std::max)(1, static_cast<int>(client.right) - px(32)),
-        predator::settings::layout::graph_extent(static_cast<int>(client.bottom), px(graph_top()),
-                                                 px(predator::settings::layout::vertical_gap)),
+        graph, nullptr, px(8), px(graph_top()), (std::max)(1, static_cast<int>(client.right) - px(16)),
+        predator::settings::layout::graph_extent(static_cast<int>(client.bottom), px(graph_top()), 0),
         SWP_NOZORDER | SWP_NOACTIVATE);
     InvalidateRect(graph, nullptr, FALSE);
     InvalidateRect(gear, nullptr, FALSE);
