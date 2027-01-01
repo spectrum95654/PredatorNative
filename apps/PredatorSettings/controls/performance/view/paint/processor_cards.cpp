@@ -73,29 +73,54 @@ void paint_processor(Canvas &cv, const Snapshot &a, const Histories &h) {
     }
 }
 
-void paint_graphics(Canvas &cv, const Snapshot &a, const Histories &h, bool integrated) {
+namespace {
+constexpr int gpu_height = (card_height - 6) / 2; // dos tarjetas en el alto de la de CPU
+
+// Tarjeta compacta: nombre y temperatura, uso con historial, memoria y motores.
+void compact_gpu(Canvas &cv, int top, const wchar_t *name, bool sensor, const std::optional<unsigned> &celsius,
+                 const std::optional<unsigned> &used, const History &history, const wchar_t *memory_label,
+                 const std::optional<std::uint64_t> &memory, const std::optional<std::uint64_t> &capacity,
+                 const std::wstring &engines) {
     using namespace gdi_engine;
+    const int half = cv.half;
+    const int left = half + 8;
+    const auto colors = dark_ui::semantic_colors();
+    cv.box(left, top, half, gpu_height);
+    draw(cv.dc, cv.x(left + 16), cv.y(top + 13), cv.px(14), Glyph::Graphics, colors.gpu.ink, colors.gpu.paper);
+    cv.text(left + 30, top + 5, 64, name, colors.gpu.ink);
+    if (sensor) // La integrada no tiene sensor propio.
+        cv.text(left + half - 70, top + 5, 60, temperature(celsius), cv.heat(celsius), DT_RIGHT);
+    cv.text(left + 10, top + 24, 40, percent_text(used), cv.t.text);
+    paint_history(cv, left + 54, top + 24, half - 64, 16, history, 100, colors.gpu.ink);
+    cv.row(left + 10, top + 42, half - 20, memory_label, memory_text(memory, capacity));
+    cv.bar(left + 10, top + 59, half - 20,
+           memory && capacity ? gpu_telemetry::memory_percent(*memory, *capacity).value_or(0) : 0,
+           colors.memory.ink);
+    cv.text(left + 10, top + 65, half - 20, engines, cv.t.muted);
+}
+
+std::wstring engines_text(const std::optional<unsigned> &three_d, const std::optional<unsigned> &decode,
+                          const std::optional<unsigned> &encode) {
+    return L"3D " + percent_text(three_d) + L"  ·  Dec " + percent_text(decode) + L"  ·  Cod " +
+           percent_text(encode);
+}
+} // namespace
+
+void paint_graphics(Canvas &cv, const Snapshot &a, const Histories &h) {
+    using namespace gdi_engine;
+    if (a.gpu.integrated) { // Ambas a la vista.
+        const auto &g = *a.gpu.integrated;
+        compact_gpu(cv, card_top, L"GPU", true, a.sensors.gpu_c, a.gpu.utilization, h.gpu, L"VRAM", a.gpu.used,
+                    a.gpu.total, engines_text(a.gpu.three_d, a.gpu.decode, a.gpu.encode));
+        compact_gpu(cv, card_top + card_height - gpu_height, L"iGPU", false, std::nullopt, g.utilization, h.integrated,
+                    L"Compartida", g.shared_used, g.shared_total, engines_text(g.three_d, g.decode, g.encode));
+        return;
+    }
     const int half = cv.half;
     const int right = half + 8;
     const auto colors = dark_ui::semantic_colors();
     cv.box(right, card_top, half, card_height);
     draw(cv.dc, cv.x(right + 16), cv.y(20), cv.px(16), Glyph::Graphics, colors.gpu.ink, colors.gpu.paper);
-    if (integrated && a.gpu.integrated) {
-        const auto &g = *a.gpu.integrated;
-        cv.text(right + 30, 12, 64, L"iGPU", colors.gpu.ink);
-        big_temperature(cv, right + 130, half - 140, std::nullopt); // sin sensor propio
-        usage(cv, right, g.utilization, h.integrated, colors.gpu.ink);
-        cv.row(right + 10, 100, half - 20, L"Compartida", memory_text(g.shared_used, g.shared_total));
-        cv.bar(right + 10, 116, half - 20,
-               g.shared_used && g.shared_total
-                   ? gpu_telemetry::memory_percent(*g.shared_used, *g.shared_total).value_or(0)
-                   : 0,
-               colors.memory.ink);
-        cv.row(right + 10, 124, half - 20, L"3D", percent_text(g.three_d));
-        cv.row(right + 10, 140, half - 20, L"Decodificación", percent_text(g.decode));
-        cv.row(right + 10, 156, half - 20, L"Codificación", percent_text(g.encode));
-        return;
-    }
     cv.text(right + 30, 12, 64, L"GPU", colors.gpu.ink);
     big_temperature(cv, right + 130, half - 140, a.sensors.gpu_c);
     usage(cv, right, a.gpu.utilization, h.gpu, colors.gpu.ink);

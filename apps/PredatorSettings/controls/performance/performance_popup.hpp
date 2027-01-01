@@ -127,7 +127,6 @@ public:
 struct Panel {
     static constexpr UINT_PTR timer = 0x5046;
     static constexpr UINT sample_message = WM_APP + 0x3A1;
-    static constexpr int swap_id = 1;
     HFONT font;
     HWND window = nullptr;
     std::atomic<bool> active{false};
@@ -135,8 +134,6 @@ struct Panel {
     Collector collector;
     Snapshot shot, next;
     Histories history;
-    HWND swap = nullptr;    // alterna la tarjeta entre NVIDIA e integrada
-    bool integrated = false;
 
     void request();
 

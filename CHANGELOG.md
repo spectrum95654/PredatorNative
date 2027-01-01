@@ -1,3 +1,9 @@
+# v0.6.100 — Rendimiento: las dos GPU a la vez
+
+- Se retira el botón que alternaba entre GPU e iGPU.
+- Con gráfica integrada, el recuadro se divide en dos tarjetas compactas: GPU arriba e iGPU abajo.
+- Pendiente: compilación MSVC y validación visual en el equipo.
+
 # v0.6.99 — La gráfica térmica llena el espacio libre
 
 - La ventana vuelve a su altura anterior (se deshacen los 80 px de la v0.6.98).
