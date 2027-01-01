@@ -233,7 +233,6 @@ target_sources(PredatorNative PRIVATE
   apps/PredatorSettings/controls/panel/controls_display_brightness.cpp
   apps/PredatorSettings/controls/panel/controls_layout.cpp
   apps/PredatorSettings/controls/panel/controls_messages.cpp
-  apps/PredatorSettings/controls/panel/controls_modules.cpp
   apps/PredatorSettings/controls/panel/controls_panel.cpp
   apps/PredatorSettings/controls/panel/controls_state.cpp
   apps/PredatorSettings/controls/panel/controls_taskbar_power.cpp

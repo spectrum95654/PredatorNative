@@ -1,10 +1,10 @@
-# v0.6.96 — Térmico manual y controles compactos
+# v0.6.96 — Térmico sin inicio auto ni rampas
 
-- Controles: retirados los cuatro indicadores de perfil, refrigeración, iluminación y Energía CPU junto a los vatios; se elimina también su lectura auxiliar.
-- Térmico: eliminadas las rampas de subida y bajada; las solicitudes de curva se envían sin escalones artificiales. Se conserva el filtro de picos de subida y la histéresis.
-- Térmico: eliminado «Inicio auto» y toda su persistencia. No se inicia con Hotkeys ni se relanza al reanudar Windows; solo se inicia mediante la acción manual. Se limpia el valor de registro heredado.
-- Los perfiles guardados con rampas se siguen leyendo; los nuevos guardados ya no contienen esos campos.
-- Pendiente: compilación MSVC y validación física en Windows.
+- Controles: se retiran los cuatro iconos de estado junto a los vatios.
+- Térmico: se retiran las rampas de subida y bajada; los perfiles que las tenían siguen cargando.
+- Térmico: se retira "Inicio auto". No arranca tras reiniciar y, al apagar o cerrar sesión, los ventiladores vuelven a AUTO. Si estaba activo al suspender, se restaura.
+- Térmico: botón "Editar curva"; la curva no se modifica hasta pulsarlo.
+- Pendiente: compilación MSVC y validación en el equipo.
 
 # v0.6.95 — Alertas de temperatura con el tema del motor
 

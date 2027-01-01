@@ -231,6 +231,7 @@ void select_cooling_mode(HWND h) {
     if (thermal_panel::active()) {
         if (thermal_runtime::stop()) {
             ui.thermal_exit = m;
+            EnableWindow(ui.thermal->toggle, FALSE);
             ui_status::show(h, L"Deteniendo control térmico…");
         } else
             ui_status::show(h, L"No se pudo detener el control térmico");

@@ -172,9 +172,14 @@ void Panel::refresh_state() {
                            : code == 7 ? L"CPU y GPU en AUTO."
                                        : L"")
                         : L"");
+    EnableWindow(toggle, !starting);
     for (auto h : {slot, minutes, quant, hysteresis, rise, save})
         EnableWindow(h, !starting); // Also editable while running.
-    gdi_engine::set_curve_editor_editable(graph, !starting);
+    gdi_engine::set_curve_editor_editable(graph, curve_editing && !starting);
+    gdi_engine::ActionPresentation edit;
+    edit.custom_glyph = gdi_engine::Glyph::Edit;
+    edit.selected = curve_editing;
+    gdi_engine::set_action_presentation(toggle, edit);
     for (auto h : {cpu_auto, gpu_auto}) {
         EnableWindow(h, !starting);
         InvalidateRect(h, nullptr, FALSE);

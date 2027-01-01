@@ -89,15 +89,13 @@ int main() {
         q.rise = 4;
         check(!valid(q));
     }
-    { // Perfiles antiguos con rampas: se leen, pero los campos se descartan.
+    { // Perfiles guardados con los dos campos de rampa de versiones anteriores.
         Profile q;
         q.name = "a";
+        q.rise = 10;
         auto text = encode_profile(q);
-        auto legacy_ramps = text.substr(0, text.find("|"));
-        legacy_ramps += ",10,2";
-        legacy_ramps += text.substr(text.find("|"));
-        check(decode_profile(legacy_ramps).rise == q.rise);
-        check(encode_profile(decode_profile(legacy_ramps)).find(",10,2|") == std::string::npos);
+        text.insert(text.find('|'), ",10,2");
+        check(decode_profile(text).rise == 10 && encode_profile(decode_profile(text)) == encode_profile(q));
     }
     std::cout
         << "Thermal safety: full temperature range, invalid samples, changed-only writes and filtered rises\n";

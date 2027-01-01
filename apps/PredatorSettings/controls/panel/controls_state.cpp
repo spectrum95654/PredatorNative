@@ -28,8 +28,7 @@ void Panel::request(bool force_battery) {
             if (sample_active && read_battery) {
                 next.source.reset();
                 try {
-                    const auto status = predator::profile_status();
-                    next.source = status.source;
+                    next.source = predator::profile_status().source;
                 } catch (...) {}
                 try {
                     next.battery = predator::read_battery_telemetry(false);

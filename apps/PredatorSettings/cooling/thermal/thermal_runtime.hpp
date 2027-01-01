@@ -34,6 +34,7 @@ void notify(WPARAM status = 0) noexcept;
 
 bool stop() noexcept;
 
+
 bool launch();
 
 uint64_t call(const wchar_t *m, uint64_t v, bool write = false);
@@ -65,7 +66,6 @@ unsigned optional_temperature(unsigned selector) noexcept;
 class Controller {
     thermal_model::Control cpu, gpu;
     std::optional<unsigned> sent_cpu, sent_gpu;
-    std::optional<unsigned> goal_cpu, goal_gpu; // velocidad solicitada por la curva
     bool ready = false; // ya hubo lectura de CPU y de GPU (o la de CPU en su lugar)
     uint64_t next_curve = 0, interval;
     unsigned target, mask = 0;

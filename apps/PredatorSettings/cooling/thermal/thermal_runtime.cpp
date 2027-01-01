@@ -29,6 +29,7 @@ bool stop() noexcept {
     return event.h && SetEvent(event.h);
 }
 
+
 bool launch() {
     std::wstring exe(32768, L'\0');
     auto n = GetModuleFileNameW(nullptr, exe.data(), static_cast<DWORD>(exe.size()));
@@ -130,8 +131,6 @@ void Controller::clear() {
     mask = 0;
     sent_cpu.reset();
     sent_gpu.reset();
-    goal_cpu.reset();
-    goal_gpu.reset();
     cpu.initialized = gpu.initialized = false;
     next_curve = 0;
 }
@@ -222,22 +221,14 @@ WPARAM Controller::sample(bool visible) {
         thermal_model::available_channels(target, a, b) | (hold_cpu ? 1u : 0u) | (hold_gpu ? 2u : 0u);
     const auto now = GetTickCount64();
     const bool due = now >= next_curve;
-    // El filtro y la histéresis comparan con la velocidad pedida, no con la que va subiendo.
-    if (goal_cpu)
-        cpu.last = *goal_cpu;
-    if (goal_gpu)
-        gpu.last = *goal_gpu;
+    if (sent_cpu)
+        cpu.last = *sent_cpu;
+    if (sent_gpu)
+        gpu.last = *sent_gpu;
     const auto c = !(wanted & 1u) ? 0u : hold_cpu ? *sent_cpu : cpu.sample(a);
     const auto g = !(wanted & 2u) ? 0u : hold_gpu ? *sent_gpu : gpu.sample(b);
-    if ((wanted & 1u) && (hold_cpu || !goal_cpu || thermal_model::write_due(c, *goal_cpu, due)))
-        goal_cpu = c;
-    if ((wanted & 2u) && (hold_gpu || !goal_gpu || thermal_model::write_due(g, *goal_gpu, due)))
-        goal_gpu = g;
-    // La curva define directamente la velocidad solicitada; la EC gestiona la transición física.
-    auto out_c = (wanted & 1u) ? *goal_cpu : 0u;
-    auto out_g = (wanted & 2u) ? *goal_gpu : 0u
-    bool change_cpu = (wanted & 1u) && (!sent_cpu || out_c != *sent_cpu);
-    bool change_gpu = (wanted & 2u) && (!sent_gpu || out_g != *sent_gpu);
+    bool change_cpu = (wanted & 1u) && (!sent_cpu || thermal_model::write_due(c, *sent_cpu, due));
+    bool change_gpu = (wanted & 2u) && (!sent_gpu || thermal_model::write_due(g, *sent_gpu, due));
     const bool transition = !mode_known || wanted != mask;
     if (transition) {
         // A partial command may leave the other channel unchanged; release previous manual mode first.
@@ -252,28 +243,24 @@ WPARAM Controller::sample(bool visible) {
             clear();
             change_cpu = (wanted & 1u) != 0;
             change_gpu = (wanted & 2u) != 0;
-            if (change_cpu)
-                goal_cpu = out_c = c;
-            if (change_gpu)
-                goal_gpu = out_g = g;
         }
         mode_known = true;
     }
     if (change_cpu)
-        write(predator::ManualFan::Cpu, out_c, sent_cpu);
+        write(predator::ManualFan::Cpu, c, sent_cpu);
     if (change_gpu)
-        write(predator::ManualFan::Gpu, out_g, sent_gpu);
+        write(predator::ManualFan::Gpu, g, sent_gpu);
     if (transition && wanted) {
         call(L"SetGamingFanBehavior", predator::fan_manual_command(fan(wanted)), true);
         mask = wanted;
     }
     if (sent_cpu) {
-        cpu.last = goal_cpu.value_or(*sent_cpu);
+        cpu.last = *sent_cpu;
         cpu.initialized = true;
         telemetry.cpu_percent = *sent_cpu;
     }
     if (sent_gpu) {
-        gpu.last = goal_gpu.value_or(*sent_gpu);
+        gpu.last = *sent_gpu;
         gpu.initialized = true;
         telemetry.gpu_percent = *sent_gpu;
     }
@@ -322,6 +309,9 @@ LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (m == WM_QUERYENDSESSION)
             return TRUE;
         if (m == WM_ENDSESSION && w) {
+            // Nada volverá a controlar los ventiladores al reiniciar: se devuelven a AUTO ya.
+            if (r->control)
+                r->control->release();
             SetEvent(r->event);
             return 0;
         }
@@ -405,9 +395,7 @@ int run(HINSTANCE inst) {
             while (WaitForSingleObject(event.h, 0) == WAIT_TIMEOUT) {
                 if (receiver.resumed) {
                     receiver.resumed = false;
-                    // Térmico es exclusivamente manual: tras suspender libera los ventiladores a AUTO.
-                    control.release();
-                    break;
+                    control.resume(); // Seguía activo al suspender: se restaura.
                 }
                 WPARAM next = 0;
                 try {

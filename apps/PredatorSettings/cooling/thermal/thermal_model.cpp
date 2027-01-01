@@ -176,16 +176,14 @@ Profile decode_profile(std::string_view s) {
                 p.channels = number(config);
             else {
                 p.channels = number(take(config, ','));
-                // Las rampas son opcionales: los perfiles anteriores usan 10 y 2.
-                if (config.find(',') == config.npos)
+                // Los dos números de rampa de la 0.6.93–0.6.95 se aceptan y se descartan.
+                const auto comma = config.find(',');
+                if (comma == config.npos)
                     p.rise = number(config);
                 else {
                     p.rise = number(take(config, ','));
-                    // Los dos campos de rampa de versiones anteriores se aceptan e ignoran.
-                    if (config.find(',') != config.npos) {
-                        (void)number(take(config, ','));
-                        (void)number(config);
-                    }
+                    number(take(config, ','));
+                    number(config);
                 }
             }
         }
@@ -202,8 +200,8 @@ std::string encode_profile(const Profile &p) {
     if (!valid(p))
         throw std::runtime_error("Thermal profile");
     return std::to_string(p.seconds) + "," + std::to_string(p.quant) + "," + std::to_string(p.hysteresis) +
-           "," + std::to_string(p.channels) + "," + std::to_string(p.rise) + "|" + p.name + "|" +
-           encode_curve(p.cpu) + "|" + encode_curve(p.gpu);
+           "," + std::to_string(p.channels) + "," + std::to_string(p.rise) + "|" + p.name + "|" + encode_curve(p.cpu) + "|" +
+           encode_curve(p.gpu);
 }
 
 std::string encode(const Settings &s) {
@@ -214,7 +212,8 @@ std::string encode(const Settings &s) {
         out += "Slot" + std::to_string(i + 1) + "=" + encode_profile(s.slots[i]) + "\n";
     for (unsigned i = 0; i < 4; ++i)
         if (!s.archived[i].empty()) {
-            out += "Archive" + std::to_string(i + 5) + "=" + encode_profile(decode_profile(s.archived[i])) + "\n";
+            decode_profile(s.archived[i]);
+            out += "Archive" + std::to_string(i + 5) + "=" + s.archived[i] + "\n";
         }
     return out;
 }
