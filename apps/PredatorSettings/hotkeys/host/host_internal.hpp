@@ -38,7 +38,8 @@ inline constexpr UINT tray_message = WM_APP + 205, reload_message = WM_APP + 206
                show_profile_message = WM_APP + 207;
 inline constexpr UINT tray_id = 1;
 inline constexpr UINT_PTR resume_rgb_timer = 8, auto_profile_timer = 9, battery_osd_timer = 10,
-                   deferred_osd_timer = 11, touch_refresh_timer = 12;
+                   deferred_osd_timer = 11, touch_refresh_timer = 12,
+                   thermal_boot_timer = 31;
 // The EC needs a moment to identify the charger after it is plugged in.
 inline constexpr UINT auto_delay_ms = 750, charger_settle_ms = 1200, unplug_osd_ms = 250;
 // Match the logon task's 10-second hardware settling time.

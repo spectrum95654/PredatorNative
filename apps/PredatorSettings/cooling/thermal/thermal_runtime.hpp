@@ -18,6 +18,18 @@ inline constexpr wchar_t status_name[] = L"PredatorNative.Thermal.Status";
 
 WPARAM current_status() noexcept;
 
+// «Térmico elegido»: al iniciar sesión se vuelve a lanzar. La EC ya arranca en Auto.
+inline void remember(bool on) noexcept {
+    const DWORD value = on;
+    RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\PredatorNative", L"ThermalAtLogon", REG_DWORD, &value,
+                    sizeof(value));
+}
+inline bool remembered() noexcept {
+    DWORD value = 0, size = sizeof(value);
+    return RegGetValueW(HKEY_CURRENT_USER, L"Software\\PredatorNative", L"ThermalAtLogon", RRF_RT_REG_DWORD,
+                        nullptr, &value, &size) == ERROR_SUCCESS && value;
+}
+
 struct Handle {
     HANDLE h{};
 

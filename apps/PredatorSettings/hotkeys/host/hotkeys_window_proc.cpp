@@ -74,6 +74,12 @@ LRESULT CALLBACK receiver(HWND h, UINT m, WPARAM w, LPARAM l) {
                     open_settings();
                 return 0;
             }
+            if (m == WM_TIMER && w == thermal_boot_timer) {
+                KillTimer(h, thermal_boot_timer);
+                if (thermal_runtime::remembered())
+                    thermal_runtime::launch(); // Si ya está activo, el segundo proceso sale solo.
+                return 0;
+            }
             if (m == WM_TIMER && w == auto_profile_timer) {
                 host->automatic();
                 return 0;

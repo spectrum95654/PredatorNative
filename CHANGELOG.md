@@ -1,3 +1,9 @@
+# v0.6.104 — Térmico vuelve tras reiniciar
+
+- Si lo último elegido fue Térmico, Hotkeys lo lanza 10 s después de iniciar sesión.
+- Con Auto, Máximo o Personalizado no se envía nada: la EC arranca en Auto.
+- Pendiente: compilación MSVC y prueba tras reiniciar.
+
 # v0.6.103 — Wi-Fi y Bluetooth abren antes
 
 - Las dos ventanas se muestran ya pintadas (sin destello blanco).

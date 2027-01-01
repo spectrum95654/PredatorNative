@@ -139,6 +139,8 @@ int run(HINSTANCE instance) {
         });
         host.reload();
         host.schedule_auto(3000);
+        if (thermal_runtime::remembered()) // Tras el mismo margen de 10 s para el hardware.
+            SetTimer(h, thermal_boot_timer, resume_rgb_delay_ms, nullptr);
         gui_notify(state_message);
         auto stop_host = [&] {
             if (host.closing)

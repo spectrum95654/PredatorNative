@@ -55,6 +55,7 @@ void Panel::start() {
         if (IsWindowVisible(name))
             finish_name(true);
         preferences_store::save_thermal(draft);
+        thermal_runtime::remember(true);
         starting = thermal_runtime::launch();
         refresh_state();
         status_text(starting ? L"Iniciando control térmico…" : L"No se pudo iniciar el controlador.");

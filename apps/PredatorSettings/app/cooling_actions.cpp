@@ -147,6 +147,8 @@ void pump_cooling(HWND h) {
 void queue_cooling(HWND h, std::optional<cooling::Request> r) {
     if (!r || !cooling::valid(*r) || !cooling_visible(h) || ui.cooling_pending)
         return;
+    if (r->mode != cooling::Mode::Auto) // Máximo o Personalizado: Térmico deja de ser la elección.
+        thermal_runtime::remember(false);
     ui.cooling_pending = r;
     cooling_enable(true);
     if (!ui.busy())
@@ -222,6 +224,7 @@ void select_cooling_mode(HWND h) {
             ui.thermal->start();
         return;
     }
+    thermal_runtime::remember(false); // Se eligió Auto, Máximo o Personalizado.
     if (!ui.thermal_page) {
         queue_cooling(h, ui.cooling.request_mode());
         return;
