@@ -69,7 +69,8 @@ struct Panel {
     static constexpr int slot_id = 740, name_id = 741, interval_id = 742, channel_id = 743, save_id = 744,
                          quant_id = 746, hyst_id = 747, cpu_auto_id = 748, gpu_auto_id = 750,
                          gear_id = 751, gpu_channel_id = 752, view_curve_id = 753, view_history_id = 754,
-                         graph_id = 755, rise_id = 756;
+                         graph_id = 755, rise_id = 756,
+                         sync_id = 757;
 
     HWND add(const wchar_t *cls, const wchar_t *label, DWORD style, int x, int y, int w, int h, int id = 0);
 

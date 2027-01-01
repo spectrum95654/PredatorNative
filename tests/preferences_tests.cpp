@@ -59,22 +59,17 @@ int main() {
     reject([&] { decode("rgb_version=2\n"); });
     reject([&] {
         auto bad = encoded;
-        bad.replace(bad.find("SchemaVersion=2"), 15, "SchemaVersion=3");
+        bad.replace(bad.find("SchemaVersion=3"), 15, "SchemaVersion=2");
         decode(bad);
     });
     check(encode(decode(encoded + "[Other]\nfoo=1\n")) == encoded);
     check(encode(decode(encoded + "[RGB]\n")) == encoded);
     auto bad = encoded;
     bad.replace(bad.find("profiles=5"), 10, "profiles=999");
-    check(decode(bad).hotkeys.profiles == predator::all_profiles_mask && decode(bad).lighting.muted);
-    auto migrated_text = encoded;
-    migrated_text.replace(migrated_text.find("SchemaVersion=2"), 15, "SchemaVersion=1");
-    migrated_text.insert(migrated_text.find("[RGB]\n") + 6, "rgb_version=3\n");
-    check(encode(decode(migrated_text)) == encoded);
+    reject([&] { decode(bad); });
     check(decode(encoded + "[Unknown]\n" + std::string(20000, 'x')).lighting.muted);
 
-    auto old = encoded.substr(0, encoded.find("[Thermal]"));
-    check(encode(decode(old)) == encoded);
+    reject([&] { decode(encoded.substr(0, encoded.find("[Thermal]"))); });
     auto therm = saved;
     therm.thermal.selected = 3;
     auto &profile = therm.thermal.slots[3];
@@ -111,16 +106,9 @@ int main() {
     check(controller.sample(69) == 85);
     check(controller.sample(63) == 80);
     check(controller.sample(80) == 100);
-    std::string legacy = "Selected=7\n";
-    for (unsigned i = 1; i <= 8; ++i)
-        legacy += "Slot" + std::to_string(i) + "=5|Perfil " + std::to_string(i) +
-                  "|40,45,55,70,85,100|40,45,55,70,85,100\n";
-    auto migrated = thermal_model::decode(legacy);
-    check(migrated.selected == 0 && migrated.slots[0].name == "Silencioso" &&
-          migrated.slots[0].seconds == 300 && migrated.slots[0].cpu.back().t == 100 &&
-          !migrated.archived[3].empty());
-    check(thermal_model::encode(thermal_model::decode(thermal_model::encode(migrated))) ==
-          thermal_model::encode(migrated));
+    auto flags = saved;
+    flags.thermal_at_logon = flags.thermal_sync = true;
+    check(decode(encode(flags)).thermal_at_logon && decode(encode(flags)).thermal_sync);
     check(encode(decode(encoded + "[Window]\nx=-1200\ny=42\n")) == encoded);
     check(encode(decode(encoded + "[Window]\nx=99999999999\ny=2\n")) == encoded);
     auto incomplete = s;

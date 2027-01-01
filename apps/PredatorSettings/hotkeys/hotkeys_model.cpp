@@ -41,7 +41,6 @@ Preferences decode(std::string_view content) {
         rest.erase(pos, key.size() + 2);
     }
     extra = rest;
-    // turbo_oc es opcional: los settings.ini anteriores no lo tienen.
     constexpr std::string_view turbo = "turbo_oc=";
     if (const auto pos = extra.find(turbo); pos != extra.npos) {
         const auto line = extra.substr(pos);

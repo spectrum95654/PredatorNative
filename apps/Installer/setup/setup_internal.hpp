@@ -35,9 +35,6 @@ namespace fs = std::filesystem;
 namespace setup_app {
 inline constexpr wchar_t product[] = L"PredatorNative";
 // Names used exclusively to locate and retire installations prior to 0.5.70.
-inline constexpr wchar_t legacy_product[] = L"PredatorSense Native";
-inline constexpr wchar_t legacy_reg[] =
-    L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\PredatorSenseNative";
 inline constexpr wchar_t regpath[] = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\PredatorNative";
 inline constexpr wchar_t appname[] = L"PredatorNative.exe";
 inline constexpr wchar_t setupname[] = L"PredatorNative_Setup_x64.exe";
@@ -85,7 +82,6 @@ void stop_apps();
 
 void payload();
 
-void retire_legacy();
 
 inline constexpr UINT stage_message = WM_APP + 99;
 inline HWND setup_window{};

@@ -20,6 +20,7 @@ struct Settings {
     cpu_presets::Settings cpu{};
     predator::cooling::Preferences cooling{};
     bool cooling_close_on_blur = false;
+    bool thermal_at_logon = false, thermal_sync = false;
 };
 
 std::string encode(const Settings &s);

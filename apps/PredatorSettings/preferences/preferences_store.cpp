@@ -88,10 +88,6 @@ Settings load_unlocked() {
         write_unlocked(p, s);
         return s;
     }
-    if (preferences_model::encode(s) != raw) {
-        backup(p);
-        write_unlocked(p, s);
-    }
     return s;
 }
 
@@ -122,6 +118,14 @@ void save_hotkeys(hotkeys_model::Preferences p) {
     write_changed(s, next);
 }
 
+void save_thermal_flag(bool preferences_model::Settings::*flag, bool on) {
+    Lock l;
+    auto s = load_unlocked();
+    auto next = s;
+    next.*flag = on;
+    write_changed(s, next);
+}
+
 void save_thermal(const thermal_model::Settings &thermal) {
     Lock l;
     auto s = load_unlocked();
@@ -136,6 +140,8 @@ void save_all(const Settings &s) {
     auto next = s;
     auto before = load_unlocked();
     next.thermal = before.thermal;
+    next.thermal_at_logon = before.thermal_at_logon;
+    next.thermal_sync = before.thermal_sync;
     next.cpu = before.cpu;
     next.cooling = before.cooling;
     next.cooling_close_on_blur = before.cooling_close_on_blur;

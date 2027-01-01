@@ -43,6 +43,9 @@ void save_hotkeys(hotkeys_model::Preferences p);
 
 void save_thermal(const thermal_model::Settings &thermal);
 
+// ThermalAtLogon y ThermalSync, en [General].
+void save_thermal_flag(bool preferences_model::Settings::*flag, bool on);
+
 // Reset RGB/hotkeys only; preserve thermal slots (including archives) and never store window coordinates.
 void save_all(const Settings &s);
 

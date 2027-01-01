@@ -5,7 +5,8 @@ namespace preferences_model {
 std::string encode(const Settings &s) {
     if (!predator::cooling::valid(s.cooling))
         throw std::runtime_error("Invalid cooling preferences");
-    return "[General]\nSchemaVersion=2\n[RGB]\n" + rgb::encode(s.lighting) + "[Hotkeys]\n" +
+    return "[General]\nSchemaVersion=3\nThermalAtLogon=" + std::to_string(s.thermal_at_logon) +
+           "\nThermalSync=" + std::to_string(s.thermal_sync) + "\n[RGB]\n" + rgb::encode(s.lighting) + "[Hotkeys]\n" +
            hotkeys_model::encode(s.hotkeys) + "[Thermal]\n" + thermal_model::encode(s.thermal) +
            "[CpuPower]\n" + cpu_presets::encode(s.cpu) +
            "[Cooling]\nCpuSpeed=" + std::to_string(s.cooling.cpu) +
@@ -57,51 +58,16 @@ Settings decode(std::string_view text) {
         }
     };
     lines(body[0], [&](auto l) {
-        if (l.substr(0, 14) == "SchemaVersion=" && l != "SchemaVersion=1" && l != "SchemaVersion=2")
+        if (l.substr(0, 14) == "SchemaVersion=" && l != "SchemaVersion=3")
             throw std::runtime_error("Unsupported settings schema");
+        if (l == "ThermalAtLogon=1")
+            s.thermal_at_logon = true;
+        if (l == "ThermalSync=1")
+            s.thermal_sync = true;
     });
     s.lighting = rgb::decode(body[1], true);
-    lines(body[2], [&](auto l) {
-        try {
-            if (l.substr(0, 9) == "profiles=")
-                s.hotkeys.profiles = hotkeys_model::decode(std::string(l) + "\n").profiles;
-            else if (l.substr(0, 14) == "eco_threshold=")
-                s.hotkeys.eco_threshold =
-                    hotkeys_model::decode("profiles=31\n" + std::string(l) + "\n").eco_threshold;
-            else if (l.substr(0, 11) == "ac_profile=")
-                s.hotkeys.ac_profile = hotkeys_model::decode("profiles=31\n" + std::string(l) + "\n").ac_profile;
-            else if (l.substr(0, 16) == "battery_profile=")
-                s.hotkeys.battery_profile =
-                    hotkeys_model::decode("profiles=31\n" + std::string(l) + "\n").battery_profile;
-            else if (l.substr(0, 9) == "turbo_oc=")
-                s.hotkeys.turbo_oc = hotkeys_model::decode("profiles=31\n" + std::string(l) + "\n").turbo_oc;
-        } catch (const std::exception &) {}
-    });
-    try {
-        if (!body[3].empty())
-            s.thermal = thermal_model::decode(body[3]);
-    } catch (const std::exception &) {
-        lines(body[3], [&](auto l) {
-            try {
-                auto pos = l.find('=');
-                if (pos == l.npos)
-                    return;
-                auto key = l.substr(0, pos), value = l.substr(pos + 1);
-                if (key == "Selected") {
-                    auto n = thermal_model::number(value);
-                    if (n < 4)
-                        s.thermal.selected = n;
-                } else if (key.size() == 5 && key.substr(0, 4) == "Slot" && key.back() >= '1' &&
-                           key.back() <= '4')
-                    s.thermal.slots[key.back() - '1'] = thermal_model::decode_profile(value);
-                else if (key.size() == 8 && key.substr(0, 7) == "Archive" && key.back() >= '5' &&
-                         key.back() <= '8') {
-                    (void)thermal_model::decode_profile(value);
-                    s.thermal.archived[key.back() - '5'] = std::string(value);
-                }
-            } catch (const std::exception &) {}
-        });
-    }
+    s.hotkeys = hotkeys_model::decode(body[2]);
+    s.thermal = thermal_model::decode(body[3]);
     lines(body[4], [&](auto l) {
         try {
             if (l.substr(0, 9) == "Selected=" && l.size() == 10 && l[9] >= '0' && l[9] <= '8')

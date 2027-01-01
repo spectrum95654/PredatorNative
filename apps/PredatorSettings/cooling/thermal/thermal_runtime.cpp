@@ -225,8 +225,10 @@ WPARAM Controller::sample(bool visible) {
         cpu.last = *sent_cpu;
     if (sent_gpu)
         gpu.last = *sent_gpu;
-    const auto c = !(wanted & 1u) ? 0u : hold_cpu ? *sent_cpu : cpu.sample(a);
-    const auto g = !(wanted & 2u) ? 0u : hold_gpu ? *sent_gpu : gpu.sample(b);
+    auto c = !(wanted & 1u) ? 0u : hold_cpu ? *sent_cpu : cpu.sample(a);
+    auto g = !(wanted & 2u) ? 0u : hold_gpu ? *sent_gpu : gpu.sample(b);
+    if (wanted == 3 && synced())
+        c = g = (std::max)(c, g);
     bool change_cpu = (wanted & 1u) && (!sent_cpu || thermal_model::write_due(c, *sent_cpu, due));
     bool change_gpu = (wanted & 2u) && (!sent_gpu || thermal_model::write_due(g, *sent_gpu, due));
     const bool transition = !mode_known || wanted != mask;
@@ -352,6 +354,17 @@ bool wait_until(Receiver &receiver, DWORD delay) {
         if (r != WAIT_OBJECT_0 + 1)
             return false;
     }
+}
+
+void auto_before_launch() noexcept {
+    if (HANDLE gate = OpenMutexW(SYNCHRONIZE, FALSE, predator_ipc::thermal_gate)) {
+        CloseHandle(gate); // Térmico ya está activo: no se le quita el control.
+        return;
+    }
+    try {
+        predator::OperationLock lock;
+        call(L"SetGamingFanBehavior", 0x410009, true);
+    } catch (...) {}
 }
 
 int run(HINSTANCE inst) {

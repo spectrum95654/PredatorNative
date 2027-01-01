@@ -53,22 +53,6 @@ void payload() {
         "Sustituir ejecutable; cierre instancias restantes");
 }
 
-void retire_legacy() {
-    auto folder = fs::path(known(FOLDERID_ProgramFiles)) / legacy_product;
-    std::error_code ec;
-    for (auto name :
-         {L"PredatorSenseNative.exe", L"PredatorSenseNative_Setup_x64.exe", L"PredatorSenseNative.new"}) {
-        fs::remove(folder / name, ec);
-        if (ec)
-            throw std::runtime_error("Retirar archivo anterior");
-    }
-    fs::remove(folder, ec);
-    shortcut(fs::path(known(FOLDERID_Programs)) / L"PredatorSense Native.lnk", false);
-    auto status = RegDeleteKeyW(HKEY_LOCAL_MACHINE, legacy_reg);
-    win(status == ERROR_SUCCESS || status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND,
-        "Retirar registro anterior");
-}
-
 void stage(unsigned percent, const wchar_t *text) {
     if (setup_window)
         PostMessageW(setup_window, stage_message, percent, reinterpret_cast<LPARAM>(text));
@@ -88,7 +72,6 @@ void install(bool rgb, bool launch) {
     task(false, true);
     task(true, rgb);
     shortcut(startmenu(), true);
-    retire_legacy();
     stage(85, L"Iniciando componentes…");
     if (rgb)
         run_task(true);

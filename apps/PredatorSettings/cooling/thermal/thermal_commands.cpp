@@ -113,6 +113,11 @@ void Panel::command(int id, int code) {
         sync_graph();
         return;
     }
+    if (id == sync_id && code == BN_CLICKED) { // Térmico lo aplica en su siguiente lectura.
+        thermal_runtime::set_synced(!thermal_runtime::synced());
+        InvalidateRect(GetDlgItem(panel, sync_id), nullptr, FALSE);
+        return;
+    }
     if ((id == cpu_auto_id || id == gpu_auto_id) && code == BN_CLICKED && !starting) {
         auto before = profile().channels;
         auto bit = id == cpu_auto_id ? 1u : 2u;

@@ -37,7 +37,6 @@ struct Profile {
 struct Settings {
     unsigned selected = 0;
     std::array<Profile, 4> slots{};
-    std::array<std::string, 4> archived{};
 
     Settings();
 };
@@ -116,7 +115,7 @@ std::string_view take(std::string_view &s, char sep);
 
 std::string encode_curve(const Curve &c);
 
-Curve decode_curve(std::string_view s, bool legacy);
+Curve decode_curve(std::string_view s);
 
 Profile decode_profile(std::string_view s);
 

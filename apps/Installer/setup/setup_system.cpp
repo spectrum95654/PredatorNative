@@ -56,10 +56,6 @@ std::wstring owner() {
     wchar_t s[256]{};
     DWORD n = sizeof(s);
     auto r = RegGetValueW(HKEY_LOCAL_MACHINE, regpath, L"OwnerSid", RRF_RT_REG_SZ, nullptr, s, &n);
-    if (r == ERROR_FILE_NOT_FOUND || r == ERROR_PATH_NOT_FOUND) {
-        n = sizeof(s);
-        r = RegGetValueW(HKEY_LOCAL_MACHINE, legacy_reg, L"OwnerSid", RRF_RT_REG_SZ, nullptr, s, &n);
-    }
     if (r == ERROR_FILE_NOT_FOUND || r == ERROR_PATH_NOT_FOUND)
         return {};
     win(r == ERROR_SUCCESS, "Leer propietario");

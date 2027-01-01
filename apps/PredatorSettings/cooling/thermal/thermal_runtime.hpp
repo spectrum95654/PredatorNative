@@ -18,16 +18,32 @@ inline constexpr wchar_t status_name[] = L"PredatorNative.Thermal.Status";
 
 WPARAM current_status() noexcept;
 
-// «Térmico elegido»: al iniciar sesión se vuelve a lanzar. La EC ya arranca en Auto.
-inline void remember(bool on) noexcept {
-    const DWORD value = on;
-    RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\PredatorNative", L"ThermalAtLogon", REG_DWORD, &value,
-                    sizeof(value));
+// Las dos elecciones viven en settings.ini: «Térmico elegido» y «Sincronizar ventiladores».
+inline void set_flag(bool preferences_model::Settings::*flag, bool on) noexcept {
+    try {
+        preferences_store::save_thermal_flag(flag, on);
+    } catch (...) {}
 }
+inline bool flag(bool preferences_model::Settings::*value) noexcept {
+    try {
+        return preferences_store::load().*value;
+    } catch (...) {
+        return false;
+    }
+}
+inline void remember(bool on) noexcept {
+    set_flag(&preferences_model::Settings::thermal_at_logon, on);
+}
+inline void set_synced(bool on) noexcept {
+    set_flag(&preferences_model::Settings::thermal_sync, on);
+}
+inline bool synced() noexcept {
+    return flag(&preferences_model::Settings::thermal_sync);
+}
+// Antes de lanzar Térmico al iniciar sesión: si fallara, la EC queda regulando sola.
+void auto_before_launch() noexcept;
 inline bool remembered() noexcept {
-    DWORD value = 0, size = sizeof(value);
-    return RegGetValueW(HKEY_CURRENT_USER, L"Software\\PredatorNative", L"ThermalAtLogon", RRF_RT_REG_DWORD,
-                        nullptr, &value, &size) == ERROR_SUCCESS && value;
+    return flag(&preferences_model::Settings::thermal_at_logon);
 }
 
 struct Handle {

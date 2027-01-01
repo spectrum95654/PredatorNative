@@ -127,27 +127,18 @@ std::string encode_curve(const Curve &c) {
     return s;
 }
 
-Curve decode_curve(std::string_view s, bool legacy) {
+Curve decode_curve(std::string_view s) {
     Curve c;
     while (!s.empty()) {
         auto pos = s.find(',');
         auto p = s.substr(0, pos);
-        if (legacy)
-            c.push_back({30 + 10 * static_cast<unsigned>(c.size()), number(p)});
-        else {
-            auto t = number(take(p, ':'));
-            c.push_back({t, number(p)});
-        }
+        auto temperature = number(take(p, ':'));
+        c.push_back({temperature, number(p)});
         if (pos == s.npos)
             break;
         s.remove_prefix(pos + 1);
         if (s.empty())
             throw std::runtime_error("Thermal curve");
-    }
-    if (legacy) {
-        if (c.size() != 6)
-            throw std::runtime_error("Legacy curve");
-        c.push_back({100, c.back().v});
     }
     if (!valid_curve(c))
         throw std::runtime_error("Thermal curve");
@@ -157,40 +148,14 @@ Curve decode_curve(std::string_view s, bool legacy) {
 Profile decode_profile(std::string_view s) {
     Profile p;
     auto config = take(s, '|');
-    bool legacy = config.find(',') == config.npos;
-    if (legacy) {
-        auto m = number(config);
-        if (m < 1 || m > 10)
-            throw std::runtime_error("Thermal minutes");
-        p.seconds = m * 60;
-    } else {
-        p.seconds = number(take(config, ','));
-        p.quant = number(take(config, ','));
-        auto pos = config.find(',');
-        if (pos == config.npos)
-            p.hysteresis = number(config);
-        else {
-            p.hysteresis = number(take(config, ','));
-            // El quinto campo es opcional: los perfiles anteriores toman el valor por defecto.
-            if (config.find(',') == config.npos)
-                p.channels = number(config);
-            else {
-                p.channels = number(take(config, ','));
-                // Los dos números de rampa de la 0.6.93–0.6.95 se aceptan y se descartan.
-                const auto comma = config.find(',');
-                if (comma == config.npos)
-                    p.rise = number(config);
-                else {
-                    p.rise = number(take(config, ','));
-                    number(take(config, ','));
-                    number(config);
-                }
-            }
-        }
-    }
+    p.seconds = number(take(config, ','));
+    p.quant = number(take(config, ','));
+    p.hysteresis = number(take(config, ','));
+    p.channels = number(take(config, ','));
+    p.rise = number(config);
     p.name = std::string(take(s, '|'));
-    p.cpu = decode_curve(take(s, '|'), legacy);
-    p.gpu = decode_curve(s, legacy);
+    p.cpu = decode_curve(take(s, '|'));
+    p.gpu = decode_curve(s);
     if (!valid(p))
         throw std::runtime_error("Thermal profile");
     return p;
@@ -210,11 +175,6 @@ std::string encode(const Settings &s) {
     std::string out = "Selected=" + std::to_string(s.selected) + "\n";
     for (unsigned i = 0; i < 4; ++i)
         out += "Slot" + std::to_string(i + 1) + "=" + encode_profile(s.slots[i]) + "\n";
-    for (unsigned i = 0; i < 4; ++i)
-        if (!s.archived[i].empty()) {
-            decode_profile(s.archived[i]);
-            out += "Archive" + std::to_string(i + 5) + "=" + s.archived[i] + "\n";
-        }
     return out;
 }
 
@@ -229,27 +189,19 @@ Settings decode(std::string_view s) {
                 throw std::runtime_error("Duplicate thermal selection");
             seen |= 1;
             auto n = number(line);
-            if (n >= 8)
+            if (n >= 4)
                 throw std::runtime_error("Thermal slot");
-            out.selected = n < 4 ? n : 0;
+            out.selected = n;
             continue;
         }
-        bool slot = key.size() == 5 && key.substr(0, 4) == "Slot",
-             archive = key.size() == 8 && key.substr(0, 7) == "Archive";
-        if ((!slot && !archive) || key.back() < '1' || key.back() > '8' || (archive && key.back() < '5'))
+        if (key.size() != 5 || key.substr(0, 4) != "Slot" || key.back() < '1' || key.back() > '4')
             throw std::runtime_error("Thermal key");
         unsigned i = static_cast<unsigned>(key.back() - '1'), bit = 2u << i;
         if (seen & bit)
             throw std::runtime_error("Duplicate thermal slot");
         seen |= bit;
         auto p = decode_profile(line);
-        if (i < 4) {
-            if (line.substr(0, line.find('|')).find(',') == std::string_view::npos &&
-                p.name == "Perfil " + std::to_string(i + 1))
-                p.name = names[i];
-            out.slots[i] = std::move(p);
-        } else
-            out.archived[i - 4] = std::string(line);
+        out.slots[i] = std::move(p);
     }
     if ((seen & 31) != 31)
         throw std::runtime_error("Missing thermal settings");

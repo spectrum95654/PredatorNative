@@ -1,3 +1,16 @@
+# v0.6.106 — Todo en settings.ini, sin migraciones
+
+- «Sincr.» y «Térmico al iniciar» pasan del registro a settings.ini (SchemaVersion=3).
+- Se quitan migraciones y formatos antiguos, y la retirada de PredatorSense Native en el instalador.
+- Un settings.ini anterior se guarda como .bak y se empieza con valores por defecto.
+- Pendiente: compilación MSVC y validación en el equipo.
+
+# v0.6.105 — Ventiladores sincronizados
+
+- Térmico: interruptor «Sincr.» (apagado por defecto); los dos ventiladores usan el porcentaje más alto.
+- Al iniciar sesión se pone Auto antes de lanzar Térmico. La EC recuerda el último modo al reiniciar.
+- Pendiente: compilación MSVC y validación en el equipo.
+
 # v0.6.104 — Térmico vuelve tras reiniciar
 
 - Si lo último elegido fue Térmico, Hotkeys lo lanza 10 s después de iniciar sesión.

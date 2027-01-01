@@ -117,6 +117,10 @@ LRESULT CALLBACK Panel::proc(HWND h, UINT m, WPARAM w, LPARAM l) {
                                       d.CtlID == channel_id ? colors.cpu : colors.gpu);
                 return TRUE;
             }
+            if (d.CtlID == sync_id) {
+                gdi_engine::paint_host_toggle(d, thermal_runtime::synced());
+                return TRUE;
+            }
             if (d.CtlID == cpu_auto_id || d.CtlID == gpu_auto_id) {
                 gdi_engine::paint_host_toggle(
                     d, !(self->profile().channels & (d.CtlID == cpu_auto_id ? 1u : 2u)));
@@ -158,8 +162,10 @@ void Panel::create(HWND parent, HFONT f, HFONT title, HFONT hint, int d, int top
     if (!panel)
         throw std::runtime_error("Thermal panel");
     // Una sola fila: perfil, AUTO, canal que se edita y vista.
-    profile_label = add(L"STATIC", L"", SS_ENDELLIPSIS, 16, 0, 188, 28);
+    profile_label = add(L"STATIC", L"", SS_ENDELLIPSIS, 16, 0, 118, 28);
     SendMessageW(profile_label, WM_SETFONT, reinterpret_cast<WPARAM>(heading), TRUE);
+    add(L"STATIC", L"Sincr.", 0, 138, 0, 34, 28);
+    add(L"BUTTON", L"Sincronizar ventiladores", BS_OWNERDRAW | WS_TABSTOP, 172, 4, 40, 20, sync_id);
     add(L"STATIC", L"AUTO", 0, 214, 0, 38, 28);
     add(L"STATIC", L"CPU", 0, 256, 0, 28, 28);
     cpu_auto = add(L"BUTTON", L"CPU AUTO", BS_OWNERDRAW | WS_TABSTOP, 286, 4, 40, 20, cpu_auto_id);
