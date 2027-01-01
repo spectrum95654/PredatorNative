@@ -1,3 +1,9 @@
+# v0.6.101 — Dispositivos conectados rediseñado
+
+- Sin encabezado: iconos por categoría, estado visible, ficha en una columna y copiar identificadores.
+- Sin parpadeos al desplazar: panel compuesto fuera de pantalla y una sola recolocación por giro de rueda.
+- Pendiente: compilación MSVC y validación visual en el equipo.
+
 # v0.6.100 — Rendimiento: las dos GPU a la vez
 
 - Se retira el botón que alternaba entre GPU e iGPU.

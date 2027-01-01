@@ -58,6 +58,21 @@ std::vector<std::pair<std::wstring, std::wstring>> expanded_metadata(const Item 
     return result;
 }
 
+std::vector<std::pair<std::wstring, std::wstring>> card_metadata(const Item &item) {
+    auto result = expanded_metadata(item);
+    result.erase(std::remove_if(result.begin(), result.end(),
+                                [](const auto &m) { return m.first == L"Estado" || m.first == L"Conexión"; }),
+                 result.end());
+    for (auto &m : result)
+        if (m.first == L"Hardware ID")
+            m.first = L"ID de hardware";
+    return result;
+}
+
+bool copyable(const std::wstring &label) {
+    return label == L"ID de hardware" || label == L"Instancia" || label == L"Contenedor";
+}
+
 Panel::Panel(Audio::Session &a, HFONT f) : audio(a), font(f) {}
 
 void Panel::refresh(unsigned mask) {
@@ -158,14 +173,14 @@ int Panel::row_height(size_t index) const {
         return 0;
     const Row &row = rows[index];
     if (row.item < 0)
-        return 32;
+        return group_h;
     if (row.group != open_group)
         return 0;
     const Item &item = groups[row.group].items[row.item];
     if (devices_core::Registry::identity(item.category, item.key) != expanded_id)
-        return 30;
-    const auto metadata = expanded_metadata(item);
-    return 58 + static_cast<int>((metadata.size() + 1) / 2) * 18;
+        return item_h;
+    const auto count = static_cast<int>(card_metadata(item).size());
+    return count ? item_h + count * line_h + card_extra : item_h;
 }
 
 void Panel::layout() {

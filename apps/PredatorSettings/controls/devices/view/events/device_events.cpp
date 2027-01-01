@@ -29,6 +29,37 @@ void CALLBACK Panel::address_event(PVOID context, PMIB_UNICASTIPADDRESS_ROW, MIB
     static_cast<Panel *>(context)->notify(RefreshNetwork);
 }
 
+bool Panel::copy_at_cursor(size_t index) {
+    const DWORD pos = GetMessagePos();
+    POINT pt{static_cast<short>(LOWORD(pos)), static_cast<short>(HIWORD(pos))};
+    RECT r{};
+    ScreenToClient(lines[index], &pt);
+    GetClientRect(lines[index], &r);
+    auto px = [this](int n) { return gdi_engine::scale(n, dpi); };
+    if (pt.x < r.right - px(40) || pt.x > r.right - px(10) || pt.y < px(item_h + 4))
+        return false;
+    const int line = (pt.y - px(item_h + 4)) / px(line_h);
+    const auto data = card_metadata(groups[rows[index].group].items[rows[index].item]);
+    if (line >= static_cast<int>(data.size()) || !copyable(data[line].first) || !OpenClipboard(window))
+        return false;
+    const auto &text = data[line].second;
+    const size_t bytes = (text.size() + 1) * sizeof(wchar_t);
+    if (HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, bytes)) {
+        if (void *target = GlobalLock(memory)) {
+            std::memcpy(target, text.c_str(), bytes);
+            GlobalUnlock(memory);
+        }
+        EmptyClipboard();
+        if (SetClipboardData(CF_UNICODETEXT, memory))
+            copied_line = line;
+        else
+            GlobalFree(memory);
+    }
+    CloseClipboard();
+    InvalidateRect(lines[index], nullptr, FALSE);
+    return true;
+}
+
 bool Panel::message(HWND, UINT m, WPARAM w, LPARAM l, LRESULT &out, void *p) noexcept {
     auto &s = *static_cast<Panel *>(p);
     try {
@@ -48,18 +79,24 @@ bool Panel::message(HWND, UINT m, WPARAM w, LPARAM l, LRESULT &out, void *p) noe
                 } else {
                     const Item &item = s.groups[row.group].items[row.item];
                     const auto identity = devices_core::Registry::identity(item.category, item.key);
+                    if (s.expanded_id == identity && s.copy_at_cursor(static_cast<size_t>(id)))
+                        return out = 0, true;
                     s.expanded_id = s.expanded_id == identity ? std::wstring{} : identity;
                 }
+                s.copied_line = -1;
                 s.layout();
                 // Lo recién pulsado debe quedar a la vista tras plegar lo demás.
                 if (s.bar.visible() && (s.tops[id] - s.bar.position() < Panel::margin ||
                                         s.tops[id] + s.row_height(id) - s.bar.position() > popup_limit)) {
-                    s.bar.set_position(s.tops[id] - Panel::margin);
-                    s.layout();
+                    s.bar.set_position(s.tops[id] - Panel::margin); // Su aviso recoloca las filas.
                 }
             }
             out = 0;
             return true;
+        }
+        if (m == WM_MOUSEWHEEL) { // La barra ya avisa por WM_NOTIFY: recolocar solo una vez.
+            out = 0;
+            return s.bar.wheel(GET_WHEEL_DELTA_WPARAM(w));
         }
         if (popup_scrolled(m, w, l, s.bar)) {
             s.layout();

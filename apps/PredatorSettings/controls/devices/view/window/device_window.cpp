@@ -7,6 +7,8 @@ bool Panel::init(HWND h, RECT r, unsigned dpi, void *p) noexcept {
     try {
         s.window = h;
         s.receiver = h;
+        // Todo el panel y sus filas se componen fuera de pantalla: sin parpadeos al desplazar.
+        SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) | WS_EX_COMPOSITED);
         s.dirty.store(RefreshNone, std::memory_order_release);
         CM_NOTIFY_FILTER filter{};
         filter.cbSize = sizeof(filter);

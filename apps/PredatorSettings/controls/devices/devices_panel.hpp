@@ -65,6 +65,11 @@ std::wstring driver_version(HDEVINFO list, SP_DEVINFO_DATA &dev);
 
 std::vector<std::pair<std::wstring, std::wstring>> expanded_metadata(const Item &item);
 
+// Filas de la ficha desplegada (estado y conexión ya van bajo el nombre).
+std::vector<std::pair<std::wstring, std::wstring>> card_metadata(const Item &item);
+bool copyable(const std::wstring &label);
+inline constexpr int group_h = 40, item_h = 42, line_h = 22, card_extra = 14;
+
 struct PnpList {
     HDEVINFO h = INVALID_HANDLE_VALUE;
 
@@ -117,6 +122,7 @@ struct Panel {
     std::vector<Row> rows; // Una ventana en lines por cada fila.
     int open_group = -1;   // Grupo desplegado; abre con todos plegados.
     std::wstring expanded_id; // Dispositivo desplegado, como mucho uno.
+    int copied_line = -1;     // Línea de la ficha recién copiada.
     static constexpr int margin = 4;
     static constexpr int panel_width = 430;
     int row_height(size_t index) const;
@@ -124,6 +130,8 @@ struct Panel {
     explicit Panel(Audio::Session &a, HFONT f);
 
     void layout();
+
+    bool copy_at_cursor(size_t index);
 
     void draw(const DRAWITEMSTRUCT &d) const;
 
